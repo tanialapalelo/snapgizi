@@ -30,6 +30,7 @@ const (
 	deficitPercent     = 20 // "lose fat" eats this much below maintenance
 	proteinPerKgTenths = 18 // 1.8 g of protein per kg of body weight
 	roundKcalTo        = 10
+	fatPermille        = 275 // fat is 27.5% of calories (spec: about 25-30%)
 	floorKcalMale      = 1500
 	floorKcalFemale    = 1200
 	maleOffset100      = 500    // Mifflin-St Jeor "+5", times 100
@@ -61,11 +62,30 @@ type Stats struct {
 
 // Suggestion is a pair of targets with a one-line reason for each.
 type Suggestion struct {
-	Kcal       int
-	ProteinG   int
-	KcalWhy    string
-	ProteinWhy string
+	Kcal         int
+	ProteinG     int
+	CarbsTenthsG int // grams × 10
+	FatTenthsG   int // grams × 10
+	KcalWhy      string
+	ProteinWhy   string
+	CarbsWhy     string
+	FatWhy       string
 }
+
+// Macros splits a calorie target into fat and carbs around a protein target.
+// Fat is fatPermille of the calories at 9 kcal/g; carbs are the calories left
+// after protein (4 kcal/g) and fat, at 4 kcal/g, never below zero. Both come
+// back in tenths of a gram, rounded once.
+func Macros(kcal, proteinG int) (carbsTenthsG, fatTenthsG int) {
+	// fat g × 10 = kcal × permille/1000 / 9 × 10
+	fatTenthsG = roundTo(kcal*fatPermille, 900)
+	// carbs g × 10 = (kcal − 4·protein − 0.9·fatTenths) / 4 × 10
+	carbsTenthsG = max(0, roundTo(10*kcal-40*proteinG-9*fatTenthsG, 4))
+	return carbsTenthsG, fatTenthsG
+}
+
+// Tenths formats tenths of a gram as "12.3".
+func Tenths(n int) string { return fmt.Sprintf("%d.%d", n/10, n%10) }
 
 // Suggest returns targets for valid stats: maintenance by Mifflin-St Jeor times
 // an activity factor, minus a modest deficit for fat loss (never below a floor),
@@ -97,11 +117,16 @@ func Suggest(s Stats) Suggestion {
 	}
 
 	protein := roundTo(s.WeightTenthsKg*proteinPerKgTenths, 100)
+	carbs, fat := Macros(kcal, protein)
 	return Suggestion{
-		Kcal:       kcal,
-		ProteinG:   protein,
-		KcalWhy:    why,
-		ProteinWhy: fmt.Sprintf("%d g is 1.8 g per kg of your body weight, a high protein level to protect muscle.", protein),
+		Kcal:         kcal,
+		ProteinG:     protein,
+		CarbsTenthsG: carbs,
+		FatTenthsG:   fat,
+		KcalWhy:      why,
+		ProteinWhy:   fmt.Sprintf("%d g is 1.8 g per kg of your body weight, a high protein level to protect muscle.", protein),
+		CarbsWhy:     fmt.Sprintf("%s g is what is left of your %d kcal after protein and fat, at 4 kcal per gram.", Tenths(carbs), kcal),
+		FatWhy:       fmt.Sprintf("%s g is about 27.5%% of your calories, at 9 kcal per gram.", Tenths(fat)),
 	}
 }
 

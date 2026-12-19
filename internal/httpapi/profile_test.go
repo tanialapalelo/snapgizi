@@ -26,7 +26,7 @@ func TestSuggestTargets(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d %s", resp.StatusCode, body)
 	}
-	for _, want := range []string{`"kcal":2040`, `"protein_g":126`, `"kcal_why":"`, `"protein_why":"`} {
+	for _, want := range []string{`"kcal":2040`, `"protein_g":126`, `"carbs_g":243.8`, `"fat_g":62.3`, `"carbs_why":"`, `"fat_why":"`, `"kcal_why":"`, `"protein_why":"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body %s lacks %s", body, want)
 		}
@@ -64,7 +64,7 @@ func TestOnboarding_SaveEditedTargets(t *testing.T) {
 	// The user edits the suggestion (2040 / 126) before saving.
 	save := map[string]any{
 		"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "lose_fat",
-		"target_kcal": 2100, "target_protein_g": 140,
+		"target_kcal": 2100, "target_protein_g": 140, "target_carbs_g": 230.5, "target_fat_g": 65,
 	}
 	resp, body := c.do("PUT", "/api/profile", save)
 	if resp.StatusCode != http.StatusOK {
@@ -72,7 +72,7 @@ func TestOnboarding_SaveEditedTargets(t *testing.T) {
 	}
 
 	_, body = c.do("GET", "/api/me", nil)
-	if !strings.Contains(body, `"targets":{"kcal":2100,"protein_g":140}`) {
+	if !strings.Contains(body, `"targets":{"kcal":2100,"protein_g":140,"carbs_g":230.5,"fat_g":65}`) {
 		t.Errorf("me after onboarding = %s, want the edited targets", body)
 	}
 }
@@ -80,9 +80,11 @@ func TestOnboarding_SaveEditedTargets(t *testing.T) {
 func TestOnboarding_RejectsBadSave(t *testing.T) {
 	_, c := loggedIn(t)
 	tests := map[string]map[string]any{
-		"kcal too low":   {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "maintain", "target_kcal": 100, "target_protein_g": 100},
-		"unknown goal":   {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "bulk", "target_kcal": 2000, "target_protein_g": 100},
-		"protein absurd": {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "maintain", "target_kcal": 2000, "target_protein_g": 9000},
+		"kcal too low":   {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "maintain", "target_kcal": 100, "target_protein_g": 100, "target_carbs_g": 200, "target_fat_g": 60},
+		"unknown goal":   {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "bulk", "target_kcal": 2000, "target_protein_g": 100, "target_carbs_g": 200, "target_fat_g": 60},
+		"carbs absurd":   {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "maintain", "target_kcal": 2000, "target_protein_g": 100, "target_carbs_g": 5000, "target_fat_g": 60},
+		"fat too low":    {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "maintain", "target_kcal": 2000, "target_protein_g": 100, "target_carbs_g": 200, "target_fat_g": 1},
+		"protein absurd": {"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "maintain", "target_kcal": 2000, "target_protein_g": 9000, "target_carbs_g": 200, "target_fat_g": 60},
 	}
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {

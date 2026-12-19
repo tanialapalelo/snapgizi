@@ -1,7 +1,8 @@
 // Thin wrappers around the Go API. Every call goes to a relative /api path, so
 // the same build works behind the Vite dev proxy and from the Go binary.
 
-export type Targets = { kcal: number; protein_g: number }
+/** Carbs and fat are grams with one decimal. */
+export type Targets = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
 
 export type User = {
   email: string
@@ -19,7 +20,7 @@ export type Stats = {
   goal: 'lose_fat' | 'maintain'
 }
 
-export type Suggestion = Targets & { kcal_why: string; protein_why: string }
+export type Suggestion = Targets & { kcal_why: string; protein_why: string; carbs_why: string; fat_why: string }
 
 /** An API error: `code` is the server's snake_case code, `message` is for people. */
 export class ApiError extends Error {
@@ -86,7 +87,10 @@ export async function saveProfile(stats: Stats, targets: Targets): Promise<Targe
       height_cm: stats.height_cm,
       activity: stats.activity,
       goal: stats.goal,
-      target_kcal: targets.kcal, target_protein_g: targets.protein_g,
+      target_kcal: targets.kcal,
+      target_protein_g: targets.protein_g,
+      target_carbs_g: targets.carbs_g,
+      target_fat_g: targets.fat_g,
     }),
   })
   return (await res.json()) as Targets

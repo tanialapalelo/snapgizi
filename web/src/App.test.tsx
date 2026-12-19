@@ -16,7 +16,7 @@ function mockApi(routes: Record<string, Reply>) {
   return fetchMock
 }
 
-const targets = { kcal: 2040, protein_g: 126 }
+const targets = { kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3 }
 const me = { email: 'a@example.com', timezone: 'Asia/Jakarta', targets }
 
 describe('App', () => {
@@ -44,9 +44,13 @@ describe('App', () => {
       'GET /api/me': { status: 200, body: { ...me, targets: null } },
       'POST /api/targets/suggest': {
         status: 200,
-        body: { kcal: 2040, protein_g: 126, kcal_why: 'Because of maintenance.', protein_why: 'Because 1.8 g per kg.' },
+        body: {
+          kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3,
+          kcal_why: 'Because of maintenance.', protein_why: 'Because 1.8 g per kg.',
+          carbs_why: 'Because the rest.', fat_why: 'Because 27.5 percent.',
+        },
       },
-      'PUT /api/profile': { status: 200, body: { kcal: 2100, protein_g: 126 } },
+      'PUT /api/profile': { status: 200, body: { ...targets, kcal: 2100 } },
     })
     const user = userEvent.setup()
     render(<App />)
@@ -62,15 +66,26 @@ describe('App', () => {
     expect(screen.getByText('Because of maintenance.')).toBeInTheDocument()
     expect(screen.getByText(/guide, not medical advice/)).toBeInTheDocument()
 
+    expect(screen.getByLabelText(/Carbs per day/)).toHaveValue(243.8)
+    expect(screen.getByLabelText(/Fat per day/)).toHaveValue(62.3)
+    expect(screen.getByText('Because the rest.')).toBeInTheDocument()
+    expect(screen.getByText('Because 27.5 percent.')).toBeInTheDocument()
+
+    // The user edits fat, then calories: the edited fat must stay as typed.
+    const fat = screen.getByLabelText(/Fat per day/)
+    await user.clear(fat)
+    await user.type(fat, '70.5')
     await user.clear(kcal)
     await user.type(kcal, '2100')
+    expect(fat).toHaveValue(70.5)
+    expect(screen.getByLabelText(/Carbs per day/)).toHaveValue(243.8)
     await user.click(screen.getByRole('button', { name: 'Save targets' }))
 
     expect(await screen.findByText('0 / 2100')).toBeInTheDocument()
     const save = fetchMock.mock.calls.find(([path]) => path === '/api/profile')
     expect(JSON.parse(String(save?.[1]?.body))).toEqual({
       sex: 'male', age: 30, height_cm: 175, activity: 'light', goal: 'lose_fat',
-      target_kcal: 2100, target_protein_g: 126,
+      target_kcal: 2100, target_protein_g: 126, target_carbs_g: 243.8, target_fat_g: 70.5,
     })
   })
 
