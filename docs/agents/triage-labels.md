@@ -12,6 +12,6 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-`ready-for-agent` is special here: adding it **starts the Developer agent** (`.github/workflows/factory-develop.yml`). Only Tania adds it.
+`ready-for-agent` is special here: adding it **starts the Developer agent** (`.github/workflows/factory-develop.yml`). Only the maintainer adds it.
 
-Factory labels (not triage roles): `hard` (use Opus), `agent-pr` (a PR opened by the Developer agent), `fix-round-1` / `fix-round-2` (automatic fix rounds used on a PR), `needs-tania` (the factory stopped and waits for Tania).
+Factory labels (not triage roles): `hard` (use Opus), `agent-pr` (a PR opened by the Developer agent), `fix-round-1` / `fix-round-2` (automatic fix rounds used on a PR), `needs-human` (the factory stopped and waits for the maintainer).

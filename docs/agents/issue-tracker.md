@@ -16,10 +16,10 @@ The repo is `tanialapalelo/snapgizi`. Infer it from `git remote -v`; `gh` does t
 
 ## Snapgizi rules
 
-- Tickets use the `to-tickets` format plus a **Content capture** line (what Tania could record for her content, or "none").
+- Tickets use the `to-tickets` format.
 - Blocking uses GitHub's **native issue dependencies** (see **Blocking** under Wayfinding below), not just a text line.
-- **Never add `ready-for-agent` yourself.** Only Tania adds it: that label starts the Developer agent and spends her Claude usage. Agents may add `needs-info` or `needs-triage`.
-- Label `hard` on a ticket makes every agent on it use Opus instead of Sonnet. Only Tania adds it.
+- **Never add `ready-for-agent` yourself.** Only the maintainer adds it: that label starts the Developer agent and spends Claude usage. Agents may add `needs-info` or `needs-triage`.
+- Label `hard` on a ticket makes every agent on it use Opus instead of Sonnet. Only the maintainer adds it.
 
 ## Pull requests as a triage surface
 
