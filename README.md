@@ -1,0 +1,19 @@
+# Snapgizi
+
+Snap a meal, get calories and protein. A photo-first calorie and protein tracker PWA, built by a small AI agent factory (Developer, QA and Reviewer agents on GitHub Actions) and reviewed and merged by a human, every time.
+
+- **Stack:** Go (stdlib HTTP, pgx) serving an embedded Vite + React + TypeScript app · Postgres 17 · one Docker image.
+- **Spec:** [`docs/spec-v1.md`](docs/spec-v1.md) · **Standards:** [`docs/standards.md`](docs/standards.md) · **How the factory works:** [`docs/agents/factory.md`](docs/agents/factory.md)
+
+## Run it locally
+Needs Go 1.26, Node 24 + pnpm 10, Docker.
+
+```bash
+git config core.hooksPath .githooks   # Conventional Commits, no Co-Authored-By
+git config commit.template .gitmessage
+make db       # Postgres on 127.0.0.1:5432
+make check    # what CI runs
+make run      # http://127.0.0.1:8080
+```
+
+Status: early development, invite-only. Not open for sign-ups.

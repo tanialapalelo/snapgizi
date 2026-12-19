@@ -1,0 +1,10 @@
+.git
+.github
+.claude
+**/node_modules
+web/dist
+docs
+testdata
+*.md
+.env
+.env.*

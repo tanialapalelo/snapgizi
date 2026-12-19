@@ -1,0 +1,16 @@
+# Overlay for the QA agent (and for trying the app without an API key):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.qa.yml up -d --build --wait
+#
+# The app answers AI scans from recorded, approved Claude responses in
+# testdata/ai-fixtures instead of calling the API: no key, no cost.
+# The fake client that reads these settings arrives with ticket 04; until
+# then the server ignores them.
+services:
+  app:
+    environment:
+      AI_MODE: fixtures
+      AI_FIXTURES_DIR: /fixtures
+      ALLOWED_EMAILS: qa@example.com
+    volumes:
+      - ./testdata/ai-fixtures:/fixtures:ro

@@ -1,0 +1,68 @@
+// Package httpapi is the handler layer: it turns HTTP requests into calls on
+// services and writes JSON back. Business rules live in services, SQL lives in
+// repositories; handlers only parse, validate, call and respond.
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"log/slog"
+	"net/http"
+)
+
+// Pinger reports whether the database is reachable.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// Deps are the things the handlers need. Tests pass real ones (a real
+// Postgres pool); only the Claude client is ever faked.
+type Deps struct {
+	DB     Pinger
+	Static fs.FS // the built web app; nil or empty serves a placeholder page
+	Logger *slog.Logger
+}
+
+// New returns the root handler: /api/* for the API, everything else for the
+// embedded web app.
+func New(d Deps) http.Handler {
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", handleHealth(d))
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found", "no such API route")
+	})
+	mux.Handle("/", spaHandler(d.Static))
+
+	return securityHeaders(mux)
+}
+
+// errorBody is the shape of every API error response.
+type errorBody struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, errorBody{Error: code, Message: message})
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("X-Frame-Options", "DENY")
+		next.ServeHTTP(w, r)
+	})
+}

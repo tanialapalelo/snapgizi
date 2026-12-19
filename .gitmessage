@@ -1,0 +1,25 @@
+
+
+# ── Conventional Commits ────────────────────────────────────────────
+# <type>(<scope>): <subject>
+#
+# <body: WHY this change, wrapped at 72 chars (optional for tiny ones)>
+#
+# Refs: #NN
+#
+# type:    feat | fix | test | refactor | docs | chore | perf | ci | build | style
+# scope:   api | web | db | auth | meals | scan | deploy | factory | repo
+# subject: imperative ("add", not "added"), lowercase, no period,
+#          whole first line <= 72 chars
+#
+# Example:
+#   feat(api): add version to the health response
+#
+#   Lets the deploy runbook confirm which build is live.
+#
+#   Refs: #9
+#
+# ── Before committing ───────────────────────────────────────────────
+# [ ] make check passes
+# [ ] subject is imperative, lowercase, no period, <= 72 chars
+# [ ] no Co-Authored-By line, no secrets, no meal photos

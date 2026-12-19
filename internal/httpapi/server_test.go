@@ -1,0 +1,145 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/tanialapalelo/snapgizi/internal/httpapi"
+	"github.com/tanialapalelo/snapgizi/internal/testdb"
+)
+
+func TestHealth_OKWithRealDatabase(t *testing.T) {
+	pool := testdb.New(t)
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool}))
+	t.Cleanup(srv.Close)
+
+	resp := get(t, srv.URL+"/api/health")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", ct)
+	}
+
+	var body map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body["status"] != "ok" || body["database"] != "up" {
+		t.Errorf("body = %v, want status ok and database up", body)
+	}
+}
+
+type downDB struct{}
+
+func (downDB) Ping(context.Context) error { return errors.New("connection refused") }
+
+func TestHealth_503WhenDatabaseIsDown(t *testing.T) {
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}}))
+	t.Cleanup(srv.Close)
+
+	resp := get(t, srv.URL+"/api/health")
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", resp.StatusCode)
+	}
+}
+
+func TestUnknownAPIRoute_JSON404(t *testing.T) {
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}, Static: webFiles()}))
+	t.Cleanup(srv.Close)
+
+	resp := get(t, srv.URL+"/api/nope")
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json (not the web app)", ct)
+	}
+}
+
+func TestWebApp(t *testing.T) {
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}, Static: webFiles()}))
+	t.Cleanup(srv.Close)
+
+	tests := []struct {
+		name     string
+		path     string
+		wantBody string
+		wantCC   string
+	}{
+		{"root serves index", "/", "<div id=root>", "no-cache"},
+		{"client route falls back to index", "/history/2026-12-19", "<div id=root>", "no-cache"},
+		{"hashed asset is cached forever", "/assets/app-abc123.js", "console.log", "public, max-age=31536000, immutable"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp := get(t, srv.URL+tt.path)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("status = %d, want 200", resp.StatusCode)
+			}
+			if got := readBody(t, resp); !strings.Contains(got, tt.wantBody) {
+				t.Errorf("body = %q, want it to contain %q", got, tt.wantBody)
+			}
+			if got := resp.Header.Get("Cache-Control"); got != tt.wantCC {
+				t.Errorf("Cache-Control = %q, want %q", got, tt.wantCC)
+			}
+		})
+	}
+}
+
+func TestWebApp_PlaceholderWhenNotBuilt(t *testing.T) {
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}, Static: fstest.MapFS{}}))
+	t.Cleanup(srv.Close)
+
+	resp := get(t, srv.URL+"/")
+	if got := readBody(t, resp); !strings.Contains(got, "not built") {
+		t.Errorf("body = %q, want the placeholder page", got)
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}}))
+	t.Cleanup(srv.Close)
+
+	resp := get(t, srv.URL+"/api/health")
+	if got := resp.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+}
+
+func webFiles() fstest.MapFS {
+	return fstest.MapFS{
+		"index.html":           {Data: []byte("<!doctype html><div id=root></div>")},
+		"assets/app-abc123.js": {Data: []byte("console.log('hi')")},
+	}
+}
+
+func get(t *testing.T, url string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	return resp
+}
+
+func readBody(t *testing.T, resp *http.Response) string {
+	t.Helper()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

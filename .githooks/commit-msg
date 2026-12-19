@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Rejects commit messages that don't follow Conventional Commits, and any
+# Co-Authored-By trailer. Enable once per clone:  git config core.hooksPath .githooks
+# The factory workflows enable it too, so agent commits follow the same rule.
+set -euo pipefail
+
+msg_file="$1"
+first_line=$(grep -v '^#' "$msg_file" | sed '/^[[:space:]]*$/d' | head -n 1 || true)
+
+# Let git's own merge/revert messages through.
+if [[ "$first_line" =~ ^(Merge|Revert)\  ]]; then
+  exit 0
+fi
+
+pattern='^(feat|fix|test|refactor|docs|chore|perf|ci|build|style)(\([a-z0-9-]+\))?!?: [^A-Z].{0,70}[^.]$'
+
+fail() {
+  echo "✗ commit rejected: $1" >&2
+  echo "" >&2
+  echo "  Expected:  type(scope): subject" >&2
+  echo "  Example:   feat(api): add version to the health response" >&2
+  echo "  Types:     feat fix test refactor docs chore perf ci build style" >&2
+  echo "  Subject:   imperative, lowercase start, no period, line <= 72 chars" >&2
+  exit 1
+}
+
+if [[ -z "$first_line" ]]; then
+  fail "empty message"
+fi
+
+if ! [[ "$first_line" =~ $pattern ]]; then
+  fail "\"$first_line\" is not a Conventional Commit"
+fi
+
+if grep -qi '^co-authored-by:' < <(grep -v '^#' "$msg_file"); then
+  fail "Co-Authored-By lines are not allowed in this repo"
+fi

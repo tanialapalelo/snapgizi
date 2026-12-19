@@ -1,0 +1,44 @@
+# Local development and QA stack: Postgres 17 + the app.
+#
+#   docker compose up -d db              just the database (for `go test`, `go run`)
+#   docker compose up -d --build --wait  the whole app on http://localhost:8080
+#
+# Ports bind to 127.0.0.1 only. The credentials below are throwaway values
+# for this local stack; production settings live on the VPS, never in git.
+name: snapgizi
+
+services:
+  db:
+    image: postgres:17.9-alpine
+    environment:
+      POSTGRES_USER: snapgizi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-snapgizi-dev}
+      POSTGRES_DB: snapgizi
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U snapgizi -d snapgizi"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://snapgizi:${POSTGRES_PASSWORD:-snapgizi-dev}@db:5432/snapgizi?sslmode=disable
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/server", "-healthcheck"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

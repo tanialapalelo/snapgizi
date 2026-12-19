@@ -1,0 +1,65 @@
+# Hardened from GiftClaw's .gitignore. This repo is PUBLIC: when in doubt,
+# ignore it.
+
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+/bin/
+/dist/
+web/dist/*
+!web/dist/.gitkeep
+*.tsbuildinfo
+
+# testing
+/coverage/
+coverage.out
+/test-results/
+/playwright-report/
+/qa-artifacts/
+
+# misc
+.DS_Store
+Thumbs.db
+*.pem
+*.key
+*.p12
+*.pfx
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files: every variant is ignored, only the committed template is kept
+.env
+.env.*
+!.env.example
+# server-side files that hold secrets (they live outside the repo, this is a safety net)
+backup.conf
+stack.env
+# database dumps hold personal data
+*.dump
+*.sql.gz
+/backups/
+
+# meal photos never enter git (ticket T1 keeps them in this folder on Tania's laptop)
+/photos/
+/scripts/model-test/photos/
+/scripts/model-test/results/
+*.heic
+*.HEIC
+
+# factory scratch space (issue text, reports) written by the workflows
+/.factory/
+
+# editor
+.vscode/settings.json
+.idea/
+
+# local tool and agent state: machine-specific, never part of the project
+.claude/settings.local.json
+.superpowers/
+.lavish/
