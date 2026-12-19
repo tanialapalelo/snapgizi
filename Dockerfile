@@ -5,6 +5,7 @@
 #   build   compiles the Go server with those files embedded
 #   final   distroless, non-root, just the binary
 #
+# VERSION (--build-arg) is the only build argument: a label, never a secret.
 # No secret is ever a build argument. Secrets reach the running container only
 # through its environment.
 
@@ -25,8 +26,9 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY web/embed.go ./web/embed.go
 COPY --from=web /src/web/dist ./web/dist
+ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server ./cmd/server
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/server /server
