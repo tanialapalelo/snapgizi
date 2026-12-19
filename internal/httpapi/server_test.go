@@ -37,6 +37,31 @@ func TestHealth_OKWithRealDatabase(t *testing.T) {
 	}
 }
 
+func TestHealth_ReportsVersion(t *testing.T) {
+	pool := testdb.New(t)
+	tests := []struct {
+		name, version, want string
+	}{
+		{"unset is dev", "", "dev"},
+		{"build version is reported", "1.2.3-abc1234", "1.2.3-abc1234"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Version: tc.version}))
+			t.Cleanup(srv.Close)
+
+			resp := get(t, srv.URL+"/api/health")
+			var body map[string]any
+			if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if body["version"] != tc.want {
+				t.Errorf("version = %v, want %q", body["version"], tc.want)
+			}
+		})
+	}
+}
+
 type downDB struct{}
 
 func (downDB) Ping(context.Context) error { return errors.New("connection refused") }

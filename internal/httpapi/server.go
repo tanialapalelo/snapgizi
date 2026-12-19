@@ -22,6 +22,8 @@ type Deps struct {
 	DB     Pinger
 	Static fs.FS // the built web app; nil or empty serves a placeholder page
 	Logger *slog.Logger
+	// Version is the build that is running, set at build time. Empty means "dev".
+	Version string
 }
 
 // New returns the root handler: /api/* for the API, everything else for the

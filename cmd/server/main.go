@@ -24,6 +24,10 @@ import (
 	"github.com/tanialapalelo/snapgizi/web"
 )
 
+// version is the running build. The Docker build sets it with
+// -ldflags "-X main.version=..."; it stays "dev" for go run and tests.
+var version = "dev"
+
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "check a running server's /api/health and exit")
 	flag.Parse()
@@ -60,7 +64,7 @@ func run(logger *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(httpapi.Deps{DB: pool, Static: web.Dist(), Logger: logger}),
+		Handler:           httpapi.New(httpapi.Deps{DB: pool, Static: web.Dist(), Logger: logger, Version: version}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
