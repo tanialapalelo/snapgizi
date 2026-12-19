@@ -68,3 +68,47 @@ func TestSuggest(t *testing.T) {
 		})
 	}
 }
+
+// Worked examples of the carb and fat split. Fat is 27.5% of kcal at 9 kcal/g;
+// carbs are what is left after protein (4 kcal/g) and fat, at 4 kcal/g.
+//
+//	2040 kcal, 126 g protein: fat 2040×0.275/9 = 62.33 → 62.3 g (rounded once, in tenths: 623)
+//	                          carbs (2040 − 504 − 560.7)/4 = 243.83 → 243.8 g
+func TestMacros(t *testing.T) {
+	tests := []struct {
+		name               string
+		kcal, protein      int
+		wantCarbs, wantFat int // tenths of a gram
+	}{
+		{"2040 kcal, 126 g protein", 2040, 126, 2438, 623},
+		{"2560 kcal, 126 g protein", 2560, 126, 3381, 782},      // fat 78.2, carbs (2560-504-703.8)/4 = 338.05
+		{"1370 kcal, 99 g protein", 1370, 99, 1492, 419},        // fat 41.86, carbs (1370-396-377.1)/4 = 149.2
+		{"1200 kcal, 81 g protein", 1200, 81, 1364, 367},        // fat 36.67, carbs (1200-324-330.3)/4 = 136.4
+		{"protein alone covers the calories", 800, 400, 0, 244}, // carbs never negative
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			carbs, fat := Macros(tc.kcal, tc.protein)
+			if carbs != tc.wantCarbs || fat != tc.wantFat {
+				t.Errorf("Macros(%d, %d) = carbs %d, fat %d tenths; want %d, %d", tc.kcal, tc.protein, carbs, fat, tc.wantCarbs, tc.wantFat)
+			}
+		})
+	}
+}
+
+// Protein + carbs + fat in kcal add up to the calorie target, within rounding.
+func TestMacros_AddUpToCalories(t *testing.T) {
+	for kcal := 1200; kcal <= 4000; kcal += 10 {
+		for _, protein := range []int{60, 99, 126, 180} {
+			carbs, fat := Macros(kcal, protein)
+			if carbs == 0 {
+				continue // protein+fat already cover the calories
+			}
+			// kcal × 10 so tenths stay integers: 4·P·10 + 4·carbsTenths + 9·fatTenths.
+			total10 := 40*protein + 4*carbs + 9*fat
+			if diff := total10 - 10*kcal; diff < -20 || diff > 20 { // within 2 kcal
+				t.Errorf("kcal %d, protein %d: macros add up to %.1f kcal", kcal, protein, float64(total10)/10)
+			}
+		}
+	}
+}

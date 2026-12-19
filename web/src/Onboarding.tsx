@@ -24,6 +24,8 @@ export function Onboarding({ onDone }: Props) {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   const [kcal, setKcal] = useState('')
   const [protein, setProtein] = useState('')
+  const [carbs, setCarbs] = useState('')
+  const [fat, setFat] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -49,13 +51,15 @@ export function Onboarding({ onDone }: Props) {
       setSuggestion(s)
       setKcal(String(s.kcal))
       setProtein(String(s.protein_g))
+      setCarbs(String(s.carbs_g))
+      setFat(String(s.fat_g))
     })
   }
 
   function submitTargets(e: FormEvent) {
     e.preventDefault()
     void run(async () => {
-      onDone(await saveProfile(toStats(form), { kcal: Number(kcal), protein_g: Number(protein) }))
+      onDone(await saveProfile(toStats(form), { kcal: Number(kcal), protein_g: Number(protein), carbs_g: Number(carbs), fat_g: Number(fat) }))
     })
   }
 
@@ -74,6 +78,16 @@ export function Onboarding({ onDone }: Props) {
             Protein per day (g)
             <input type="number" inputMode="numeric" value={protein} required min={20} max={400} onChange={(e) => setProtein(e.target.value)} />
             <span className="why">{suggestion.protein_why}</span>
+          </label>
+          <label>
+            Carbs per day (g)
+            <input type="number" inputMode="decimal" step="0.1" value={carbs} required min={0} max={1000} onChange={(e) => setCarbs(e.target.value)} />
+            <span className="why">{suggestion.carbs_why}</span>
+          </label>
+          <label>
+            Fat per day (g)
+            <input type="number" inputMode="decimal" step="0.1" value={fat} required min={10} max={300} onChange={(e) => setFat(e.target.value)} />
+            <span className="why">{suggestion.fat_why}</span>
           </label>
           <p className="note">These numbers are a guide, not medical advice.</p>
           {error && <p role="alert">{error}</p>}

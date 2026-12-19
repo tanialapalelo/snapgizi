@@ -15,6 +15,8 @@ const (
 	minWeight, maxWeight = 300, 2500 // tenths of a kg
 	minKcal, maxKcal     = 800, 6000
 	minProtein, maxProt  = 20, 400
+	minCarbs, maxCarbs   = 0, 10000  // tenths: 0-1000 g
+	minFat, maxFat       = 100, 3000 // tenths: 10-300 g
 )
 
 // InvalidError says which answer was refused, in words for the user.
@@ -22,10 +24,13 @@ type InvalidError struct{ Message string }
 
 func (e *InvalidError) Error() string { return e.Message }
 
-// Targets are the daily goals shown on Today. Protein is whole grams.
+// Targets are the daily goals shown on Today. Protein is whole grams; carbs
+// and fat are tenths of a gram (24.5 g = 245), so no float is ever stored.
 type Targets struct {
-	Kcal     int
-	ProteinG int
+	Kcal         int
+	ProteinG     int
+	CarbsTenthsG int
+	FatTenthsG   int
 }
 
 // Saved is everything stored at the end of onboarding.
@@ -69,6 +74,12 @@ func (s *Service) Save(ctx context.Context, userID int64, p Saved) error {
 	}
 	if p.Targets.ProteinG < minProtein || p.Targets.ProteinG > maxProt {
 		return &InvalidError{"the protein target must be between 20 and 400 g"}
+	}
+	if p.Targets.CarbsTenthsG < minCarbs || p.Targets.CarbsTenthsG > maxCarbs {
+		return &InvalidError{"the carb target must be between 0 and 1000 g"}
+	}
+	if p.Targets.FatTenthsG < minFat || p.Targets.FatTenthsG > maxFat {
+		return &InvalidError{"the fat target must be between 10 and 300 g"}
 	}
 	if err := s.repo.save(ctx, userID, p); err != nil {
 		return fmt.Errorf("save profile: %w", err)

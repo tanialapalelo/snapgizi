@@ -117,7 +117,8 @@ func handleMe(d Deps) http.HandlerFunc {
 			return
 		}
 		if t != nil {
-			resp.Targets = &targetsResponse{Kcal: t.Kcal, ProteinG: t.ProteinG}
+			tr := newTargetsResponse(*t)
+			resp.Targets = &tr
 		}
 		writeJSON(w, http.StatusOK, resp)
 	}
