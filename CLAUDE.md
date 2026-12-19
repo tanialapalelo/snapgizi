@@ -7,6 +7,7 @@ Code here is written by a small agent factory (Developer, QA, Reviewer on GitHub
 ## Read before you change anything
 - `docs/spec-v1.md`: the spec. It decides what to build; tickets (GitHub Issues) decide what to build *now*.
 - `docs/standards.md`: how code must look. The Reviewer checks every PR against it.
+- `docs/design.md`: how screens look: the direction, the design tokens in `web/src/index.css`, and the do/don't rules. Every UI change follows it.
 - `docs/agents/`: how the factory works (`factory.md`) and where the planning skills point (issue tracker, labels).
 
 ## Stack
