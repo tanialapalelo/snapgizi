@@ -174,7 +174,7 @@ jobs:
             Context: .factory/issue.json (the ticket), .factory/pr.json, .factory/pr.diff.
           claude_args: |
             --model ${{ needs.gate.outputs.model }}
-            --max-turns 40
+            --max-turns 90
             --mcp-config .factory/qa-mcp.json
             --allowedTools "mcp__playwright__*,Read,Glob,Grep,Bash(curl:*),Bash(ls:*)"
             --disallowedTools "Edit,MultiEdit,NotebookEdit"
@@ -262,7 +262,7 @@ jobs:
             Context: .factory/issue.json (the ticket), .factory/pr.json.
           claude_args: |
             --model ${{ needs.gate.outputs.model }}
-            --max-turns 50
+            --max-turns 80
             --allowedTools "Read,Glob,Grep,Task,Skill,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(gh issue view:*)"
             --disallowedTools "Edit,MultiEdit,Write,NotebookEdit"
             --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","standards_markdown","spec_markdown","summary"],"properties":{"verdict":{"type":"string","enum":["pass","fail"]},"standards_markdown":{"type":"string"},"spec_markdown":{"type":"string"},"summary":{"type":"string"}}}'

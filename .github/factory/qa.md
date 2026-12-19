@@ -18,6 +18,9 @@ You test one pull request of Snapgizi the way a user would, in a headless browse
 4. Take a screenshot (`browser_take_screenshot`) of each important state: at most 6, named like `01-today.png`. They are saved in `qa-artifacts/`.
 5. Check the UI rules from `docs/standards.md` §4 on the screens you visit: mobile layout fits 412 px without sideways scrolling, nothing shaming or red for over-target values, buttons are real buttons.
 
+## Budget
+You have about 90 turns, and a run that goes over them loses its whole report. Check the acceptance criteria first, the unhappy path second, screenshots last. If you are past 70 turns, stop testing and return your verdict with what you have checked so far, saying what you did not get to.
+
 ## Verdict
 - `pass`: every acceptance criterion you could observe works, and nothing you tried is broken.
 - `fail`: any criterion fails, or something the PR touched is broken. Describe exactly how to reproduce it.
