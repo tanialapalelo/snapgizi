@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/tanialapalelo/snapgizi/internal/auth"
+	"github.com/tanialapalelo/snapgizi/internal/profile"
 )
 
 // Pinger reports whether the database is reachable.
@@ -29,6 +30,8 @@ type Deps struct {
 	// Auth is the accounts service; every /api route except health and
 	// /api/auth/* needs one of its sessions.
 	Auth *auth.Service
+	// Profile holds onboarding answers and targets.
+	Profile *profile.Service
 	// TrustProxy reads the client address from X-Forwarded-For (set it only
 	// when nginx is the sole way in).
 	TrustProxy bool
@@ -46,7 +49,9 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/auth/signup", handleSignUp(d))
 	mux.HandleFunc("POST /api/auth/login", handleLogin(d))
 	mux.HandleFunc("POST /api/auth/logout", handleLogout(d))
-	mux.HandleFunc("GET /api/me", handleMe())
+	mux.HandleFunc("GET /api/me", handleMe(d))
+	mux.HandleFunc("POST /api/targets/suggest", handleSuggestTargets(d))
+	mux.HandleFunc("PUT /api/profile", handleSaveProfile(d))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such API route")
 	})

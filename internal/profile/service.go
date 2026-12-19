@@ -1,0 +1,110 @@
+package profile
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Limits on what a person can enter. They catch typos, not medical cases.
+const (
+	minAge, maxAge       = 14, 100
+	minHeight, maxHeight = 120, 230
+	minWeight, maxWeight = 300, 2500 // tenths of a kg
+	minKcal, maxKcal     = 800, 6000
+	minProtein, maxProt  = 20, 400
+)
+
+// InvalidError says which answer was refused, in words for the user.
+type InvalidError struct{ Message string }
+
+func (e *InvalidError) Error() string { return e.Message }
+
+// Targets are the daily goals shown on Today. Protein is whole grams.
+type Targets struct {
+	Kcal     int
+	ProteinG int
+}
+
+// Saved is everything stored at the end of onboarding.
+type Saved struct {
+	Sex      Sex
+	Age      int
+	HeightCm int
+	Activity Activity
+	Goal     Goal
+	Targets  Targets
+}
+
+// Service owns the onboarding rules.
+type Service struct {
+	repo repository
+}
+
+// New returns a Service backed by Postgres.
+func New(db *pgxpool.Pool) *Service {
+	return &Service{repo: repository{db: db}}
+}
+
+// SuggestTargets validates the stats and suggests targets for them.
+func (s *Service) SuggestTargets(st Stats) (Suggestion, error) {
+	if err := validateStats(st.Sex, st.Age, st.HeightCm, st.Activity, st.Goal); err != nil {
+		return Suggestion{}, err
+	}
+	if st.WeightTenthsKg < minWeight || st.WeightTenthsKg > maxWeight {
+		return Suggestion{}, &InvalidError{"weight must be between 30 and 250 kg"}
+	}
+	return Suggest(st), nil
+}
+
+// Save stores the stats and the (possibly edited) targets.
+func (s *Service) Save(ctx context.Context, userID int64, p Saved) error {
+	if err := validateStats(p.Sex, p.Age, p.HeightCm, p.Activity, p.Goal); err != nil {
+		return err
+	}
+	if p.Targets.Kcal < minKcal || p.Targets.Kcal > maxKcal {
+		return &InvalidError{"the calorie target must be between 800 and 6000"}
+	}
+	if p.Targets.ProteinG < minProtein || p.Targets.ProteinG > maxProt {
+		return &InvalidError{"the protein target must be between 20 and 400 g"}
+	}
+	if err := s.repo.save(ctx, userID, p); err != nil {
+		return fmt.Errorf("save profile: %w", err)
+	}
+	return nil
+}
+
+// TargetsFor returns the user's targets, or nil before onboarding is done.
+func (s *Service) TargetsFor(ctx context.Context, userID int64) (*Targets, error) {
+	t, err := s.repo.targets(ctx, userID)
+	if errors.Is(err, errNoTargets) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load targets: %w", err)
+	}
+	return &t, nil
+}
+
+func validateStats(sex Sex, age, height int, a Activity, g Goal) error {
+	if sex != Male && sex != Female {
+		return &InvalidError{"choose male or female"}
+	}
+	if age < minAge || age > maxAge {
+		return &InvalidError{"age must be between 14 and 100"}
+	}
+	if height < minHeight || height > maxHeight {
+		return &InvalidError{"height must be between 120 and 230 cm"}
+	}
+	if _, ok := activityFactors[a]; !ok {
+		return &InvalidError{"choose an activity level"}
+	}
+	if g != LoseFat && g != Maintain {
+		return &InvalidError{"choose lose fat or maintain"}
+	}
+	return nil
+}
+
+var errNoTargets = errors.New("onboarding not done")

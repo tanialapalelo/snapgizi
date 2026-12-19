@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AuthForm } from './AuthForm'
-import { getMe, logOut, type User } from './api'
+import { Onboarding } from './Onboarding'
+import { getMe, logOut, type Targets, type User } from './api'
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
 
@@ -35,11 +36,15 @@ export function App() {
   if (state.kind === 'out') {
     return <AuthForm onDone={(user) => setState({ kind: 'in', user })} />
   }
-  return <Today user={state.user} onLogOut={() => setState({ kind: 'out' })} />
+  const { user } = state
+  if (!user.targets) {
+    return <Onboarding onDone={(targets) => setState({ kind: 'in', user: { ...user, targets } })} />
+  }
+  return <Today user={user} targets={user.targets} onLogOut={() => setState({ kind: 'out' })} />
 }
 
-// The empty Today page: meals arrive with later tickets.
-function Today({ user, onLogOut }: { user: User; onLogOut: () => void }) {
+// Today shows nothing eaten yet: meals arrive with later tickets.
+function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLogOut: () => void }) {
   async function leave() {
     await logOut().catch(() => undefined)
     onLogOut()
@@ -48,6 +53,14 @@ function Today({ user, onLogOut }: { user: User; onLogOut: () => void }) {
     <main className="shell">
       <h1>Today</h1>
       <p className="lede">Nothing logged yet.</p>
+      <p className="totals">
+        <span>
+          <strong>0 / {targets.kcal}</strong> kcal
+        </span>
+        <span>
+          <strong>0 / {targets.protein_g}</strong> g protein
+        </span>
+      </p>
       <p className="status">{user.email}</p>
       <button type="button" onClick={() => void leave()}>
         Log out
