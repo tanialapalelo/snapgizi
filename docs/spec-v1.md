@@ -65,7 +65,8 @@
 User enters sex, age, height, weight, activity level and goal (lose fat / maintain). The app suggests:
 - **Calories:** maintenance estimated with Mifflin-St Jeor × activity factor, then a modest deficit for "lose fat" (default about 20% below, never below a sane floor). The builder picks the exact constants and documents them.
 - **Protein:** a high default per kg of body weight (about 1.8 g/kg).
-- Both are shown with a one-line "why" and **can be edited**. A small note says this is a guide, not medical advice.
+- **Fat:** about 25–30% of the calorie target (9 kcal per gram). **Carbs:** the calories left after protein and fat (4 kcal per gram).
+- All four are shown with a one-line "why" and **can be edited**. A small note says this is a guide, not medical advice.
 
 ### Meal logging (the core loop)
 ```
@@ -87,7 +88,7 @@ Today ─► [Snap] ─► camera/file ─► resize in browser (~1600 px long s
 - **Model:** chosen by ticket 1 (see section 7). Configurable by env var.
 
 ### Data (minimum)
-- `users` (email, password hash, timezone, sex, birth year or age, height_cm, activity, goal, target_kcal, target_protein_g)
+- `users` (email, password hash, timezone, sex, birth year or age, height_cm, activity, goal, target_kcal, target_protein_g, target_carbs_g, target_fat_g)
 - `sessions`
 - `meals` (id = client UUID, user, eaten_at, slot: breakfast/lunch/dinner/snack, source: scan/manual)
 - `meal_items` (meal, name, portion, kcal, protein_g, carbs_g, fat_g, uncertain)
@@ -98,11 +99,11 @@ Today ─► [Snap] ─► camera/file ─► resize in browser (~1600 px long s
 ### Screens
 1. **Sign up / Log in**
 2. **Onboarding** (stats → suggested targets → edit → done)
-3. **Today:** calories and protein against target (bars), meals grouped by slot, big "Snap meal" button, small "+ manual", weight chip ("Log weight").
+3. **Today:** calories, protein, carbs and fat against target (bars), meals grouped by slot, big "Snap meal" button, small "+ manual", weight chip ("Log weight").
 4. **Check meal:** items with numbers, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
 5. **History:** list of past days with totals; tap a day to see its meals; edit or delete a meal or item.
 6. **Settings:** targets (edit, or re-run the suggestion), timezone, log out.
-No charts. Visual style: clean, calm, mobile-first. Over-target is shown neutrally, never in red.
+No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a centred column). Over-target is shown neutrally, never in red.
 
 ### Testing (seams)
 - **Backend:** tests through the HTTP API (handler level) against **real Postgres** in Docker. Only the Claude client is faked, using **recorded real responses** as fixtures. Table-driven tests for the target calculation and the adjustment math.

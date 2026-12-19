@@ -33,7 +33,7 @@ The Reviewer agent checks every PR against this file (axis 1: "does it follow th
 - Function components and hooks. State stays local until two screens need it.
 - All API calls go through `src/api.ts` (or `src/api/*.ts`), relative `/api/...` paths, typed responses.
 - Pure logic (totals, applying question adjustments, slot by time of day) lives in plain `.ts` modules with Vitest tests, not inside components.
-- Mobile-first, calm and clean. Tap targets ≥ 44 px. Over-target values are shown **neutrally**: never red, never "you failed".
+- Mobile-first, calm and clean. Tap targets ≥ 44 px. Desktop widths must still work (a centred column is fine): nothing overflows or stretches at 1280 px. Over-target values are shown **neutrally**: never red, never "you failed".
 - Accessibility: real `<button>`s and `<label>`s, visible focus, text alternatives for icons.
 - UI copy is English; food names may be Indonesian and must display as returned.
 - `pnpm typecheck`, `pnpm lint` and `pnpm test` must pass.
