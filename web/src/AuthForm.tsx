@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, logIn, signUp, type User } from './api'
+import { Brand } from './Brand'
 
 type Props = { onDone: (user: User) => void }
 
@@ -18,7 +19,7 @@ export function AuthForm({ onDone }: Props) {
     try {
       onDone(await (mode === 'login' ? logIn(email, password) : signUp(email, password)))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'The server is not reachable.')
+      setError(err instanceof ApiError ? err.message : 'The server is not reachable')
       setBusy(false)
     }
   }
@@ -26,14 +27,19 @@ export function AuthForm({ onDone }: Props) {
   const isLogin = mode === 'login'
   return (
     <main className="shell">
-      <h1>Snapgizi</h1>
-      <p className="lede">{isLogin ? 'Log in to your account.' : 'Sign up with your invited email.'}</p>
+      <Brand />
+      <h1>{isLogin ? 'Log in' : 'Sign up'}</h1>
+      <p className="lede">
+        {isLogin
+          ? 'Calories, protein, carbs and fat from a photo of your plate'
+          : 'Sign-up is by invite. Use the email that was invited.'}
+      </p>
       <form onSubmit={submit} className="form">
-        <label>
+        <label className="field">
           Email
           <input type="email" value={email} autoComplete="email" required onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label>
+        <label className="field">
           Password
           <input
             type="password"
@@ -44,12 +50,16 @@ export function AuthForm({ onDone }: Props) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>
+        {error && (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="button-primary" disabled={busy}>
           {isLogin ? 'Log in' : 'Sign up'}
         </button>
       </form>
-      <button type="button" className="link" onClick={() => setMode(isLogin ? 'signup' : 'login')}>
+      <button type="button" className="button-text" onClick={() => setMode(isLogin ? 'signup' : 'login')}>
         {isLogin ? 'Have an invite? Sign up' : 'Already have an account? Log in'}
       </button>
     </main>

@@ -35,8 +35,10 @@ describe('App', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     expect(screen.getByText('a@example.com')).toBeInTheDocument()
-    expect(screen.getByText('0 / 2040')).toBeInTheDocument()
-    expect(screen.getByText('0 / 126')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('0 / 2040 kcal')
+    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('0 / 126 g')
+    expect(screen.getByRole('group', { name: 'Carbs' })).toHaveTextContent('0 / 243.8 g')
+    expect(screen.getByRole('group', { name: 'Fat' })).toHaveTextContent('0 / 62.3 g')
   })
 
   it('onboards: suggests targets, lets me edit them, saves and lands on Today', async () => {
@@ -81,7 +83,7 @@ describe('App', () => {
     expect(screen.getByLabelText(/Carbs per day/)).toHaveValue(243.8)
     await user.click(screen.getByRole('button', { name: 'Save targets' }))
 
-    expect(await screen.findByText('0 / 2100')).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent('0 / 2100 kcal')
     const save = fetchMock.mock.calls.find(([path]) => path === '/api/profile')
     expect(JSON.parse(String(save?.[1]?.body))).toEqual({
       sex: 'male', age: 30, height_cm: 175, activity: 'light', goal: 'lose_fat',
@@ -131,6 +133,6 @@ describe('App', () => {
   it('says the server is unreachable when fetch fails', async () => {
     mockApi({})
     render(<App />)
-    expect(await screen.findByText('The server is not reachable.')).toBeInTheDocument()
+    expect(await screen.findByText('The server is not reachable')).toBeInTheDocument()
   })
 })

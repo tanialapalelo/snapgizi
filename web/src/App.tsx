@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AuthForm } from './AuthForm'
+import { NutrientBar } from './NutrientBar'
 import { Onboarding } from './Onboarding'
 import { getMe, logOut, type Targets, type User } from './api'
 
@@ -22,14 +23,14 @@ export function App() {
   if (state.kind === 'loading') {
     return (
       <main className="shell">
-        <p role="status">Loading…</p>
+        <p role="status" className="status">Loading…</p>
       </main>
     )
   }
   if (state.kind === 'error') {
     return (
       <main className="shell">
-        <p role="status">The server is not reachable.</p>
+        <p role="status" className="status">The server is not reachable</p>
       </main>
     )
   }
@@ -52,19 +53,21 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
   return (
     <main className="shell">
       <h1>Today</h1>
-      <p className="lede">Nothing logged yet.</p>
-      <p className="totals">
-        <span>
-          <strong>0 / {targets.kcal}</strong> kcal
-        </span>
-        <span>
-          <strong>0 / {targets.protein_g}</strong> g protein
-        </span>
-      </p>
-      <p className="status">{user.email}</p>
-      <button type="button" onClick={() => void leave()}>
-        Log out
-      </button>
+      <p className="lede">Nothing logged yet</p>
+      <section className="plate" aria-label="Today's totals">
+        <NutrientBar nutrient="kcal" label="Calories" eaten={0} target={targets.kcal} unit="kcal" lead />
+        <NutrientBar nutrient="protein" label="Protein" eaten={0} target={targets.protein_g} unit="g" />
+        <NutrientBar nutrient="carbs" label="Carbs" eaten={0} target={targets.carbs_g} unit="g" />
+        <NutrientBar nutrient="fat" label="Fat" eaten={0} target={targets.fat_g} unit="g" />
+      </section>
+      <footer className="account">
+        <p>
+          Logged in as <span>{user.email}</span>
+        </p>
+        <button type="button" className="button-text" onClick={() => void leave()}>
+          Log out
+        </button>
+      </footer>
     </main>
   )
 }
