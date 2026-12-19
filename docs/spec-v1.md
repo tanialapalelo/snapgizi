@@ -151,12 +151,12 @@ No charts. Visual style: clean, calm, mobile-first. Over-target is shown neutral
 ## 7. Build order
 
 0. **Repo + factory bootstrap** (done by hand, not by the factory): repo, `CLAUDE.md`, standards, skills, workflows. Proven when one trivial ticket goes label → PR → checks → QA → Reviewer → merge.
-1. **Model test:** about 15 real meal photos through Haiku and Sonnet with the draft prompt, compared against careful reference estimates (kitchen scale or packaging where possible) and the cost per scan; pick the model; save approved responses as test fixtures. Done by the maintainer, outside the factory.
+1. **Model test:** about 15 real meal photos (about 10 ordinary meals, about 5 labelled foods) through Haiku and Sonnet with the draft prompt, 3 runs each; compare recognition, consistency, calories on the labelled foods, and cost per scan; pick the model; save approved responses as test fixtures. The factory writes the script; the maintainer runs it. No kitchen scale needed.
 2. Onward: vertical slices (accounts + onboarding → scan + check + save → Today → History/edit → weight → deploy + backup).
 
 ## 7b. Decisions after the builder check
-- **Ticket 1 is a local script, not a factory ticket.** Photos sit in a git-ignored folder and never get committed; the script runs with a local API key.
-- **Picking rule:** use Haiku unless Sonnet's average calorie error (against the reference numbers) is at least 10 percentage points lower. Cost per scan is reported, but at 15 scans/day it is small for either model.
+- **Ticket 1 runs locally.** The factory writes the script (its own small ticket); the maintainer runs it. Photos sit in a git-ignored folder and never get committed; the script runs with a local API key and never in CI.
+- **Picking rule:** most meals have no label and are not weighed, so the test measures three things: **recognition** (item names right, judged by hand on ordinary meals), **consistency** (kcal spread across 3 runs of the same photo) and **calories** (error against the label, labelled foods only). Use Haiku unless Sonnet is at least 10 percentage points better on one of them. Consistency matters most: targets adapt to the weight trend, which corrects a steady bias but not noise. Cost per scan is reported, but at 15 scans/day it is small for either model.
 - **Fixtures:** only 3–5 recorded responses that were checked by hand get committed, as the QA/test fixtures. They hold meal names and numbers only, no photos.
 - **Offline:** v1 is online-only. If a save fails, the entry stays on the Check meal screen with a "Retry" button; the client UUID makes retrying safe. A queued "save later" is v2.
 - **Ticket budget:** tickets 0 and 1 are outside the ~8 factory tickets. Fallback start trigger: a `/develop` comment, which only users with write access can use.
