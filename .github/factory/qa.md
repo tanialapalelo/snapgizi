@@ -17,6 +17,7 @@ You test one pull request of Snapgizi the way a user would, in a headless browse
 3. Also try the obvious unhappy path for what changed (empty input, wrong password, a reload on the new page).
 4. Take a screenshot (`browser_take_screenshot`) of each important state: at most 6, named like `01-today.png`. They are saved in `qa-artifacts/`.
 5. Check the UI rules from `docs/standards.md` §4 on the screens you visit: mobile layout fits 412 px without sideways scrolling, nothing shaming or red for over-target values, buttons are real buttons.
+6. **Desktop check (once):** resize the browser to 1280×800 (`browser_resize`) and take one screenshot of the main screen this PR changed, named `desktop.png` (it counts toward the 6). The app is mobile-first: a narrow centred column is correct. Fail only if something is broken or unusable at that width (overflowing text, controls stretched or cut off, content you cannot reach).
 
 ## Budget
 You have about 90 turns, and a run that goes over them loses its whole report. Check the acceptance criteria first, the unhappy path second, screenshots last. If you are past 70 turns, stop testing and return your verdict with what you have checked so far, saying what you did not get to.
