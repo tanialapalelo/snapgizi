@@ -16,7 +16,8 @@ function mockApi(routes: Record<string, Reply>) {
   return fetchMock
 }
 
-const me = { email: 'a@example.com', timezone: 'Asia/Jakarta' }
+const targets = { kcal: 2040, protein_g: 126 }
+const me = { email: 'a@example.com', timezone: 'Asia/Jakarta', targets }
 
 describe('App', () => {
   afterEach(() => {
@@ -29,11 +30,48 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
   })
 
-  it('shows the empty Today page with a session', async () => {
+  it('shows Today at 0 / target with a session', async () => {
     mockApi({ 'GET /api/me': { status: 200, body: me } })
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     expect(screen.getByText('a@example.com')).toBeInTheDocument()
+    expect(screen.getByText('0 / 2040')).toBeInTheDocument()
+    expect(screen.getByText('0 / 126')).toBeInTheDocument()
+  })
+
+  it('onboards: suggests targets, lets me edit them, saves and lands on Today', async () => {
+    const fetchMock = mockApi({
+      'GET /api/me': { status: 200, body: { ...me, targets: null } },
+      'POST /api/targets/suggest': {
+        status: 200,
+        body: { kcal: 2040, protein_g: 126, kcal_why: 'Because of maintenance.', protein_why: 'Because 1.8 g per kg.' },
+      },
+      'PUT /api/profile': { status: 200, body: { kcal: 2100, protein_g: 126 } },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.selectOptions(await screen.findByLabelText('Sex'), 'male')
+    await user.type(screen.getByLabelText('Age'), '30')
+    await user.type(screen.getByLabelText('Height (cm)'), '175')
+    await user.type(screen.getByLabelText('Weight (kg)'), '70')
+    await user.click(screen.getByRole('button', { name: 'See my targets' }))
+
+    const kcal = await screen.findByLabelText(/Calories per day/)
+    expect(kcal).toHaveValue(2040)
+    expect(screen.getByText('Because of maintenance.')).toBeInTheDocument()
+    expect(screen.getByText(/guide, not medical advice/)).toBeInTheDocument()
+
+    await user.clear(kcal)
+    await user.type(kcal, '2100')
+    await user.click(screen.getByRole('button', { name: 'Save targets' }))
+
+    expect(await screen.findByText('0 / 2100')).toBeInTheDocument()
+    const save = fetchMock.mock.calls.find(([path]) => path === '/api/profile')
+    expect(JSON.parse(String(save?.[1]?.body))).toEqual({
+      sex: 'male', age: 30, height_cm: 175, activity: 'light', goal: 'lose_fat',
+      target_kcal: 2100, target_protein_g: 126,
+    })
   })
 
   it('logs in and then logs out', async () => {

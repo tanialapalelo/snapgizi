@@ -51,12 +51,25 @@ label {
   font-size: 0.95rem;
 }
 
-input {
+input,
+select {
   min-height: 44px;
   padding: 0 0.75rem;
   font: inherit;
   border: 1px solid var(--muted);
   border-radius: 0.5rem;
+}
+
+.why,
+.note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.totals {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 1.5rem;
 }
 
 button {

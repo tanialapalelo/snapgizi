@@ -1,10 +1,25 @@
 // Thin wrappers around the Go API. Every call goes to a relative /api path, so
 // the same build works behind the Vite dev proxy and from the Go binary.
 
+export type Targets = { kcal: number; protein_g: number }
+
 export type User = {
   email: string
   timezone: string
+  /** null until onboarding is done */
+  targets: Targets | null
 }
+
+export type Stats = {
+  sex: 'male' | 'female'
+  age: number
+  height_cm: number
+  weight_kg: number
+  activity: 'sedentary' | 'light' | 'moderate' | 'very_active'
+  goal: 'lose_fat' | 'maintain'
+}
+
+export type Suggestion = Targets & { kcal_why: string; protein_why: string }
 
 /** An API error: `code` is the server's snake_case code, `message` is for people. */
 export class ApiError extends Error {
@@ -53,4 +68,26 @@ export async function logIn(email: string, password: string): Promise<User> {
 
 export async function logOut(): Promise<void> {
   await request('/api/auth/logout', { method: 'POST' })
+}
+
+export async function suggestTargets(stats: Stats): Promise<Suggestion> {
+  return (await (await postJSON('/api/targets/suggest', stats)).json()) as Suggestion
+}
+
+/** Saves the stats (without weight) and the targets the user settled on. */
+export async function saveProfile(stats: Stats, targets: Targets): Promise<Targets> {
+  // Weight only feeds the suggestion; it is not saved here.
+  const res = await request('/api/profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sex: stats.sex,
+      age: stats.age,
+      height_cm: stats.height_cm,
+      activity: stats.activity,
+      goal: stats.goal,
+      target_kcal: targets.kcal, target_protein_g: targets.protein_g,
+    }),
+  })
+  return (await res.json()) as Targets
 }
