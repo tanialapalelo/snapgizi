@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFromEnv(t *testing.T) {
 	tests := []struct {
@@ -28,5 +31,22 @@ func TestFromEnv(t *testing.T) {
 				t.Errorf("Addr = %q, want %q", cfg.Addr, tt.wantAddr)
 			}
 		})
+	}
+}
+
+func TestFromEnv_AllowedEmailsAndProxy(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("ALLOWED_EMAILS", " A@Example.com, ,b@example.com ")
+	t.Setenv("TRUST_PROXY", "true")
+
+	cfg, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(cfg.AllowedEmails, "|"); got != "a@example.com|b@example.com" {
+		t.Errorf("AllowedEmails = %q", got)
+	}
+	if !cfg.TrustProxy {
+		t.Error("TrustProxy = false, want true")
 	}
 }

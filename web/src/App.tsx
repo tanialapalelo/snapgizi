@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
-import { getHealth, type Health } from './api'
+import { AuthForm } from './AuthForm'
+import { getMe, logOut, type User } from './api'
 
-type State = { kind: 'loading' } | { kind: 'ready'; health: Health } | { kind: 'error' }
+type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
 
-// Placeholder home screen until ticket 01 adds accounts and the Today page.
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' })
 
   useEffect(() => {
     const ctrl = new AbortController()
-    getHealth(ctrl.signal)
-      .then((health) => setState({ kind: 'ready', health }))
+    getMe(ctrl.signal)
+      .then((user) => setState(user ? { kind: 'in', user } : { kind: 'out' }))
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setState({ kind: 'error' })
@@ -18,16 +18,40 @@ export function App() {
     return () => ctrl.abort()
   }, [])
 
+  if (state.kind === 'loading') {
+    return (
+      <main className="shell">
+        <p role="status">Loading…</p>
+      </main>
+    )
+  }
+  if (state.kind === 'error') {
+    return (
+      <main className="shell">
+        <p role="status">The server is not reachable.</p>
+      </main>
+    )
+  }
+  if (state.kind === 'out') {
+    return <AuthForm onDone={(user) => setState({ kind: 'in', user })} />
+  }
+  return <Today user={state.user} onLogOut={() => setState({ kind: 'out' })} />
+}
+
+// The empty Today page: meals arrive with later tickets.
+function Today({ user, onLogOut }: { user: User; onLogOut: () => void }) {
+  async function leave() {
+    await logOut().catch(() => undefined)
+    onLogOut()
+  }
   return (
     <main className="shell">
-      <h1>Snapgizi</h1>
-      <p className="lede">Snap a meal, see your calories and protein.</p>
-      <p className="status" role="status">
-        {state.kind === 'loading' && 'Checking the server…'}
-        {state.kind === 'error' && 'The server is not reachable.'}
-        {state.kind === 'ready' &&
-          (state.health.status === 'ok' ? 'Server is up.' : 'Server is up, database is down.')}
-      </p>
+      <h1>Today</h1>
+      <p className="lede">Nothing logged yet.</p>
+      <p className="status">{user.email}</p>
+      <button type="button" onClick={() => void leave()}>
+        Log out
+      </button>
     </main>
   )
 }

@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/tanialapalelo/snapgizi/internal/auth"
 	"github.com/tanialapalelo/snapgizi/internal/config"
 	"github.com/tanialapalelo/snapgizi/internal/database"
 	"github.com/tanialapalelo/snapgizi/internal/httpapi"
@@ -62,9 +63,17 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	accounts, err := auth.New(pool, auth.Options{AllowedEmails: cfg.AllowedEmails})
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           httpapi.New(httpapi.Deps{DB: pool, Static: web.Dist(), Logger: logger, Version: version}),
+		Addr: cfg.Addr,
+		Handler: httpapi.New(httpapi.Deps{
+			DB: pool, Auth: accounts, TrustProxy: cfg.TrustProxy,
+			Static: web.Dist(), Logger: logger, Version: version,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
