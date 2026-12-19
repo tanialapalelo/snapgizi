@@ -1,5 +1,4 @@
-# Hardened from GiftClaw's .gitignore. This repo is PUBLIC: when in doubt,
-# ignore it.
+# This repo is PUBLIC: when in doubt, ignore it.
 
 # dependencies
 node_modules/
@@ -45,7 +44,7 @@ stack.env
 *.sql.gz
 /backups/
 
-# meal photos never enter git (ticket T1 keeps them in this folder on Tania's laptop)
+# meal photos never enter git (the model-test photos stay local)
 /photos/
 /scripts/model-test/photos/
 /scripts/model-test/results/

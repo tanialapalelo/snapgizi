@@ -5,7 +5,7 @@ name: Factory (agent PR)
 #   checks green  → QA and Reviewer run side by side and each post a comment
 #   QA/Reviewer fail, or checks red → the fix loop gives the Developer another
 #                   round, at most 2 per PR (labels fix-round-1, fix-round-2)
-#   after round 2 → label needs-tania, and the factory stops on this PR
+#   after round 2 → label needs-human, and the factory stops on this PR
 #
 # Agents in this file never get a token that can write code: Claude runs with
 # a read-only GitHub App token; only the workflow's own steps push or comment.
@@ -69,8 +69,8 @@ jobs:
             echo "::notice::PR author is $author, not $bot: the factory only runs on its own PRs."
             go=false
           fi
-          if [[ "$labels" == *",needs-tania,"* ]]; then
-            echo "::notice::PR has label needs-tania: the factory is paused on it."
+          if [[ "$labels" == *",needs-human,"* ]]; then
+            echo "::notice::PR has label needs-human: the factory is paused on it."
             go=false
           fi
 
@@ -401,7 +401,7 @@ jobs:
           gh pr comment "$PR" --body "$body"
 
   stop:
-    name: Stop (needs Tania)
+    name: Stop (needs a human)
     needs: [gate, qa, review]
     if: >-
       always() &&
@@ -417,5 +417,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh pr edit "$PR" --add-label needs-tania
-          gh pr comment "$PR" --body "### Needs Tania"$'\n\n'"Two automatic fix rounds are used up and something still fails (see the comments above and the [run]($RUN_URL)). The factory has stopped on this PR. Fix it by hand, or remove \`needs-tania\` and the \`fix-round-*\` labels and push to start again."
+          gh pr edit "$PR" --add-label needs-human
+          gh pr comment "$PR" --body "### Needs a human"$'\n\n'"Two automatic fix rounds are used up and something still fails (see the comments above and the [run]($RUN_URL)). The factory has stopped on this PR. Fix it by hand, or remove \`needs-human\` and the \`fix-round-*\` labels and push to start again."

@@ -1,8 +1,8 @@
 # Snapgizi
 
-A photo-first calorie and protein tracker: an installable PWA where you snap a meal, an AI estimates it, you answer at most 2 tap questions and save. Invite-only, self-hosted on Tania's VPS at `snapgizi.madebytl.com`.
+A photo-first calorie and protein tracker: an installable PWA where you snap a meal, an AI estimates it, you answer at most 2 tap questions and save. Invite-only, self-hosted at `snapgizi.madebytl.com`.
 
-Code here is written by a small agent factory (Developer, QA, Reviewer on GitHub Actions). **Tania merges every PR and does every deploy.** Agents never merge, deploy, touch secrets or reach the VPS.
+Code here is written by a small agent factory (Developer, QA, Reviewer on GitHub Actions). **A human maintainer starts every ticket, merges every PR and does every deploy.** Agents never merge, deploy, touch secrets or reach the VPS.
 
 ## Read before you change anything
 - `docs/spec-v1.md`: the spec. It decides what to build; tickets (GitHub Issues) decide what to build *now*.
@@ -59,12 +59,12 @@ Issues live in GitHub Issues on `tanialapalelo/snapgizi`, used through the `gh` 
 
 ### Triage labels
 
-Default vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`); `ready-for-agent` starts the Developer agent and only Tania adds it. See `docs/agents/triage-labels.md`.
+Default vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`); `ready-for-agent` starts the Developer agent and only the maintainer adds it. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created lazily. See `docs/agents/domain.md`.
 
 ## Pull requests
-- Title: a Conventional Commit subject. Body: what changed, how it was tested, `Closes #N`, and the ticket's **Content capture** line filled in (what Tania could record or screenshot for her content, or "none").
+- Title: a Conventional Commit subject. Body: what changed, how it was tested, and `Closes #N`.
 - `make check` passes before the PR is opened.

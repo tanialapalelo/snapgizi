@@ -1,6 +1,6 @@
 name: Factory (Developer)
 
-# Starts when Tania adds the label `ready-for-agent` to an issue, or (fallback)
+# Starts when the maintainer adds the label `ready-for-agent` to an issue, or (fallback)
 # comments `/develop` on it. Only one ticket is in progress at a time: if an
 # agent PR is already open, the Developer declines and says so on the issue.
 #

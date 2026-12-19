@@ -1,50 +1,40 @@
----
-tags: [snapgizi, spec]
-updated: 2026-12-19
-status: approved by Tania 2026-12-19
----
-
 # Snapgizi v1: Spec
 
-> **Source of truth.** Copied from Tania's vault on 2026-12-19 (approved that day). From now on this file is the spec: change it here, in a PR.
+> Approved 2026-12-19. This file is the spec: change it here, in a pull request.
 
 ## 1. Intent
 
-**The problem.** Tania wants to lose fat and build muscle, but she keeps under- or over-estimating what she eats, so her days don't add up to progress. Typing food into an app is too slow for her to keep doing.
+**The problem.** People trying to lose fat and build muscle often misjudge what they eat, so their days don't add up to progress. Typing every food into an app is too slow to keep doing.
 
-**The product.** A phone app (an installable PWA on Android) where she snaps a photo of a meal. The AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and she saves it. The home screen shows today's calories and protein against her targets.
+**The product.** A phone app (an installable PWA on Android): snap a photo of a meal, the AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and you save it. The home screen shows today's calories and protein against your targets.
 
-**Why it matters beyond the app.**
-- It's the first real data source for a later "goals dashboard" (her 2027 goals), with this as the "fit and healthy" goal.
-- It's built by a small **software factory** (Developer, QA and Reviewer agents on GitHub) that she directs and reviews: content for her brand, and a system she can explain in interviews.
-- Invite-only real users (her first, then a few friends) give her real feedback and real problems to talk about.
+**How it's built.** By a small **software factory**: Developer, QA and Reviewer agents on GitHub Actions write, test and review the code; a human maintainer starts every ticket and makes every merge and deploy.
 
 ## 2. Goals, non-goals, anti-goals
 
 **Goals (v1)**
 - Logging a meal takes **under 30 seconds** from tap to saved.
 - Estimates are **consistent** and honest about uncertainty (uncertain fields are flagged).
-- Daily totals of calories and protein against targets she can edit.
+- Daily totals of calories and protein against targets the user can edit.
 - One-tap daily weight entry (the data is collected now, used in v2).
-- Invite-only accounts; strangers can't sign up or spend her API credit.
-- Runs on her VPS at `snapgizi.madebytl.com`.
-- The factory builds the tickets; every merge is hers.
+- Invite-only accounts; strangers can't sign up or spend the API budget.
+- Self-hosted at `snapgizi.madebytl.com`.
+- The factory builds the tickets; every merge is a human's.
 
-**Non-goals (v1)**: goals dashboard, Obsidian/vault sync, calibrating targets from the weight trend, charts, photo storage, streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
+**Non-goals (v1)**: dashboards and charts, calibrating targets from the weight trend, data export, photo storage, streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
 
 **Anti-goals: failure even if it technically works**
 - Logging feels like a chore (more than 2 questions, or typing needed in the normal case).
-- It shames her (red warnings, "you failed" wording). Over-target days are shown neutrally.
-- Meal photos or health data leave her server, except the single AI call per photo.
+- It shames the user (red warnings, "you failed" wording). Over-target days are shown neutrally.
+- Meal photos or health data leave the server, except the single AI call per photo.
 - A surprise API bill.
-- The factory merges or deploys without her.
+- The factory merges or deploys without a human.
 
 ## 3. Constraints
 
-- **Hosting:** her existing shared VPS. The existing nginx is the only public entry; Cloudflare is proxied in front. The app container listens on loopback only. The other sites on the server (portfolio, Umami, Clarimond, Makassar Handicraft, n8n…) must not be disturbed: run the "baseline check" from the GiftClaw walkthrough before and after every nginx change. Follow the patterns in vault notes `Portfolio Self-Host/02 Arsitektur.md`, `Portfolio Self-Host/Build Log/09 - Deploy to VPS.md` and `GiftClaw/Logs/2026-12-13 - VPS Setup Walkthrough.md`.
-- **Tania's account work is hers:** DNS, Cloudflare, VPS commands, secrets, Console API keys. Agents prepare runbooks and copy-paste steps; they never hold secrets or SSH access.
-- **Secrets never in the repo or the vault.** The repo is public.
-- **No code shared with Snapkas** (`~/projects/snapkas`, which Tania writes by hand). Snapgizi may copy Snapkas *decisions*, never code.
+- **Hosting:** a shared VPS behind an existing nginx (the only public entry) with Cloudflare in front. The app container listens on loopback only. Other sites on the server must not be disturbed: compare a baseline check before and after every nginx change.
+- **Account work is the maintainer's:** DNS, Cloudflare, server commands, secrets, API keys. Agents prepare runbooks and copy-paste steps; they never hold secrets or server access.
+- **Secrets never in the repo.** The repo is public.
 - **Lean:** v1 should be about 1–2 days of factory work, at most about 8 tickets.
 - Timezone: days are counted in the user's timezone (default `Asia/Jakarta`).
 - UI language: English. Food names can be Indonesian (nasi padang, tempe orek, etc.), and the AI must handle Indonesian dishes well.
@@ -53,10 +43,10 @@ status: approved by Tania 2026-12-19
 
 | | Approach | Trade-off | Verdict |
 |---|---|---|---|
-| A | Next.js app + Postgres, copying the portfolio's deploy setup | fastest; reuses TS auth/backup code | not picked: Tania wants Go |
-| **B'** | **Go backend serving a built Vite React PWA from its own binary, + Postgres, portfolio deploy setup** | one container, Go backend signal; the auth/rate-limit code is rewritten in Go (small with the stdlib) | **picked** |
-| B | React PWA + NestJS API + Postgres | familiar work stack, but 3 containers, slower | dropped |
-| C | App on the VPS + hosted Supabase | less code, but data off her server; she already moved the portfolio off Supabase | dropped |
+| A | Next.js app + Postgres | fastest to start | not picked: a Go backend was preferred |
+| **B'** | **Go backend serving a built Vite React PWA from its own binary, + Postgres** | one container; the auth/rate-limit code is written in Go (small with the stdlib) | **picked** |
+| B | React PWA + NestJS API + Postgres | familiar stack, but 3 containers, slower | dropped |
+| C | App on the VPS + hosted Supabase | less code, but health data off our server | dropped |
 
 ## 5. App design (decided)
 
@@ -67,7 +57,7 @@ status: approved by Tania 2026-12-19
 - **Container:** one image for the app, published to GHCR by CI.
 
 ### Accounts
-- Email + password. Sign-up only works for emails listed in the env var `ALLOWED_EMAILS` (inviting a friend = adding their email and restarting).
+- Email + password. Sign-up only works for emails listed in the env var `ALLOWED_EMAILS` (inviting someone = adding their email and restarting).
 - Passwords are hashed (argon2id or scrypt). Sessions are random tokens stored hashed in Postgres, in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie that lasts 30 days.
 - Login is rate-limited per IP and per email.
 
@@ -121,8 +111,8 @@ No charts. Visual style: clean, calm, mobile-first. Over-target is shown neutral
 
 ### Deploy
 - CI builds and pushes the image to GHCR on merge to `main`.
-- Tania deploys by hand following a runbook (pull image, `docker compose up -d`, health check, baseline check). The nginx server block for `snapgizi.madebytl.com` → loopback port, and the Cloudflare DNS record, are set up by Tania from the runbook.
-- Nightly `pg_dump` → R2, reusing the portfolio's backup pattern. A restore drill is part of the deploy ticket.
+- The maintainer deploys by hand following a runbook (pull image, `docker compose up -d`, health check, baseline check). The nginx server block (→ loopback port) and the DNS record are set up from the runbook.
+- Nightly `pg_dump` → Cloudflare R2. A restore drill is part of the deploy ticket.
 - `/api/health` endpoint.
 
 ## 6. Factory design (decided)
@@ -131,45 +121,45 @@ No charts. Visual style: clean, calm, mobile-first. Over-target is shown neutral
 
 | Slot | Product |
 |---|---|
-| Ticket tracker | GitHub Issues on public repo `tanialapalelo/snapgizi` |
+| Ticket tracker | GitHub Issues on this repo |
 | Git host | GitHub |
 | Orchestrator | GitHub Actions workflows |
 | Runner | GitHub-hosted Actions runners |
-| Agent | `anthropics/claude-code-action`, signed in with Tania's `claude setup-token` OAuth token (her **own, personally paid** Team seat, confirmed 2026-12-19) stored as repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Terms checked 2026-12-19: unclear but leaning allowed (see the decisions log in Tania's vault). **Rule:** the token is used only for runs Tania starts (label or `/develop` comment); no scheduled runs on it. **Fallback:** a Console API key with a monthly spend cap. |
+| Agent | `anthropics/claude-code-action`, signed in with a Claude Code OAuth token (`claude setup-token`) stored as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. **Rule:** only runs a human starts (label or `/develop` comment); no scheduled runs. |
 | Observability | Actions run pages + PR comments; nothing extra |
 
 **Tasks (roles)**
 
 | Task | Trigger | Does | Never |
 |---|---|---|---|
-| **Developer** | Tania adds label `ready-for-agent` to an issue; also a fix request (below) | Reads the ticket, this spec, `CLAUDE.md`; tests first at the agreed seams; opens a PR linked to the ticket; fills the ticket's "Content capture" line in the PR description | merge, deploy, touch secrets or the VPS |
-| **Automated checks** | every PR push | `go vet`, `go test` (real Postgres service container), `golangci-lint`, frontend typecheck + lint + Vitest, `docker build` | |
-| **QA** | checks pass on a PR | Starts the app in Actions with `docker compose` and a **recorded** Claude response (no API cost); drives it in a headless browser through the ticket's acceptance criteria; comments pass/fail with screenshots | edit code |
+| **Developer** | the maintainer adds label `ready-for-agent` to an issue; also a fix request (below) | Reads the ticket, this spec, `CLAUDE.md`; tests first at the agreed seams; opens a PR linked to the ticket | merge, deploy, touch secrets or the server |
+| **Automated checks** | every PR push | `go vet`, `go test` (real Postgres service container), `golangci-lint`, frontend typecheck + lint + Vitest, `docker build`, secret scan | |
+| **QA** | checks pass on a PR | Starts the app in Actions with `docker compose` and **recorded** Claude responses (no API cost); drives it in a headless browser through the ticket's acceptance criteria; comments pass/fail with screenshots | edit code |
 | **Reviewer** | checks pass on a PR | Two-axis review (Matt Pocock's `code-review`): does it follow the repo's standards, and does it do what the ticket asked? Comments findings | edit code |
-| **Fix loop** | QA or Reviewer reports a failure | Developer gets **at most 2 automatic fix rounds** per PR, then stops and comments "needs Tania" | loop forever |
-| **Human** | | Tania reads the PR, merges, deploys | |
+| **Fix loop** | checks, QA or Reviewer fail | Developer gets **at most 2 automatic fix rounds** per PR, then stops and labels the PR `needs-human` | loop forever |
+| **Human** | | reads the PR, merges, deploys | |
 
 **Brakes and limits**
 - Only **one** ticket in progress at a time (the Developer workflow refuses to start if another agent PR is open).
 - Model: Sonnet for all roles; Opus only when the ticket also has label `hard`.
-- Runs draw on Tania's Team seat usage limits, so keep the concurrency at 1.
+- Runs draw on a Claude subscription's usage limits, so concurrency stays at 1.
 
-**Known gotcha for the builder:** a PR or label created with the default `GITHUB_TOKEN` does **not** trigger other workflows. The Developer's PR must be opened with a GitHub App token or a fine-grained PAT, or QA and Reviewer won't start. Issue-label triggers (`issues: [labeled]`) are standard GitHub Actions but are untested with `claude-code-action` automation mode (`prompt` input); the factory ticket must prove it end to end.
+**Known gotcha:** a PR created with the default `GITHUB_TOKEN` does **not** trigger other workflows. The Developer's PR is opened with a GitHub App token, or QA and the Reviewer would never start.
 
-**Planning skills:** Matt Pocock's skills installed **at project scope** in the Snapgizi repo only (not user-wide, so they don't leak into Snapkas). Tickets use `to-tickets` format plus a "Content capture" line.
+**Planning skills:** Matt Pocock's skills, installed at project scope in this repo. Tickets use the `to-tickets` format.
 
-## 7. Build order (rough; the tickets come from the next step)
+## 7. Build order
 
-0. **Repo + factory bootstrap** (done in a normal Claude Code session with Tania, not by the factory): repo, `CLAUDE.md`, standards, Matt's skills, workflows, secrets checklist. It's proven when one trivial ticket goes label → PR → checks → QA → Reviewer → Tania merges.
-1. **Model test:** about 15 of Tania's real meal photos through Haiku and Sonnet with the draft prompt; compare against her own careful estimates (kitchen scale or packaging where possible) and the cost per scan; pick the model; save the recorded responses as test fixtures. (HITL: Tania supplies photos and reference numbers.)
-2. onward: vertical slices (accounts + onboarding → scan + check + save → Today → History/edit → weight → deploy + backup).
+0. **Repo + factory bootstrap** (done by hand, not by the factory): repo, `CLAUDE.md`, standards, skills, workflows. Proven when one trivial ticket goes label → PR → checks → QA → Reviewer → merge.
+1. **Model test:** about 15 real meal photos through Haiku and Sonnet with the draft prompt, compared against careful reference estimates (kitchen scale or packaging where possible) and the cost per scan; pick the model; save approved responses as test fixtures. Done by the maintainer, outside the factory.
+2. Onward: vertical slices (accounts + onboarding → scan + check + save → Today → History/edit → weight → deploy + backup).
 
-## 7b. Calls made after the builder check (Claude's calls, Tania to confirm)
-- **Ticket 1 is a local script Tania runs, not a factory ticket.** Photos sit in a git-ignored folder on her laptop and never get committed. She runs it with her own Console API key, reads the results, and picks the model.
-- **Picking rule:** use Haiku unless Sonnet's average calorie error (compared with her reference numbers) is at least 10 percentage points lower. Cost per scan is reported, but at 15 scans/day it is small for either model.
-- **Fixtures:** only 3–5 recorded responses she has looked at and approved get committed, as the QA/test fixtures. They hold meal names and numbers only, no photos.
+## 7b. Decisions after the builder check
+- **Ticket 1 is a local script, not a factory ticket.** Photos sit in a git-ignored folder and never get committed; the script runs with a local API key.
+- **Picking rule:** use Haiku unless Sonnet's average calorie error (against the reference numbers) is at least 10 percentage points lower. Cost per scan is reported, but at 15 scans/day it is small for either model.
+- **Fixtures:** only 3–5 recorded responses that were checked by hand get committed, as the QA/test fixtures. They hold meal names and numbers only, no photos.
 - **Offline:** v1 is online-only. If a save fails, the entry stays on the Check meal screen with a "Retry" button; the client UUID makes retrying safe. A queued "save later" is v2.
-- **Ticket budget:** ticket 0 (bootstrap) and ticket 1 (model test) are outside the ~8 factory tickets. If the label trigger doesn't work with `claude-code-action`, the fallback is a `/develop` comment trigger, which only Tania can post (write access). That is part of ticket 0.
+- **Ticket budget:** tickets 0 and 1 are outside the ~8 factory tickets. Fallback start trigger: a `/develop` comment, which only users with write access can use.
 
 ## 8. Left to the builder
-Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, migration tool, CSS approach, loopback port number (must not clash: check the VPS audit note), workflow file structure, how the fix-round count is tracked, the PWA icon.
+Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, CSS approach, loopback port number (must not clash with other services on the server), workflow file structure, how the fix-round count is tracked, the PWA icon.

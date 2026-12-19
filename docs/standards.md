@@ -56,5 +56,5 @@ The Reviewer agent checks every PR against this file (axis 1: "does it follow th
 
 ## 7. Commits and PRs
 - Conventional Commits, enforced by `.githooks/commit-msg`. **No `Co-Authored-By` lines.**
-- One ticket per PR. PR body: summary, how it was tested, `Closes #N`, **Content capture** line, Follow-ups (if any).
+- One ticket per PR. PR body: summary, how it was tested, `Closes #N`, Follow-ups (if any).
 - `make check` passes locally before the PR is opened.

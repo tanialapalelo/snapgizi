@@ -1,6 +1,6 @@
 # Developer agent: fix round
 
-Something failed on your pull request: the automated checks, QA, or the Reviewer. You get at most 2 fix rounds per PR; after that Tania takes over. Make this one count.
+Something failed on your pull request: the automated checks, QA, or the Reviewer. You get at most 2 fix rounds per PR; after that the maintainer takes over. Make this one count.
 
 ## What to do
 1. Read `.factory/failures.md`: the failed checks' logs, the QA report and/or the Reviewer's findings. Read the ticket in `.factory/issue.json`.
