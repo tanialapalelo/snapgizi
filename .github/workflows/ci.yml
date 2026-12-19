@@ -1,0 +1,145 @@
+name: CI
+
+# Every automated check, on every PR and on main. When the PR was opened by
+# the Developer agent (branch agent/issue-N), the last job hands over to the
+# factory: QA and Reviewer after green checks, or the fix loop after red ones.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Agent PRs never cancel a run: a cancelled run could stop a fix round
+  # half-way. Human PRs only need the latest push checked.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'agent/') }}
+
+jobs:
+  go:
+    name: Go (vet, lint, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.9-alpine
+        env:
+          POSTGRES_USER: snapgizi
+          POSTGRES_PASSWORD: snapgizi-ci
+          POSTGRES_DB: snapgizi
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U snapgizi -d snapgizi"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: go vet
+        run: go vet ./...
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.16.0
+      - name: go test (real Postgres)
+        run: go test -race ./...
+        env:
+          TEST_DATABASE_URL: postgres://snapgizi:snapgizi-ci@localhost:5432/snapgizi?sslmode=disable
+
+  web:
+    name: Web (typecheck, lint, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: pnpm typecheck
+        working-directory: web
+      - run: pnpm lint
+        working-directory: web
+      - run: pnpm test
+        working-directory: web
+      - run: pnpm build
+        working-directory: web
+
+  docker:
+    name: Docker image + smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compose files are valid
+        run: docker compose -f docker-compose.yml -f docker-compose.qa.yml config --quiet
+      - name: docker build
+        run: docker build -t snapgizi:ci .
+      - name: Start the stack and check /api/health
+        run: |
+          docker compose up -d --build --wait
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/health
+      - name: App logs
+        if: failure()
+        run: docker compose logs app
+
+  secrets:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (pinned, checksum verified)
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+      - name: gitleaks
+        run: '"$RUNNER_TEMP/gitleaks" git . --redact --verbose --no-banner'
+
+  factory:
+    name: Factory
+    needs: [go, web, docker, secrets]
+    # Only agent PRs from this repository (never forks). factory-pr.yml checks
+    # again that the PR's author is the factory's GitHub App.
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      startsWith(github.head_ref, 'agent/issue-') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(needs.*.result, 'cancelled')
+    uses: ./.github/workflows/factory-pr.yml
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      checks_passed: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'skipped') }}
+    permissions:
+      contents: write # QA pushes its screenshots to the qa-screenshots branch
+      pull-requests: write
+      issues: write
+      actions: read
+    secrets: inherit

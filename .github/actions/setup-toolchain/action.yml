@@ -1,0 +1,35 @@
+name: Set up the Snapgizi toolchain
+description: Go, golangci-lint, Node, pnpm and the web app's dependencies, so an agent can run `make check`.
+
+inputs:
+  lint:
+    description: Also install golangci-lint
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - if: inputs.lint == 'true'
+      uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      with:
+        version: v2.16.0
+        install-only: true
+
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: web/package.json
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: web/pnpm-lock.yaml
+
+    - shell: bash
+      working-directory: web
+      run: pnpm install --frozen-lockfile

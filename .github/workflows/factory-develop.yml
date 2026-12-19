@@ -1,0 +1,208 @@
+name: Factory (Developer)
+
+# Starts when Tania adds the label `ready-for-agent` to an issue, or (fallback)
+# comments `/develop` on it. Only one ticket is in progress at a time: if an
+# agent PR is already open, the Developer declines and says so on the issue.
+#
+# The agent works on a fresh branch agent/issue-N-rRUN and only commits.
+# This workflow then checks the commits and pushes them and opens the PR with
+# the factory's GitHub App token: a PR opened with GITHUB_TOKEN would not
+# start CI, QA or the Reviewer.
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  develop:
+    name: Developer agent
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'ready-for-agent') ||
+      (github.event_name == 'issue_comment' &&
+       !github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/develop') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Job-level, so ordinary comments (which also fire issue_comment) never
+    # queue behind or bump a real run.
+    concurrency:
+      group: factory-developer
+      cancel-in-progress: false
+    permissions:
+      contents: read # the push uses the GitHub App token
+      issues: write
+      pull-requests: read
+    services:
+      postgres:
+        image: postgres:17.9-alpine
+        env:
+          POSTGRES_USER: snapgizi
+          POSTGRES_PASSWORD: snapgizi-ci
+          POSTGRES_DB: snapgizi
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U snapgizi -d snapgizi"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+      BRANCH: agent/issue-${{ github.event.issue.number }}-r${{ github.run_number }}
+      MODEL: ${{ contains(github.event.issue.labels.*.name, 'hard') && 'opus' || 'sonnet' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TEST_DATABASE_URL: postgres://snapgizi:snapgizi-ci@localhost:5432/snapgizi?sslmode=disable
+    steps:
+      - name: Check the brakes
+        id: brakes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          STATE: ${{ github.event.issue.state }}
+        run: |
+          set -euo pipefail
+          perm=$(gh api "repos/$GH_REPO/collaborators/$ACTOR/permission" --jq .permission)
+          if [[ "$perm" != admin && "$perm" != maintain && "$perm" != write ]]; then
+            echo "::error::$ACTOR has $perm access; only people with write access can start the Developer."
+            exit 1
+          fi
+          if [[ "$STATE" != open ]]; then
+            echo "::notice::Issue #$ISSUE is $STATE; nothing to do."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          open_prs=$(gh pr list --state open --json number,headRefName \
+            --jq '[.[] | select(.headRefName | startswith("agent/")) | "#\(.number)"] | join(", ")')
+          if [[ -n "$open_prs" ]]; then
+            gh issue comment "$ISSUE" --body "The Developer did not start: agent PR $open_prs is still open, and the factory works on one ticket at a time. When it is merged or closed, remove and re-add \`ready-for-agent\` (or comment \`/develop\`)."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - id: app
+        if: steps.brakes.outputs.go == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - id: app_ro
+        if: steps.brakes.outputs.go == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+
+      - id: bot
+        if: steps.brakes.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          echo "name=${SLUG}[bot]" >> "$GITHUB_OUTPUT"
+          echo "id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.brakes.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment "$ISSUE" --body "The Developer agent started on this ticket (model: $MODEL, branch \`$BRANCH\`). [Run]($RUN_URL)"
+
+      - if: steps.brakes.outputs.go == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - if: steps.brakes.outputs.go == 'true'
+        run: |
+          git config core.hooksPath .githooks
+          git switch -c "$BRANCH"
+
+      - if: steps.brakes.outputs.go == 'true'
+        uses: ./.github/actions/setup-toolchain
+
+      - name: Fetch the ticket
+        if: steps.brakes.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .factory
+          gh issue view "$ISSUE" --json number,title,body,labels,comments > .factory/issue.json
+
+      - id: claude
+        if: steps.brakes.outputs.go == 'true'
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env:
+          CLAUDE_BRANCH: ${{ env.BRANCH }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app_ro.outputs.token }}
+          bot_name: ${{ steps.bot.outputs.name }}
+          bot_id: ${{ steps.bot.outputs.id }}
+          prompt: |
+            You are the Developer agent for Snapgizi. Follow .github/factory/developer.md exactly.
+            Ticket: #${{ github.event.issue.number }}, in .factory/issue.json.
+            You are on branch ${{ env.BRANCH }}, cut from main. Commit there; do not push.
+          claude_args: |
+            --model ${{ env.MODEL }}
+            --max-turns 120
+            --allowedTools "Read,Edit,MultiEdit,Write,Glob,Grep,Bash(make:*),Bash(go:*),Bash(gofmt:*),Bash(golangci-lint:*),Bash(pnpm:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git rm:*),Bash(git mv:*),Bash(ls:*),Bash(mkdir:*)"
+            --disallowedTools "Bash(git push:*),Bash(gh:*)"
+            --json-schema '{"type":"object","additionalProperties":false,"required":["pr_title","pr_body"],"properties":{"pr_title":{"type":"string","maxLength":72},"pr_body":{"type":"string"}}}'
+
+      - name: Check the agent's commits
+        if: steps.brakes.outputs.go == 'true'
+        run: .github/factory/scripts/check-commits.sh origin/main
+
+      - name: Push and open the PR (as the App, so CI and the factory run)
+        if: steps.brakes.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OUT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          set -euo pipefail
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" "HEAD:refs/heads/${BRANCH}"
+
+          title=$(jq -r '.pr_title // empty' <<<"${OUT:-null}")
+          if [[ -z "$title" ]]; then
+            title=$(git log -1 --format=%s)
+          fi
+          body=$(mktemp)
+          {
+            jq -r '.pr_body // "The Developer agent did not write a description."' <<<"${OUT:-null}"
+            echo
+            grep -qiE "(closes|fixes|resolves) #$ISSUE\b" <<<"${OUT:-}" || echo "Closes #$ISSUE"
+            echo
+            echo "---"
+            echo "_Opened by the Developer agent · $MODEL · [run]($RUN_URL)_"
+          } > "$body"
+
+          url=$(gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body")
+          gh pr edit "$url" --add-label agent-pr
+          echo "PR_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Tell the issue
+        if: always() && steps.brakes.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          OUT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          blocked=$(printf '%s' "${OUT:-}" | jq -r '.pr_body // empty | select(startswith("BLOCKED"))' 2>/dev/null || true)
+          if [[ "$JOB_STATUS" == success && -n "${PR_URL:-}" ]]; then
+            gh issue comment "$ISSUE" --body "The Developer opened $PR_URL. CI runs now; QA and the Reviewer follow when the checks pass."
+          elif [[ -n "$blocked" ]]; then
+            gh issue comment "$ISSUE" --body "The Developer could not build this ticket and opened no PR:"$'\n\n'"$blocked"$'\n\n'"[Run]($RUN_URL)"
+          else
+            gh issue comment "$ISSUE" --body "The Developer stopped without opening a PR. See the [run]($RUN_URL). Remove and re-add \`ready-for-agent\` (or comment \`/develop\`) to try again."
+          fi

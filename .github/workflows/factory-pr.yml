@@ -1,0 +1,421 @@
+name: Factory (agent PR)
+
+# Called by ci.yml at the end of every CI run on an agent PR.
+#
+#   checks green  → QA and Reviewer run side by side and each post a comment
+#   QA/Reviewer fail, or checks red → the fix loop gives the Developer another
+#                   round, at most 2 per PR (labels fix-round-1, fix-round-2)
+#   after round 2 → label needs-tania, and the factory stops on this PR
+#
+# Agents in this file never get a token that can write code: Claude runs with
+# a read-only GitHub App token; only the workflow's own steps push or comment.
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        type: number
+        required: true
+      checks_passed:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  PR: ${{ inputs.pr_number }}
+  GH_REPO: ${{ github.repository }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+      issue: ${{ steps.check.outputs.issue }}
+      model: ${{ steps.check.outputs.model }}
+      round: ${{ steps.check.outputs.round }}
+      next_round: ${{ steps.check.outputs.next_round }}
+      bot: ${{ steps.check.outputs.bot }}
+      bot_id: ${{ steps.check.outputs.bot_id }}
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-metadata: read
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          bot="${APP_SLUG}[bot]"
+          pr=$(gh api "repos/$GH_REPO/pulls/$PR")
+          author=$(jq -r .user.login <<<"$pr")
+          head=$(jq -r .head.ref <<<"$pr")
+          labels=",$(jq -r '[.labels[].name] | join(",")' <<<"$pr"),"
+
+          go=true
+          if [[ "$author" != "$bot" ]]; then
+            echo "::notice::PR author is $author, not $bot: the factory only runs on its own PRs."
+            go=false
+          fi
+          if [[ "$labels" == *",needs-tania,"* ]]; then
+            echo "::notice::PR has label needs-tania: the factory is paused on it."
+            go=false
+          fi
+
+          issue=""
+          if [[ "$head" =~ ^agent/issue-([0-9]+)(-|$) ]]; then
+            issue="${BASH_REMATCH[1]}"
+          else
+            go=false
+          fi
+
+          round=0
+          [[ "$labels" == *",fix-round-1,"* ]] && round=1
+          [[ "$labels" == *",fix-round-2,"* ]] && round=2
+
+          model=sonnet
+          if [[ -n "$issue" ]] && grep -qx hard <<<"$(gh api "repos/$GH_REPO/issues/$issue" --jq '.labels[].name')"; then
+            model=opus
+          fi
+
+          bot_id=$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)
+
+          {
+            echo "go=$go"
+            echo "issue=$issue"
+            echo "model=$model"
+            echo "round=$round"
+            echo "next_round=$((round + 1))"
+            echo "bot=$bot"
+            echo "bot_id=$bot_id"
+          } >> "$GITHUB_OUTPUT"
+          echo "go=$go issue=#$issue model=$model round=$round"
+
+  qa:
+    name: QA agent
+    needs: gate
+    if: needs.gate.outputs.go == 'true' && inputs.checks_passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # the publish step pushes screenshots to the qa-screenshots branch
+      pull-requests: write
+      issues: read
+    outputs:
+      verdict: ${{ steps.result.outputs.verdict }}
+      report: ${{ steps.result.outputs.report }}
+    env:
+      ISSUE: ${{ needs.gate.outputs.issue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the app (recorded AI fixtures, no API calls)
+        run: docker compose -f docker-compose.yml -f docker-compose.qa.yml up -d --build --wait
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Prepare context and the headless browser
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .factory qa-artifacts
+          gh issue view "$ISSUE" --json number,title,body,labels,comments > .factory/issue.json
+          gh pr view "$PR" --json number,title,body > .factory/pr.json
+          gh pr diff "$PR" > .factory/pr.diff
+          cat > .factory/qa-mcp.json <<'EOF'
+          {
+            "mcpServers": {
+              "playwright": {
+                "command": "npx",
+                "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--isolated",
+                         "--browser", "chrome", "--viewport-size", "412x915",
+                         "--output-dir", "qa-artifacts"]
+              }
+            }
+          }
+          EOF
+          npx -y @playwright/mcp@0.0.88 --help > /dev/null
+
+      - id: app_ro
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app_ro.outputs.token }}
+          allowed_bots: ${{ needs.gate.outputs.bot }}
+          prompt: |
+            You are the QA agent for Snapgizi. Follow .github/factory/qa.md exactly.
+            Pull request: #${{ inputs.pr_number }}. Ticket: #${{ needs.gate.outputs.issue }}.
+            The app is running at http://127.0.0.1:8080.
+            Context: .factory/issue.json (the ticket), .factory/pr.json, .factory/pr.diff.
+          claude_args: |
+            --model ${{ needs.gate.outputs.model }}
+            --max-turns 40
+            --mcp-config .factory/qa-mcp.json
+            --allowedTools "mcp__playwright__*,Read,Glob,Grep,Bash(curl:*),Bash(ls:*)"
+            --disallowedTools "Edit,MultiEdit,NotebookEdit"
+            --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","report_markdown","screenshots"],"properties":{"verdict":{"type":"string","enum":["pass","fail"]},"report_markdown":{"type":"string"},"screenshots":{"type":"array","maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["file","caption"],"properties":{"file":{"type":"string"},"caption":{"type":"string"}}}}}}'
+
+      - id: result
+        if: always()
+        env:
+          OUT: ${{ steps.claude.outputs.structured_output }}
+        run: .github/factory/scripts/read-verdict.sh qa
+
+      - name: Publish screenshots and comment on the PR
+        if: always() && steps.result.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ steps.claude.outputs.structured_output }}
+          MODEL: ${{ needs.gate.outputs.model }}
+        run: .github/factory/scripts/publish-qa.sh
+
+      - name: Keep the screenshots as a run artifact too
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-pr-${{ inputs.pr_number }}
+          path: qa-artifacts/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: App logs
+        if: failure()
+        run: docker compose logs app
+
+  review:
+    name: Reviewer agent
+    needs: gate
+    if: needs.gate.outputs.go == 'true' && inputs.checks_passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+    outputs:
+      verdict: ${{ steps.result.outputs.verdict }}
+      report: ${{ steps.result.outputs.report }}
+    env:
+      ISSUE: ${{ needs.gate.outputs.issue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .factory
+          gh issue view "$ISSUE" --json number,title,body,labels,comments > .factory/issue.json
+          gh pr view "$PR" --json number,title,body > .factory/pr.json
+
+      - id: app_ro
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env:
+          GH_TOKEN: ${{ steps.app_ro.outputs.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app_ro.outputs.token }}
+          allowed_bots: ${{ needs.gate.outputs.bot }}
+          plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
+          plugins: mattpocock-skills@claude-plugins-official
+          prompt: |
+            You are the Reviewer agent for Snapgizi. Follow .github/factory/reviewer.md exactly.
+            Pull request: #${{ inputs.pr_number }}. Ticket: #${{ needs.gate.outputs.issue }}.
+            Fixed point for the review: origin/main (HEAD is the PR merged into main).
+            Context: .factory/issue.json (the ticket), .factory/pr.json.
+          claude_args: |
+            --model ${{ needs.gate.outputs.model }}
+            --max-turns 50
+            --allowedTools "Read,Glob,Grep,Task,Skill,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(gh issue view:*)"
+            --disallowedTools "Edit,MultiEdit,Write,NotebookEdit"
+            --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","standards_markdown","spec_markdown","summary"],"properties":{"verdict":{"type":"string","enum":["pass","fail"]},"standards_markdown":{"type":"string"},"spec_markdown":{"type":"string"},"summary":{"type":"string"}}}'
+
+      - id: result
+        if: always()
+        env:
+          OUT: ${{ steps.claude.outputs.structured_output }}
+        run: .github/factory/scripts/read-verdict.sh review
+
+      - name: Comment on the PR
+        if: always() && steps.result.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ steps.claude.outputs.structured_output }}
+          MODEL: ${{ needs.gate.outputs.model }}
+        run: .github/factory/scripts/publish-review.sh
+
+  fix:
+    name: Fix round
+    needs: [gate, qa, review]
+    if: >-
+      always() &&
+      needs.gate.outputs.go == 'true' &&
+      fromJSON(needs.gate.outputs.round) < 2 &&
+      (!inputs.checks_passed || needs.qa.outputs.verdict == 'fail' || needs.review.outputs.verdict == 'fail')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read # the push uses the GitHub App token, so CI runs again
+      pull-requests: write
+      issues: read
+      actions: read # to read the failed checks' logs
+    services:
+      postgres:
+        image: postgres:17.9-alpine
+        env:
+          POSTGRES_USER: snapgizi
+          POSTGRES_PASSWORD: snapgizi-ci
+          POSTGRES_DB: snapgizi
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U snapgizi -d snapgizi"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      ISSUE: ${{ needs.gate.outputs.issue }}
+      BRANCH: ${{ github.head_ref }}
+      ROUND: ${{ needs.gate.outputs.next_round }}
+      TEST_DATABASE_URL: postgres://snapgizi:snapgizi-ci@localhost:5432/snapgizi?sslmode=disable
+    steps:
+      - name: Count this round (before anything can fail)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr edit "$PR" --add-label "fix-round-$ROUND"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: git config core.hooksPath .githooks
+
+      - uses: ./.github/actions/setup-toolchain
+
+      - name: Collect what failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKS_PASSED: ${{ inputs.checks_passed }}
+          QA_VERDICT: ${{ needs.qa.outputs.verdict }}
+          QA_REPORT: ${{ needs.qa.outputs.report }}
+          REVIEW_VERDICT: ${{ needs.review.outputs.verdict }}
+          REVIEW_REPORT: ${{ needs.review.outputs.report }}
+        run: .github/factory/scripts/collect-failures.sh
+
+      - id: app_ro
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app_ro.outputs.token }}
+          allowed_bots: ${{ needs.gate.outputs.bot }}
+          # Our own App opened this PR from a branch in this repo (the gate
+          # checked), so the agent may run the toolchain on it.
+          restrict_untrusted_prs: "false"
+          bot_name: ${{ needs.gate.outputs.bot }}
+          bot_id: ${{ needs.gate.outputs.bot_id }}
+          prompt: |
+            You are the Developer agent for Snapgizi, on fix round ${{ env.ROUND }} of 2.
+            Follow .github/factory/fix.md exactly.
+            Pull request: #${{ inputs.pr_number }}, branch ${{ github.head_ref }}. Ticket: #${{ needs.gate.outputs.issue }}.
+            What failed: .factory/failures.md. The ticket: .factory/issue.json.
+          claude_args: |
+            --model ${{ needs.gate.outputs.model }}
+            --max-turns 80
+            --allowedTools "Read,Edit,MultiEdit,Write,Glob,Grep,Bash(make:*),Bash(go:*),Bash(gofmt:*),Bash(golangci-lint:*),Bash(pnpm:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git rm:*),Bash(git mv:*),Bash(ls:*),Bash(mkdir:*)"
+            --disallowedTools "Bash(git push:*),Bash(gh:*)"
+            --json-schema '{"type":"object","additionalProperties":false,"required":["summary"],"properties":{"summary":{"type":"string"}}}'
+
+      - name: Check the agent's commits
+        run: .github/factory/scripts/check-commits.sh "origin/$BRANCH"
+
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Push the fix (as the App, so CI runs again)
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: git push "https://x-access-token:${APP_TOKEN}@github.com/${GH_REPO}.git" "HEAD:refs/heads/${BRANCH}"
+
+      - name: Comment on the PR
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ steps.claude.outputs.structured_output }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          summary=$(printf '%s' "${OUT:-}" | jq -r '.summary // empty' 2>/dev/null || true)
+          if [[ "$JOB_STATUS" == "success" ]]; then
+            body="### Fix round $ROUND of 2: pushed"$'\n\n'"${summary:-No summary.}"$'\n\n'"CI, QA and the Reviewer run again on the new commit. [Run]($RUN_URL)"
+          else
+            body="### Fix round $ROUND of 2: failed"$'\n\n'"The fix round did not push a change. [Run]($RUN_URL)"
+          fi
+          gh pr comment "$PR" --body "$body"
+
+  stop:
+    name: Stop (needs Tania)
+    needs: [gate, qa, review]
+    if: >-
+      always() &&
+      needs.gate.outputs.go == 'true' &&
+      fromJSON(needs.gate.outputs.round) >= 2 &&
+      (!inputs.checks_passed || needs.qa.outputs.verdict == 'fail' || needs.review.outputs.verdict == 'fail')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr edit "$PR" --add-label needs-tania
+          gh pr comment "$PR" --body "### Needs Tania"$'\n\n'"Two automatic fix rounds are used up and something still fails (see the comments above and the [run]($RUN_URL)). The factory has stopped on this PR. Fix it by hand, or remove \`needs-tania\` and the \`fix-round-*\` labels and push to start again."
