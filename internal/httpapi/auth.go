@@ -24,6 +24,9 @@ type credentials struct {
 type userResponse struct {
 	Email    string `json:"email"`
 	Timezone string `json:"timezone"`
+	// Targets is null until onboarding is done; the web app uses that to decide
+	// between the onboarding screen and Today.
+	Targets *targetsResponse `json:"targets"`
 }
 
 func toUserResponse(u auth.User) userResponse {
@@ -103,9 +106,20 @@ func handleLogout(d Deps) http.HandlerFunc {
 	}
 }
 
-func handleMe() http.HandlerFunc {
+func handleMe(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, toUserResponse(userFrom(r.Context())))
+		u := userFrom(r.Context())
+		resp := toUserResponse(u)
+		t, err := d.Profile.TargetsFor(r.Context(), u.ID)
+		if err != nil {
+			d.Logger.Error("load targets failed", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+			return
+		}
+		if t != nil {
+			resp.Targets = &targetsResponse{Kcal: t.Kcal, ProteinG: t.ProteinG}
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 
