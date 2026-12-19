@@ -77,10 +77,11 @@ func TestHealth_503WhenDatabaseIsDown(t *testing.T) {
 }
 
 func TestUnknownAPIRoute_JSON404(t *testing.T) {
-	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}, Static: webFiles()}))
-	t.Cleanup(srv.Close)
+	a := newApp(t)
+	c := a.client(t)
+	c.do("POST", "/api/auth/signup", creds(invited, password))
 
-	resp := get(t, srv.URL+"/api/nope")
+	resp, _ := c.do("GET", "/api/nope", nil)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", resp.StatusCode)
 	}

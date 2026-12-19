@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+
+	"github.com/tanialapalelo/snapgizi/internal/auth"
 )
 
 // Pinger reports whether the database is reachable.
@@ -24,6 +26,12 @@ type Deps struct {
 	Logger *slog.Logger
 	// Version is the build that is running, set at build time. Empty means "dev".
 	Version string
+	// Auth is the accounts service; every /api route except health and
+	// /api/auth/* needs one of its sessions.
+	Auth *auth.Service
+	// TrustProxy reads the client address from X-Forwarded-For (set it only
+	// when nginx is the sole way in).
+	TrustProxy bool
 }
 
 // New returns the root handler: /api/* for the API, everything else for the
@@ -35,12 +43,16 @@ func New(d Deps) http.Handler {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth(d))
+	mux.HandleFunc("POST /api/auth/signup", handleSignUp(d))
+	mux.HandleFunc("POST /api/auth/login", handleLogin(d))
+	mux.HandleFunc("POST /api/auth/logout", handleLogout(d))
+	mux.HandleFunc("GET /api/me", handleMe())
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such API route")
 	})
 	mux.Handle("/", spaHandler(d.Static))
 
-	return securityHeaders(mux)
+	return securityHeaders(requireSession(d, mux))
 }
 
 // errorBody is the shape of every API error response.

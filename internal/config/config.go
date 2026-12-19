@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config holds every setting the server needs to start.
@@ -14,12 +15,19 @@ type Config struct {
 	Addr string
 	// DatabaseURL is a Postgres connection string.
 	DatabaseURL string
+	// AllowedEmails are the only emails that may sign up (invite-only).
+	AllowedEmails []string
+	// TrustProxy means the server sits behind nginx, so the client address
+	// comes from the X-Forwarded-For header instead of the socket.
+	TrustProxy bool
 }
 
 // FromEnv builds a Config from environment variables.
 //
 //	PORT          port to listen on (default 8080)
 //	DATABASE_URL  Postgres connection string (required)
+//	ALLOWED_EMAILS  comma-separated emails that may sign up (default: nobody)
+//	TRUST_PROXY   "true" when behind nginx (default false)
 func FromEnv() (Config, error) {
 	port := getenv("PORT", "8080")
 	if _, err := strconv.Atoi(port); err != nil {
@@ -31,9 +39,18 @@ func FromEnv() (Config, error) {
 		return Config{}, errors.New("DATABASE_URL is required")
 	}
 
+	var allowed []string
+	for _, e := range strings.Split(os.Getenv("ALLOWED_EMAILS"), ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			allowed = append(allowed, e)
+		}
+	}
+
 	return Config{
-		Addr:        ":" + port,
-		DatabaseURL: dbURL,
+		Addr:          ":" + port,
+		DatabaseURL:   dbURL,
+		AllowedEmails: allowed,
+		TrustProxy:    os.Getenv("TRUST_PROXY") == "true",
 	}, nil
 }
 

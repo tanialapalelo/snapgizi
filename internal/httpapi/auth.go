@@ -1,0 +1,178 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"strings"
+
+	"github.com/tanialapalelo/snapgizi/internal/auth"
+)
+
+const (
+	sessionCookie = "session"
+	maxAuthBody   = 4 << 10
+)
+
+type credentials struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type userResponse struct {
+	Email    string `json:"email"`
+	Timezone string `json:"timezone"`
+}
+
+func toUserResponse(u auth.User) userResponse {
+	return userResponse{Email: u.Email, Timezone: u.Timezone}
+}
+
+func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {
+	var c credentials
+	r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
+	if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "send a JSON body with email and password")
+		return credentials{}, false
+	}
+	return c, true
+}
+
+func handleSignUp(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, ok := readCredentials(w, r)
+		if !ok {
+			return
+		}
+		sess, err := d.Auth.SignUp(r.Context(), c.Email, c.Password)
+		switch {
+		case errors.Is(err, auth.ErrInvalidEmail):
+			writeError(w, http.StatusBadRequest, "invalid_email", "that does not look like an email address")
+		case errors.Is(err, auth.ErrWeakPassword):
+			writeError(w, http.StatusBadRequest, "weak_password", "the password must be 8 to 128 characters")
+		case errors.Is(err, auth.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "not_invited", "this email is not on the invite list")
+		case errors.Is(err, auth.ErrEmailTaken):
+			writeError(w, http.StatusConflict, "email_taken", "this email already has an account, log in instead")
+		case err != nil:
+			d.Logger.Error("sign up failed", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+		default:
+			setSessionCookie(w, sess)
+			writeJSON(w, http.StatusCreated, toUserResponse(sess.User))
+		}
+	}
+}
+
+func handleLogin(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, ok := readCredentials(w, r)
+		if !ok {
+			return
+		}
+		sess, err := d.Auth.Login(r.Context(), c.Email, c.Password, clientIP(r, d.TrustProxy))
+		switch {
+		case errors.Is(err, auth.ErrRateLimited):
+			w.Header().Set("Retry-After", "600")
+			writeError(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again in a few minutes")
+		case errors.Is(err, auth.ErrInvalidCredentials):
+			writeError(w, http.StatusUnauthorized, "invalid_credentials", "wrong email or password")
+		case err != nil:
+			d.Logger.Error("login failed", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+		default:
+			setSessionCookie(w, sess)
+			writeJSON(w, http.StatusOK, toUserResponse(sess.User))
+		}
+	}
+}
+
+func handleLogout(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie(sessionCookie); err == nil {
+			if err := d.Auth.Logout(r.Context(), c.Value); err != nil {
+				d.Logger.Error("logout failed", "err", err)
+				writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+				return
+			}
+		}
+		http.SetCookie(w, newCookie("", -1))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func handleMe() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, toUserResponse(userFrom(r.Context())))
+	}
+}
+
+type userKey struct{}
+
+func userFrom(ctx context.Context) auth.User {
+	u, _ := ctx.Value(userKey{}).(auth.User)
+	return u
+}
+
+// requireSession answers 401 to every /api request without a valid session,
+// except health and /api/auth/*. Doing it here, for the whole /api tree, means
+// a route added later is protected by default.
+func requireSession(d Deps, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if !strings.HasPrefix(p, "/api/") || p == "/api/health" || strings.HasPrefix(p, "/api/auth/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "log in first")
+			return
+		}
+		user, err := d.Auth.UserForToken(r.Context(), c.Value)
+		if errors.Is(err, auth.ErrNoSession) {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "log in first")
+			return
+		}
+		if err != nil {
+			d.Logger.Error("session lookup failed", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
+	})
+}
+
+func setSessionCookie(w http.ResponseWriter, s auth.Session) {
+	http.SetCookie(w, newCookie(s.Token, int(auth.SessionLifetime.Seconds())))
+}
+
+func newCookie(value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     sessionCookie,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
+// clientIP is the caller's address for rate limiting. Behind nginx the last
+// X-Forwarded-For entry is the one nginx itself appended.
+func clientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			return strings.TrimSpace(parts[len(parts)-1])
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}

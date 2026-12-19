@@ -1,0 +1,366 @@
+package httpapi_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/tanialapalelo/snapgizi/internal/auth"
+	"github.com/tanialapalelo/snapgizi/internal/httpapi"
+	"github.com/tanialapalelo/snapgizi/internal/testdb"
+)
+
+const (
+	invited  = "tester@example.com"
+	password = "correct horse battery"
+)
+
+// clock is a settable test clock.
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *clock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(d)
+}
+
+type app struct {
+	url  string
+	pool *pgxpool.Pool
+	clk  *clock
+}
+
+func newApp(t *testing.T) app {
+	t.Helper()
+	pool := testdb.New(t)
+	clk := &clock{t: time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)}
+	svc, err := auth.New(pool, auth.Options{AllowedEmails: []string{"Tester@Example.com"}, Now: clk.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Static: webFiles()}))
+	t.Cleanup(srv.Close)
+	return app{url: srv.URL, pool: pool, clk: clk}
+}
+
+// client is a minimal cookie-keeping HTTP client. The session cookie is
+// Secure and httptest serves plain HTTP, so a cookie jar would never send it.
+type client struct {
+	t       *testing.T
+	base    string
+	session *http.Cookie
+}
+
+func (a app) client(t *testing.T) *client {
+	return &client{t: t, base: a.url}
+}
+
+func (c *client) do(method, path string, body any, headers ...string) (*http.Response, string) {
+	c.t.Helper()
+	var rd *bytes.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		rd = bytes.NewReader(b)
+	} else {
+		rd = bytes.NewReader(nil)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), method, c.base+path, rd)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	if c.session != nil {
+		req.AddCookie(c.session)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	for _, ck := range resp.Cookies() {
+		if ck.Name == "session" {
+			c.session = ck
+			if ck.MaxAge < 0 {
+				c.session = nil
+			}
+		}
+	}
+	return resp, readBody(c.t, resp)
+}
+
+func creds(email, pw string) map[string]string {
+	return map[string]string{"email": email, "password": pw}
+}
+
+func TestSignUp_RefusedWhenNotInvited(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+
+	resp, body := c.do("POST", "/api/auth/signup", creds("stranger@example.com", password))
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403 (%s)", resp.StatusCode, body)
+	}
+	if !strings.Contains(body, `"not_invited"`) {
+		t.Errorf("body = %s, want error not_invited", body)
+	}
+	var n int
+	if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM users`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Errorf("users = %d, want 0", n)
+	}
+}
+
+func TestSignUp_ValidatesInput(t *testing.T) {
+	a := newApp(t)
+	tests := []struct {
+		name string
+		body any
+		want int
+		code string
+	}{
+		{"bad email", creds("not-an-email", password), 400, "invalid_email"},
+		{"short password", creds(invited, "short"), 400, "weak_password"},
+		{"not json", "just a string", 400, "bad_request"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, body := a.client(t).do("POST", "/api/auth/signup", tc.body)
+			if resp.StatusCode != tc.want || !strings.Contains(body, tc.code) {
+				t.Errorf("got %d %s, want %d %s", resp.StatusCode, body, tc.want, tc.code)
+			}
+		})
+	}
+}
+
+func TestSignUp_ThenMeLogoutLogin(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+
+	// Sign-up accepts the invited email in any case and logs the user in.
+	resp, body := c.do("POST", "/api/auth/signup", creds(" TESTER@example.com ", password))
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("signup status = %d (%s)", resp.StatusCode, body)
+	}
+	resp, body = c.do("GET", "/api/me", nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, invited) {
+		t.Fatalf("me = %d %s, want 200 with the email", resp.StatusCode, body)
+	}
+
+	// Signing up twice is a conflict.
+	resp, _ = a.client(t).do("POST", "/api/auth/signup", creds(invited, password))
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("second signup status = %d, want 409", resp.StatusCode)
+	}
+
+	// Logout ends the session on the server, not just in the browser.
+	old := c.session
+	resp, _ = c.do("POST", "/api/auth/logout", nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout status = %d, want 204", resp.StatusCode)
+	}
+	c.session = old
+	if resp, _ = c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("me with the old cookie = %d, want 401", resp.StatusCode)
+	}
+	c.session = nil
+
+	// Wrong password and unknown email look the same.
+	for _, cr := range []map[string]string{creds(invited, "wrong password"), creds("nobody@example.com", password)} {
+		resp, body = c.do("POST", "/api/auth/login", cr)
+		if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "invalid_credentials") {
+			t.Errorf("bad login = %d %s, want 401 invalid_credentials", resp.StatusCode, body)
+		}
+	}
+
+	resp, body = c.do("POST", "/api/auth/login", creds(invited, password))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("login status = %d (%s)", resp.StatusCode, body)
+	}
+	if resp, _ = c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusOK {
+		t.Errorf("me after login = %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestSessionCookieAndStorage(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+
+	resp, _ := c.do("POST", "/api/auth/signup", creds(invited, password))
+	var ck *http.Cookie
+	for _, x := range resp.Cookies() {
+		if x.Name == "session" {
+			ck = x
+		}
+	}
+	if ck == nil {
+		t.Fatal("no session cookie")
+	}
+	if !ck.HttpOnly || !ck.Secure || ck.SameSite != http.SameSiteLaxMode {
+		t.Errorf("cookie flags HttpOnly=%v Secure=%v SameSite=%v, want all set and Lax", ck.HttpOnly, ck.Secure, ck.SameSite)
+	}
+	if ck.MaxAge != 30*24*60*60 {
+		t.Errorf("MaxAge = %d, want 2592000 (30 days)", ck.MaxAge)
+	}
+
+	// Only the token's SHA-256 is stored, and the password is not plain text.
+	sum := sha256.Sum256([]byte(ck.Value))
+	var n int
+	err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM sessions WHERE token_hash = $1`, sum[:]).Scan(&n)
+	if err != nil || n != 1 {
+		t.Errorf("hashed session rows = %d (err %v), want 1", n, err)
+	}
+	err = a.pool.QueryRow(context.Background(), `SELECT count(*) FROM sessions WHERE token_hash = $1`, []byte(ck.Value)).Scan(&n)
+	if err != nil || n != 0 {
+		t.Errorf("raw token rows = %d (err %v), want 0", n, err)
+	}
+	var hash string
+	if err := a.pool.QueryRow(context.Background(), `SELECT password_hash FROM users`).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(hash, "argon2id$") || strings.Contains(hash, password) {
+		t.Errorf("password_hash = %q, want an argon2id hash", hash)
+	}
+}
+
+func TestSession_ExpiresAfter30Days(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+
+	a.clk.advance(30*24*time.Hour - time.Minute)
+	if resp, _ := c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusOK {
+		t.Errorf("day 29 status = %d, want 200", resp.StatusCode)
+	}
+	a.clk.advance(2 * time.Minute)
+	if resp, _ := c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("day 30 status = %d, want 401", resp.StatusCode)
+	}
+}
+
+func TestAPIRequiresSession(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+
+	for _, path := range []string{"/api/me", "/api/nope", "/api/meals"} {
+		resp, body := c.do("GET", path, nil)
+		if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"unauthorized"`) {
+			t.Errorf("GET %s = %d %s, want 401", path, resp.StatusCode, body)
+		}
+	}
+	c.session = &http.Cookie{Name: "session", Value: "forged"}
+	if resp, _ := c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("forged cookie = %d, want 401", resp.StatusCode)
+	}
+	c.session = nil
+
+	// Health and the web app stay open.
+	if resp, _ := c.do("GET", "/api/health", nil); resp.StatusCode != http.StatusOK {
+		t.Errorf("health = %d, want 200", resp.StatusCode)
+	}
+	if resp, _ := c.do("GET", "/", nil); resp.StatusCode != http.StatusOK {
+		t.Errorf("web app = %d, want 200", resp.StatusCode)
+	}
+
+	// With a session, an unknown route is a JSON 404.
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+	resp, _ := c.do("GET", "/api/nope", nil)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown route with session = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestLogin_RateLimitedPerEmail(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+	c.session = nil
+
+	// 8 attempts per email in 10 minutes, whatever the password.
+	for i := 1; i <= 8; i++ {
+		resp, _ := c.do("POST", "/api/auth/login", creds(invited, "wrong password"))
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("attempt %d = %d, want 401", i, resp.StatusCode)
+		}
+	}
+	resp, body := c.do("POST", "/api/auth/login", creds(invited, password))
+	if resp.StatusCode != http.StatusTooManyRequests || !strings.Contains(body, "rate_limited") {
+		t.Fatalf("attempt 9 = %d %s, want 429", resp.StatusCode, body)
+	}
+	if resp.Header.Get("Retry-After") == "" {
+		t.Error("missing Retry-After")
+	}
+
+	// The window passes and the right password works again.
+	a.clk.advance(10 * time.Minute)
+	if resp, _ = c.do("POST", "/api/auth/login", creds(invited, password)); resp.StatusCode != http.StatusOK {
+		t.Errorf("after the window = %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestLogin_RateLimitedPerIP(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+
+	// 20 attempts per IP, spread over different emails so no email limit hits.
+	for i := 1; i <= 20; i++ {
+		email := strings.Repeat("a", i) + "@example.com"
+		if resp, _ := c.do("POST", "/api/auth/login", creds(email, password)); resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("attempt %d = %d, want 401", i, resp.StatusCode)
+		}
+	}
+	resp, _ := c.do("POST", "/api/auth/login", creds("another@example.com", password))
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("attempt 21 = %d, want 429", resp.StatusCode)
+	}
+}
+
+func TestClientIP_BehindProxy(t *testing.T) {
+	pool := testdb.New(t)
+	svc, err := auth.New(pool, auth.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, TrustProxy: true}))
+	t.Cleanup(srv.Close)
+	c := &client{t: t, base: srv.URL}
+
+	// Different forwarded addresses have separate budgets; a client-supplied
+	// first entry cannot dodge the limit because only the last entry counts.
+	for i := 1; i <= 20; i++ {
+		email := strings.Repeat("b", i) + "@example.com"
+		c.do("POST", "/api/auth/login", creds(email, password), "X-Forwarded-For", "6.6.6.6"+string(rune('a'+i))+", 10.0.0.1")
+	}
+	resp, _ := c.do("POST", "/api/auth/login", creds("c@example.com", password), "X-Forwarded-For", "9.9.9.9, 10.0.0.1")
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("status = %d, want 429 (same proxy-appended address)", resp.StatusCode)
+	}
+	resp, _ = c.do("POST", "/api/auth/login", creds("d@example.com", password), "X-Forwarded-For", "9.9.9.9, 10.0.0.2")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401 (different address)", resp.StatusCode)
+	}
+}
