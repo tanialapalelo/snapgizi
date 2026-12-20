@@ -117,6 +117,20 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
   })
 
+  it('sends a login without targets to onboarding, not Today', async () => {
+    mockApi({
+      'GET /api/me': { status: 401, body: { error: 'unauthorized', message: 'log in first' } },
+      'POST /api/auth/login': { status: 200, body: { ...me, targets: null } },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(await screen.findByLabelText('Email'), 'a@example.com')
+    await user.type(screen.getByLabelText('Password'), 'correct horse')
+    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByRole('button', { name: 'See my targets' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument()
+  })
+
   it('shows the server message when sign-up is refused', async () => {
     mockApi({
       'GET /api/me': { status: 401, body: { error: 'unauthorized', message: 'log in first' } },
