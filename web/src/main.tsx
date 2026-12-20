@@ -12,3 +12,10 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 )
+
+// Chrome only offers "Add to Home screen" for a page with a service worker.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js')
+  })
+}

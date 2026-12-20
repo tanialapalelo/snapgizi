@@ -120,6 +120,37 @@ func TestWebApp(t *testing.T) {
 	}
 }
 
+func TestWebApp_PWAFiles(t *testing.T) {
+	static := webFiles()
+	static["manifest.webmanifest"] = &fstest.MapFile{Data: []byte(`{"name":"Snapgizi"}`)}
+	static["sw.js"] = &fstest.MapFile{Data: []byte("self.skipWaiting()")}
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}, Static: static}))
+	t.Cleanup(srv.Close)
+
+	tests := []struct {
+		path     string
+		wantType string
+	}{
+		{"/manifest.webmanifest", "application/manifest+json"},
+		{"/sw.js", "text/javascript"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			resp := get(t, srv.URL+tt.path)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("status = %d, want 200", resp.StatusCode)
+			}
+			if got := resp.Header.Get("Content-Type"); !strings.HasPrefix(got, tt.wantType) {
+				t.Errorf("Content-Type = %q, want %q", got, tt.wantType)
+			}
+			// A cached service worker or manifest would pin phones to an old app.
+			if got := resp.Header.Get("Cache-Control"); got != "no-cache" {
+				t.Errorf("Cache-Control = %q, want no-cache", got)
+			}
+		})
+	}
+}
+
 func TestWebApp_PlaceholderWhenNotBuilt(t *testing.T) {
 	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: downDB{}, Static: fstest.MapFS{}}))
 	t.Cleanup(srv.Close)
