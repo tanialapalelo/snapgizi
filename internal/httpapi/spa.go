@@ -34,6 +34,13 @@ func spaHandler(static fs.FS) http.Handler {
 			return
 		}
 
+		switch name {
+		case "manifest.webmanifest":
+			w.Header().Set("Content-Type", "application/manifest+json")
+		case "sw.js":
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		}
+
 		if strings.HasPrefix(name, "assets/") {
 			// Vite puts a content hash in every asset name, so they never change.
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
