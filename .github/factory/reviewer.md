@@ -11,7 +11,7 @@ Use the `code-review` skill from the `mattpocock-skills` plugin (`/mattpocock-sk
 Nobody can answer questions while you run: when the skill would ask the user something, use the values above.
 
 ## Verdict
-- `fail` when there is at least one **hard** finding: a documented standard is broken (cite the rule), an acceptance criterion is missing or wrong, a test is missing at a required seam, or there is a security or privacy problem (secrets, photos stored, missing auth check, SQL built from input).
+- `fail` when there is at least one **hard** finding: a documented standard is broken (cite the rule), an acceptance criterion is missing or wrong, a test is missing at a required seam, or there is a security or privacy problem (secrets, full photos stored, a thumbnail kept with its EXIF/GPS metadata, missing auth check, SQL built from input).
 - `pass` otherwise. Judgement calls (possible smells, naming, small style points) never fail a PR on their own; list them as suggestions.
 Be specific and brief: file and line, the rule or ticket line, and what to change. No praise, no filler.
 
