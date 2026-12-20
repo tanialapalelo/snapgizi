@@ -1,5 +1,10 @@
 package main
 
+import (
+	"fmt"
+	"math"
+)
+
 // The draft prompt and response schema from spec §5. Ticket 04 (the real scan
 // endpoint) reuses these, so they stay free of anything specific to the test run.
 
@@ -15,7 +20,11 @@ Rules:
 - If the photos are not food or are unreadable, return no items and explain in "note".
 - If a nutrition facts label is readable in any photo, use its printed numbers (per serving or per 100 g) instead of estimating, and set "uncertain" to false for those items. Then ask about the amount eaten (for example 1 serving, half a pack, the whole pack), with options whose adjustments scale the numbers.`
 
-// scanToolName is the forced tool call: tool input is how Claude returns structured JSON.
+// scanToolInstruction is appended to the prompt: the tool call is not forced
+// (Sonnet rejects a forced tool_choice), so the prompt asks for it.
+const scanToolInstruction = "\n\nReport your answer by calling the report_meal tool. Do not answer in plain text."
+
+// scanToolName is the tool that carries the structured answer: its input is the JSON.
 const scanToolName = "report_meal"
 
 // scanSchema is the JSON schema of a scan response.
@@ -129,4 +138,65 @@ func (r scanResult) totalProteinG() float64 {
 		total += it.ProteinG
 	}
 	return total
+}
+
+// validateSchema checks a decoded JSON value against the subset of JSON schema
+// that scanSchema uses: type, required, properties, items, minItems, maxItems.
+func validateSchema(v any, schema map[string]any, path string) error {
+	switch schema["type"] {
+	case "object":
+		obj, ok := v.(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s: want an object", path)
+		}
+		if req, ok := schema["required"].([]string); ok {
+			for _, k := range req {
+				if _, found := obj[k]; !found {
+					return fmt.Errorf("%s: missing %q", path, k)
+				}
+			}
+		}
+		props, _ := schema["properties"].(map[string]any)
+		for k, sub := range props {
+			if val, found := obj[k]; found {
+				if err := validateSchema(val, sub.(map[string]any), path+"."+k); err != nil {
+					return err
+				}
+			}
+		}
+	case "array":
+		arr, ok := v.([]any)
+		if !ok {
+			return fmt.Errorf("%s: want an array", path)
+		}
+		if n, ok := schema["minItems"].(int); ok && len(arr) < n {
+			return fmt.Errorf("%s: at least %d items", path, n)
+		}
+		if n, ok := schema["maxItems"].(int); ok && len(arr) > n {
+			return fmt.Errorf("%s: at most %d items", path, n)
+		}
+		for i, el := range arr {
+			if err := validateSchema(el, schema["items"].(map[string]any), fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+	case "string":
+		if _, ok := v.(string); !ok {
+			return fmt.Errorf("%s: want a string", path)
+		}
+	case "boolean":
+		if _, ok := v.(bool); !ok {
+			return fmt.Errorf("%s: want a boolean", path)
+		}
+	case "number":
+		if _, ok := v.(float64); !ok {
+			return fmt.Errorf("%s: want a number", path)
+		}
+	case "integer":
+		f, ok := v.(float64)
+		if !ok || f != math.Trunc(f) {
+			return fmt.Errorf("%s: want an integer", path)
+		}
+	}
+	return nil
 }

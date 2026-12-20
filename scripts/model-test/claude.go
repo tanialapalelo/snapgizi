@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 )
 
 const anthropicVersion = "2023-06-01"
@@ -41,7 +42,7 @@ func (c *client) scan(ctx context.Context, model string, photos [][]byte) (respo
 			"data": base64.StdEncoding.EncodeToString(p),
 		}})
 	}
-	content = append(content, map[string]any{"type": "text", "text": scanPrompt})
+	content = append(content, map[string]any{"type": "text", "text": scanPrompt + scanToolInstruction})
 	reqBody, err := json.Marshal(map[string]any{
 		"model":      model,
 		"max_tokens": 2048,
@@ -50,7 +51,8 @@ func (c *client) scan(ctx context.Context, model string, photos [][]byte) (respo
 			"description":  "Report the estimated items and questions for the meal photos.",
 			"input_schema": scanSchema,
 		}},
-		"tool_choice": map[string]any{"type": "tool", "name": scanToolName},
+		// Not forced: Sonnet rejects tool_choice type "tool" and "any". The prompt asks for the tool.
+		"tool_choice": map[string]any{"type": "auto"},
 		"messages": []any{map[string]any{
 			"role":    "user",
 			"content": content,
@@ -85,12 +87,16 @@ func (c *client) scan(ctx context.Context, model string, photos [][]byte) (respo
 	return out, nil
 }
 
-// parseResponse pulls the tool input and token usage out of a Messages API body.
+// parseResponse pulls the meal and token usage out of a Messages API body. The
+// meal is the input of the report_meal tool call; if the model answered in text
+// instead, a JSON object in that text is used. Either way it is validated
+// against scanSchema, and a reply that does not match is an error (a failed run).
 func parseResponse(raw []byte) (response, error) {
 	var body struct {
 		Content []struct {
 			Type  string          `json:"type"`
 			Name  string          `json:"name"`
+			Text  string          `json:"text"`
 			Input json.RawMessage `json:"input"`
 		} `json:"content"`
 		Usage usage `json:"usage"`
@@ -98,17 +104,48 @@ func parseResponse(raw []byte) (response, error) {
 	if err := json.Unmarshal(raw, &body); err != nil {
 		return response{}, fmt.Errorf("parse response: %w", err)
 	}
+	var payload []byte
 	for _, block := range body.Content {
-		if block.Type != "tool_use" || block.Name != scanToolName {
-			continue
+		if block.Type == "tool_use" && block.Name == scanToolName {
+			payload = block.Input
+			break
 		}
-		var result scanResult
-		if err := json.Unmarshal(block.Input, &result); err != nil {
-			return response{}, fmt.Errorf("parse meal: %w", err)
-		}
-		return response{Result: result, Usage: body.Usage, Raw: raw}, nil
 	}
-	return response{}, errors.New("response has no meal tool call")
+	if payload == nil {
+		for _, block := range body.Content {
+			if block.Type == "text" {
+				if obj, ok := extractJSONObject(block.Text); ok {
+					payload = obj
+					break
+				}
+			}
+		}
+	}
+	if payload == nil {
+		return response{}, errors.New("response has no meal tool call or JSON answer")
+	}
+	var generic any
+	if err := json.Unmarshal(payload, &generic); err != nil {
+		return response{}, fmt.Errorf("parse meal: %w", err)
+	}
+	if err := validateSchema(generic, scanSchema, "meal"); err != nil {
+		return response{}, fmt.Errorf("meal does not match the schema: %w", err)
+	}
+	var result scanResult
+	if err := json.Unmarshal(payload, &result); err != nil {
+		return response{}, fmt.Errorf("parse meal: %w", err)
+	}
+	return response{Result: result, Usage: body.Usage, Raw: raw}, nil
+}
+
+// extractJSONObject returns the outermost {...} in text (models sometimes wrap
+// JSON in prose or a code fence).
+func extractJSONObject(text string) ([]byte, bool) {
+	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
+	if start < 0 || end < start {
+		return nil, false
+	}
+	return []byte(text[start : end+1]), true
 }
 
 // scrub makes sure an error never carries the key (net/http errors can echo URLs and headers).
