@@ -1,0 +1,151 @@
+import { useState, type FormEvent } from 'react'
+import { ApiError, deleteMeal, removeMealItem, updateMealItems, type Meal, type MealItem, type Slot } from './api'
+import { slots } from './meals'
+import { parseAmount } from './nutrients'
+
+type Props = { meal: Meal; onSaved: () => void; onCancel: () => void }
+
+type Draft = { id: number; name: string; kcal: string; protein: string; carbs: string; fat: string }
+
+function draftOf(it: MealItem): Draft {
+  return { id: it.id, name: it.name, kcal: String(it.kcal), protein: String(it.protein_g), carbs: String(it.carbs_g), fat: String(it.fat_g) }
+}
+
+// Editing a meal with several items (any scanned meal): every item is listed,
+// only the changed ones are sent, and one item can be removed. Removing the
+// last one asks to delete the whole meal, never leaves an empty meal.
+export function EditItems({ meal, onSaved, onCancel }: Props) {
+  const [slot, setSlot] = useState<Slot>(meal.slot)
+  const [drafts, setDrafts] = useState<Draft[]>(() => meal.items.map(draftOf))
+  const [original, setOriginal] = useState<Draft[]>(() => meal.items.map(draftOf))
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [askDeleteMeal, setAskDeleteMeal] = useState(false)
+
+  function change(id: number, patch: Partial<Draft>) {
+    setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...patch } : d)))
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const changed = drafts.filter((d, i) => JSON.stringify(d) !== JSON.stringify(original[i]))
+    const items = []
+    for (const d of changed) {
+      const k = parseAmount(d.kcal)
+      const p = parseAmount(d.protein)
+      const c = parseAmount(d.carbs)
+      const f = parseAmount(d.fat)
+      if (k === null || p === null || c === null || f === null) {
+        setError('Write calories and grams as plain numbers, like 62.5')
+        return
+      }
+      items.push({ id: d.id, name: d.name, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f })
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await updateMealItems(meal.id, slot, items)
+      onSaved()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'The server is not reachable')
+      setBusy(false)
+    }
+  }
+
+  async function remove(id: number) {
+    setBusy(true)
+    setError('')
+    try {
+      await removeMealItem(meal.id, id)
+      setDrafts((ds) => ds.filter((d) => d.id !== id))
+      setOriginal((ds) => ds.filter((d) => d.id !== id))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'The server is not reachable')
+    }
+    setBusy(false)
+  }
+
+  async function removeMeal() {
+    setBusy(true)
+    try {
+      await deleteMeal(meal.id)
+      onSaved()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'The server is not reachable')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="form card" onSubmit={(e) => void submit(e)}>
+      <label className="field">
+        Slot
+        <select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
+          {slots.map((s) => (
+            <option key={s.slot} value={s.slot}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {drafts.map((d, i) => (
+        <fieldset key={d.id} className="field">
+          <label className="field">
+            Item {i + 1}
+            <input value={d.name} onChange={(e) => change(d.id, { name: e.target.value })} required maxLength={100} />
+          </label>
+          <div className="field-row">
+            <label className="field">
+              Energy (kcal) of item {i + 1}
+              <input inputMode="decimal" value={d.kcal} onChange={(e) => change(d.id, { kcal: e.target.value })} required />
+            </label>
+            <label className="field">
+              Protein (g) of item {i + 1}
+              <input inputMode="decimal" value={d.protein} onChange={(e) => change(d.id, { protein: e.target.value })} required />
+            </label>
+          </div>
+          <div className="field-row">
+            <label className="field">
+              Carbs (g) of item {i + 1}
+              <input inputMode="decimal" value={d.carbs} onChange={(e) => change(d.id, { carbs: e.target.value })} required />
+            </label>
+            <label className="field">
+              Fat (g) of item {i + 1}
+              <input inputMode="decimal" value={d.fat} onChange={(e) => change(d.id, { fat: e.target.value })} required />
+            </label>
+          </div>
+          <button
+            type="button"
+            className="button-text"
+            disabled={busy}
+            onClick={() => (drafts.length === 1 ? setAskDeleteMeal(true) : void remove(d.id))}
+          >
+            Remove item {i + 1}
+          </button>
+        </fieldset>
+      ))}
+      {askDeleteMeal && (
+        <div role="alertdialog" aria-label="Delete the whole meal?">
+          <p>This is the last item. Delete the whole meal instead?</p>
+          <button type="button" className="button-text" disabled={busy} onClick={() => void removeMeal()}>
+            Yes, delete the meal
+          </button>
+          <button type="button" className="button-text" onClick={() => setAskDeleteMeal(false)}>
+            Keep it
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="button-primary" disabled={busy}>
+        Save meal
+      </button>
+      <button type="button" className="button-text" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
+  )
+}

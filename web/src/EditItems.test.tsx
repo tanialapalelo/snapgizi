@@ -1,0 +1,69 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EditItems } from './EditItems'
+import type { Meal } from './api'
+
+const item = (id: number, name: string, kcal: number) => ({ id, name, portion: '', kcal, protein_g: 1, carbs_g: 2, fat_g: 3, uncertain: false })
+const meal: Meal = {
+  id: '11111111-1111-4111-8111-111111111111', slot: 'snack', name: 'A, B, C', kcal: 60, protein_g: 3, carbs_g: 6, fat_g: 9,
+  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: true, items: [item(1, 'A', 10), item(2, 'B', 20), item(3, 'C', 30)],
+}
+
+function mockApi() {
+  const fetchMock = vi.fn((_path: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE' && _path.includes('/items/')) return Promise.resolve(new Response(JSON.stringify(meal)))
+    if (init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
+    return Promise.resolve(new Response(JSON.stringify(meal)))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+describe('EditItems', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists every item and sends only the one that changed', async () => {
+    const fetchMock = mockApi()
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    render(<EditItems meal={meal} onSaved={onSaved} onCancel={() => undefined} />)
+    expect(screen.getByLabelText('Item 1')).toHaveValue('A')
+    expect(screen.getByLabelText('Item 2')).toHaveValue('B')
+    expect(screen.getByLabelText('Item 3')).toHaveValue('C')
+
+    const kcal = screen.getByLabelText('Energy (kcal) of item 2')
+    await user.clear(kcal)
+    await user.type(kcal, '25')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[0]).toBe(`/api/meals/${meal.id}`)
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+      slot: 'snack',
+      items: [{ id: 2, name: 'B', kcal: 25, protein_g: 1, carbs_g: 2, fat_g: 3 }],
+    })
+    expect(onSaved).toHaveBeenCalled()
+  })
+
+  it('removes one item, and asks before deleting the meal when the last one goes', async () => {
+    const fetchMock = mockApi()
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    render(<EditItems meal={{ ...meal, items: [item(1, 'A', 10), item(2, 'B', 20)] }} onSaved={onSaved} onCancel={() => undefined} />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove item 1' }))
+    expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}/items/1`, { method: 'DELETE' })
+    expect(await screen.findByLabelText('Item 1')).toHaveValue('B')
+    expect(screen.queryByLabelText('Item 2')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Remove item 1' }))
+    expect(screen.getByRole('alertdialog', { name: 'Delete the whole meal?' })).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith(`/api/meals/${meal.id}/items/2`, expect.anything())
+    expect(fetchMock).not.toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
+
+    await user.click(screen.getByRole('button', { name: 'Yes, delete the meal' }))
+    expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
+    expect(onSaved).toHaveBeenCalled()
+  })
+})

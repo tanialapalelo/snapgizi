@@ -102,7 +102,17 @@ export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 
 export type Nutrition = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
 
-export type Meal = Nutrition & { id: string; slot: Slot; name: string; eaten_at: string; has_thumbnail: boolean }
+/** One food or drink of a meal; `id` names it in an edit. */
+export type MealItem = Nutrition & { id: number; name: string; portion: string; uncertain: boolean }
+
+export type Meal = Nutrition & {
+  id: string
+  slot: Slot
+  name: string
+  eaten_at: string
+  has_thumbnail: boolean
+  items: MealItem[]
+}
 
 export type Today = { date: string; totals: Nutrition; meals: Meal[] }
 
@@ -162,4 +172,19 @@ export async function updateMeal(meal: NewMeal): Promise<Meal> {
 
 export async function deleteMeal(id: string): Promise<void> {
   await request(`/api/meals/${id}`, { method: 'DELETE' })
+}
+
+/** Edits a meal's slot and the listed items; items left out stay as they are. */
+export async function updateMealItems(id: string, slot: Slot, items: (Nutrition & { id: number; name: string })[]): Promise<Meal> {
+  const res = await request(`/api/meals/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slot, items }),
+  })
+  return (await res.json()) as Meal
+}
+
+/** Removes one item. A meal's last item is refused (409 `last_item`): delete the meal instead. */
+export async function removeMealItem(mealId: string, itemId: number): Promise<Meal> {
+  return (await (await request(`/api/meals/${mealId}/items/${itemId}`, { method: 'DELETE' })).json()) as Meal
 }

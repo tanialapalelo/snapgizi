@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { History } from './History'
 
 const targets = { kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3 }
-const meal = { id: '11111111-1111-4111-8111-111111111111', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z' }
+const meal = { id: '11111111-1111-4111-8111-111111111111', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, items: [{ id: 1, name: 'Soto', portion: '', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, uncertain: false }] }
 const dayBody = { date: '2026-12-19', totals: { kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0 }, meals: [meal] }
 
 function mockApi() {
