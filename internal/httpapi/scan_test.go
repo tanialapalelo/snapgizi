@@ -196,7 +196,7 @@ func scannedMeal(id, thumb string) map[string]any {
 		"id": id, "slot": "snack", "thumbnail": thumb,
 		"items": []map[string]any{
 			{"name": "Keripik tempe", "portion": "1/2 pack", "kcal": 520, "protein_g": 18.5, "carbs_g": 40, "fat_g": 30.2, "uncertain": true},
-			{"name": "Es teh", "portion": "1 glass", "kcal": 80, "protein_g": 0, "carbs_g": 20, "fat_g": 0, "uncertain": false},
+			{"name": "Es kopi", "portion": "1 glass", "kcal": 80, "protein_g": 0, "carbs_g": 20, "fat_g": 0, "uncertain": false},
 		},
 	}
 }
@@ -220,7 +220,7 @@ func TestScan_SavedMealShowsOnTodayWithItsThumbnailOnlyForItsOwner(t *testing.T)
 	_, today := c.do("GET", "/api/today", nil)
 	for _, want := range []string{
 		`"totals":{"kcal":600,"protein_g":18.5,"carbs_g":60,"fat_g":30.2}`,
-		`"name":"Keripik tempe, Es teh"`, `"has_thumbnail":true`,
+		`"name":"Keripik tempe, Es kopi"`, `"has_thumbnail":true`,
 	} {
 		if !strings.Contains(today, want) {
 			t.Errorf("today = %s\nlacks %s", today, want)
