@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
 import { formatAmount } from './nutrients'
@@ -8,6 +8,14 @@ import { PlateArt } from './PlateArt'
 // meals typed in by hand.
 export function MealThumb({ meal }: { meal: Meal }) {
   const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+
+  // The dialog's only control is Close, so Tab stays on it; closing hands
+  // focus back to the thumbnail that opened it.
+  function close() {
+    setOpen(false)
+    opener.current?.focus()
+  }
   if (!meal.has_thumbnail) {
     return (
       <span className="meal-thumb">
@@ -17,7 +25,7 @@ export function MealThumb({ meal }: { meal: Meal }) {
   }
   return (
     <>
-      <button type="button" className="meal-thumb" aria-label={`Show photo of ${meal.name}`} onClick={() => setOpen(true)}>
+      <button ref={opener} type="button" className="meal-thumb" aria-label={`Show photo of ${meal.name}`} onClick={() => setOpen(true)}>
         <img src={thumbnailUrl(meal.id)} alt="" width={48} height={48} loading="lazy" />
       </button>
       {open && (
@@ -26,10 +34,13 @@ export function MealThumb({ meal }: { meal: Meal }) {
           aria-modal="true"
           aria-label={meal.name}
           className="thumb-dialog"
-          onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') close()
+            if (e.key === 'Tab') e.preventDefault()
+          }}
         >
           <img src={thumbnailUrl(meal.id)} alt={meal.name} />
-          <button type="button" className="thumb-close" autoFocus onClick={() => setOpen(false)}>
+          <button type="button" className="thumb-close" autoFocus onClick={close}>
             <X size={18} strokeWidth={2} aria-hidden="true" />
             Close
           </button>

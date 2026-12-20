@@ -6,11 +6,17 @@ import { weekOf } from './day'
 import { MealMacros, MealThumb } from './MealFacts'
 import { groupBySlot } from './meals'
 
-type Props = { timezone: string; targets: Targets; onBack: () => void }
+type Props = {
+  timezone: string
+  targets: Targets
+  onBack: () => void
+  /** called with true while a meal is being edited (the nav hides then) */
+  onEditing?: (editing: boolean) => void
+}
 
 // History: this week as a strip, then every past day with its totals. A day
 // opens to its meals, which can be edited or deleted.
-export function History({ timezone, targets, onBack }: Props) {
+export function History({ timezone, targets, onBack, onEditing }: Props) {
   const [days, setDays] = useState<DayTotals[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
@@ -27,7 +33,7 @@ export function History({ timezone, targets, onBack }: Props) {
     return () => ctrl.abort()
   }, [open])
 
-  if (open !== null) return <DayView date={open} onBack={() => setOpen(null)} />
+  if (open !== null) return <DayView date={open} onBack={() => setOpen(null)} onEditing={onEditing} />
 
   const withData = new Set((days ?? []).map((d) => d.date))
   return (
@@ -68,10 +74,15 @@ export function History({ timezone, targets, onBack }: Props) {
   )
 }
 
-function DayView({ date, onBack }: { date: string; onBack: () => void }) {
+function DayView({ date, onBack, onEditing }: { date: string; onBack: () => void; onEditing?: (editing: boolean) => void }) {
   const [day, setDay] = useState<Today | null>(null)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+
+  useEffect(() => {
+    onEditing?.(editing !== null)
+    return () => onEditing?.(false)
+  }, [editing, onEditing])
   const [confirming, setConfirming] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
 
