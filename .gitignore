@@ -62,3 +62,7 @@ stack.env
 .claude/settings.local.json
 .superpowers/
 .lavish/
+
+# Playwright
+web/test-results/
+web/playwright-report/
