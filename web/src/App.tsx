@@ -83,11 +83,18 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [settings, setSettings] = useState(false)
   const [editingMeal, setEditingMeal] = useState(false)
 
+  // Meals or the timezone may have changed on another screen, so every move
+  // through the nav asks the server for Today again.
+  function reload() {
+    getToday().then(setDay).catch(() => setFailed(true))
+  }
+
   function go(place: Place) {
     setScanning(place === 'scan')
     setHistory(place === 'history')
     setSettings(place === 'settings')
     setAdding(place === 'manual')
+    if (place === 'today') reload()
   }
   const current: Place = settings ? 'settings' : history ? 'history' : 'today'
 
@@ -106,7 +113,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   function saved() {
     setAdding(false)
     setScanning(false)
-    getToday().then(setDay).catch(() => setFailed(true))
+    reload()
   }
 
   async function leave() {
