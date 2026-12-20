@@ -64,4 +64,20 @@ describe('History', () => {
     expect(put?.[0]).toBe(`/api/meals/${meal.id}`)
     expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ id: meal.id, name: 'Soto ayam', kcal: 300 })
   })
+
+  it('opens a meal thumbnail larger and closes it again', async () => {
+    mockApi()
+    const withThumb = { ...meal, has_thumbnail: true }
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', totals: dayBody.totals }] }))
+      return new Response(JSON.stringify({ ...dayBody, meals: [withThumb] }))
+    }))
+    const user = await openDay()
+    await user.click(screen.getByRole('button', { name: 'Show photo of Soto' }))
+    const dialog = screen.getByRole('dialog', { name: 'Soto' })
+    expect(within(dialog).getByRole('img', { name: 'Soto' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Soto')).toBeInTheDocument()
+  })
 })

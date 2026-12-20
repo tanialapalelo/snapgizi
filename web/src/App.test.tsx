@@ -42,6 +42,39 @@ describe('App', () => {
     expect(screen.getByRole('group', { name: 'Fat' })).toHaveTextContent('0 / 62.3 g62.3 g left')
   })
 
+  it('shows the nav on Today and Settings, and hides it on Scan and Add meal', async () => {
+    mockApi({
+      'GET /api/me': { status: 200, body: me },
+      'GET /api/today': { status: 200, body: emptyDay },
+      'GET /api/weight': { status: 200, body: { weights: [] } },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Today' })
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settings', current: 'page' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Manual' }))
+    expect(await screen.findByLabelText('Meal')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+  })
+
+  it('has no nav on the Scan screen', async () => {
+    mockApi({
+      'GET /api/me': { status: 200, body: me },
+      'GET /api/today': { status: 200, body: emptyDay },
+      'GET /api/weight': { status: 200, body: { weights: [] } },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Today' })
+    await user.click(screen.getByRole('button', { name: 'Scan' }))
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+  })
+
   it('onboards: suggests targets, lets me edit them, saves and lands on Today', async () => {
     const fetchMock = mockApi({
       'GET /api/me': { status: 200, body: { ...me, targets: null } },

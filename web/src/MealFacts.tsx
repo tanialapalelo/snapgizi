@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
 import { formatAmount } from './nutrients'
 import { PlateArt } from './PlateArt'
@@ -5,10 +7,35 @@ import { PlateArt } from './PlateArt'
 // The picture of a meal row: the scan's thumbnail, or the drawn plate for
 // meals typed in by hand.
 export function MealThumb({ meal }: { meal: Meal }) {
+  const [open, setOpen] = useState(false)
+  if (!meal.has_thumbnail) {
+    return (
+      <span className="meal-thumb">
+        <PlateArt />
+      </span>
+    )
+  }
   return (
-    <span className="meal-thumb">
-      {meal.has_thumbnail ? <img src={thumbnailUrl(meal.id)} alt="" width={48} height={48} loading="lazy" /> : <PlateArt />}
-    </span>
+    <>
+      <button type="button" className="meal-thumb" aria-label={`Show photo of ${meal.name}`} onClick={() => setOpen(true)}>
+        <img src={thumbnailUrl(meal.id)} alt="" width={48} height={48} loading="lazy" />
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={meal.name}
+          className="thumb-dialog"
+          onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+        >
+          <img src={thumbnailUrl(meal.id)} alt={meal.name} />
+          <button type="button" className="thumb-close" autoFocus onClick={() => setOpen(false)}>
+            <X size={18} strokeWidth={2} aria-hidden="true" />
+            Close
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 

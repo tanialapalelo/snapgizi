@@ -31,7 +31,7 @@ export function History({ timezone, targets, onBack }: Props) {
 
   const withData = new Set((days ?? []).map((d) => d.date))
   return (
-    <main className="shell">
+    <main className="shell shell-wide">
       <header className="page-head">
         <button type="button" className="button-text" onClick={onBack}>
           ← Today
@@ -97,7 +97,7 @@ function DayView({ date, onBack }: { date: string; onBack: () => void }) {
   }
 
   return (
-    <main className="shell">
+    <main className="shell shell-wide">
       <header className="page-head">
         <button type="button" className="button-text" onClick={onBack}>
           ← History
@@ -171,10 +171,10 @@ function MealRow(p: RowProps) {
         <span>{m.name}</span>
         <MealMacros meal={m} />
       </span>
-      <span>{m.kcal} kcal</span>
+      <span className="meal-kcal">{m.kcal} kcal</span>
       {p.confirming ? (
-        <span role="alertdialog" aria-label={`Delete ${m.name}?`}>
-          Delete {m.name}?
+        <span role="alertdialog" aria-label={`Delete ${m.name}?`} className="row-actions">
+          <span>Delete {m.name}?</span>
           <button type="button" className="button-text" onClick={p.onDelete}>
             Yes, delete
           </button>
@@ -183,7 +183,7 @@ function MealRow(p: RowProps) {
           </button>
         </span>
       ) : (
-        <span>
+        <span className="row-actions">
           <button type="button" className="button-text" onClick={p.onEdit}>
             Edit
           </button>

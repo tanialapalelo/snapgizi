@@ -5,6 +5,7 @@ import { formatDay } from './day'
 import { KcalRing } from './KcalRing'
 import { MacroCard } from './MacroCard'
 import { MealMacros, MealThumb } from './MealFacts'
+import { Nav, type Place } from './Nav'
 import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
@@ -81,6 +82,14 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [history, setHistory] = useState(false)
   const [settings, setSettings] = useState(false)
 
+  function go(place: Place) {
+    setScanning(place === 'scan')
+    setHistory(place === 'history')
+    setSettings(place === 'settings')
+    setAdding(place === 'manual')
+  }
+  const current: Place = settings ? 'settings' : history ? 'history' : 'today'
+
   useEffect(() => {
     const ctrl = new AbortController()
     getToday(ctrl.signal)
@@ -108,6 +117,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   }
   if (settings) {
     return (
+      <>
       <Settings
         timezone={user.timezone}
         targets={targets}
@@ -117,19 +127,29 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
         onBack={() => { setSettings(false); saved() }}
         onLogOut={() => void leave()}
       />
+      <Nav current={current} onGo={go} />
+      </>
     )
   }
   if (history) {
-    return <History timezone={user.timezone} targets={targets} onBack={() => { setHistory(false); saved() }} />
+    return (
+      <>
+        <History timezone={user.timezone} targets={targets} onBack={() => { setHistory(false); saved() }} />
+        <Nav current={current} onGo={go} />
+      </>
+    )
   }
   const totals = day?.totals ?? noMeals
   const groups = groupBySlot(day?.meals ?? [])
   return (
-    <main className="shell">
+    <>
+    <main className="shell shell-wide">
       <header className="page-head">
         <p className="eyebrow">{formatDay(new Date(), user.timezone)}</p>
         <h1>Today</h1>
       </header>
+      <div className="today-grid">
+      <div className="today-side">
       <KcalRing eaten={totals.kcal} target={targets.kcal} />
       <div className="macros">
         <MacroCard macro="protein" label="Protein" eaten={totals.protein_g} target={targets.protein_g} />
@@ -141,13 +161,11 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           Today could not be loaded. Reload to try again.
         </p>
       )}
-      <button type="button" className="button-primary" onClick={() => setScanning(true)}>
-        Snap meal
-      </button>
       <div className="center">
         <WeightChip />
       </div>
-      <section aria-labelledby="meals-title">
+      </div>
+      <section aria-labelledby="meals-title" className="today-meals">
         <div className="section-head">
           <h2 id="meals-title">Meals</h2>
           {!adding && (
@@ -174,27 +192,24 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
                     <span>{m.name}</span>
                     <MealMacros meal={m} />
                   </span>
-                  <span>{m.kcal} kcal</span>
+                  <span className="meal-kcal">{m.kcal} kcal</span>
                 </li>
               ))}
             </ul>
           </section>
         ))}
       </section>
+      </div>
       <footer className="account">
         <p>
           Logged in as <span>{user.email}</span>
         </p>
-        <button type="button" className="button-text" onClick={() => setHistory(true)}>
-          History
-        </button>
-        <button type="button" className="button-text" onClick={() => setSettings(true)}>
-          Settings
-        </button>
         <button type="button" className="button-text" onClick={() => void leave()}>
           Log out
         </button>
       </footer>
     </main>
+    {!adding && <Nav current={current} onGo={go} />}
+    </>
   )
 }
