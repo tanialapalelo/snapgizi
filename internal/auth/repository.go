@@ -100,3 +100,10 @@ func (r repository) deleteExpiredSessions(ctx context.Context, now time.Time) er
 	}
 	return nil
 }
+
+func (r repository) setTimezone(ctx context.Context, userID int64, timezone string) error {
+	if _, err := r.db.Exec(ctx, `UPDATE users SET timezone = $2 WHERE id = $1`, userID, timezone); err != nil {
+		return fmt.Errorf("update timezone: %w", err)
+	}
+	return nil
+}

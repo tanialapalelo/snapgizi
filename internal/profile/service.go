@@ -69,20 +69,23 @@ func (s *Service) Save(ctx context.Context, userID int64, p Saved) error {
 	if err := validateStats(p.Sex, p.Age, p.HeightCm, p.Activity, p.Goal); err != nil {
 		return err
 	}
-	if p.Targets.Kcal < minKcal || p.Targets.Kcal > maxKcal {
-		return &InvalidError{"the calorie target must be between 800 and 6000"}
-	}
-	if p.Targets.ProteinG < minProtein || p.Targets.ProteinG > maxProt {
-		return &InvalidError{"the protein target must be between 20 and 400 g"}
-	}
-	if p.Targets.CarbsTenthsG < minCarbs || p.Targets.CarbsTenthsG > maxCarbs {
-		return &InvalidError{"the carb target must be between 0 and 1000 g"}
-	}
-	if p.Targets.FatTenthsG < minFat || p.Targets.FatTenthsG > maxFat {
-		return &InvalidError{"the fat target must be between 10 and 300 g"}
+	if err := validateTargets(p.Targets); err != nil {
+		return err
 	}
 	if err := s.repo.save(ctx, userID, p); err != nil {
 		return fmt.Errorf("save profile: %w", err)
+	}
+	return nil
+}
+
+// SaveTargets replaces the targets and leaves the onboarding answers alone.
+// It returns ErrOnboardingNeeded before onboarding is done.
+func (s *Service) SaveTargets(ctx context.Context, userID int64, t Targets) error {
+	if err := validateTargets(t); err != nil {
+		return err
+	}
+	if err := s.repo.saveTargets(ctx, userID, t); err != nil {
+		return fmt.Errorf("save targets: %w", err)
 	}
 	return nil
 }
@@ -97,6 +100,22 @@ func (s *Service) TargetsFor(ctx context.Context, userID int64) (*Targets, error
 		return nil, fmt.Errorf("load targets: %w", err)
 	}
 	return &t, nil
+}
+
+func validateTargets(t Targets) error {
+	if t.Kcal < minKcal || t.Kcal > maxKcal {
+		return &InvalidError{"the calorie target must be between 800 and 6000"}
+	}
+	if t.ProteinG < minProtein || t.ProteinG > maxProt {
+		return &InvalidError{"the protein target must be between 20 and 400 g"}
+	}
+	if t.CarbsTenthsG < minCarbs || t.CarbsTenthsG > maxCarbs {
+		return &InvalidError{"the carb target must be between 0 and 1000 g"}
+	}
+	if t.FatTenthsG < minFat || t.FatTenthsG > maxFat {
+		return &InvalidError{"the fat target must be between 10 and 300 g"}
+	}
+	return nil
 }
 
 func validateStats(sex Sex, age, height int, a Activity, g Goal) error {
@@ -119,3 +138,6 @@ func validateStats(sex Sex, age, height int, a Activity, g Goal) error {
 }
 
 var errNoTargets = errors.New("onboarding not done")
+
+// ErrOnboardingNeeded means targets cannot be edited before onboarding is done.
+var ErrOnboardingNeeded = errors.New("onboarding not done")

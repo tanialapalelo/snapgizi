@@ -20,6 +20,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/profile"
 	"github.com/tanialapalelo/snapgizi/internal/scan"
 	"github.com/tanialapalelo/snapgizi/internal/testdb"
+	"github.com/tanialapalelo/snapgizi/internal/weight"
 )
 
 const (
@@ -61,7 +62,7 @@ func newApp(t *testing.T) app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Meals: meals.New(pool, clk.now), Scan: scan.New(pool, scan.FixtureAnalyzer{Dir: "../../testdata/ai-fixtures"}, clk.now), Static: webFiles()}))
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Weight: weight.New(pool, clk.now), Meals: meals.New(pool, clk.now), Scan: scan.New(pool, scan.FixtureAnalyzer{Dir: "../../testdata/ai-fixtures"}, clk.now), Static: webFiles()}))
 	t.Cleanup(srv.Close)
 	return app{url: srv.URL, pool: pool, clk: clk}
 }
