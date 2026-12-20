@@ -45,6 +45,7 @@
   /* Type: Fraunces Soft for titles and big figures, Figtree for everything else. */
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-2xs: 11px; /* nav labels */
   --text-xs: 12px; /* card labels, meta */
   --text-sm: 14px; /* secondary text, field labels */
   --text-md: 16px; /* body, inputs (16 stops phones zooming in) */
@@ -80,6 +81,10 @@
   --chip-icon: 32px; /* the round chip behind a nutrient or slot icon */
   --nav-height: 64px; /* the floating nav pill */
   --nav-scan: 68px; /* the round Scan button, rising above the pill */
+  --nav-rise: 28px; /* how far the Scan button rises above the pill */
+  --column-side: 420px; /* Today's left column on wide screens */
+  --thumb-large: 400px; /* the thumbnail dialog's image width */
+  --dialog-max-height: 70dvh; /* the thumbnail dialog's image height */
   --rail: 96px; /* the nav as a left rail from 960px up */
   --thumb: 56px; /* the round meal thumbnail in a meal row */
   --week-ring: 36px; /* a day's mini ring in the week strip; 48px in History */
@@ -421,6 +426,8 @@ select:focus-visible {
   font-size: var(--text-hero);
   font-weight: var(--weight-heavy);
   line-height: 1;
+  min-width: 4ch; /* Fraunces may lack tabular figures: hold the width */
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -576,7 +583,8 @@ select:focus-visible {
   font-weight: var(--weight-bold);
 }
 
-.slot li span:last-child {
+.slot li > span:last-child:not(.row-actions),
+.slot li > .meal-kcal {
   font-weight: var(--weight-regular);
   color: var(--color-ink-2);
   font-variant-numeric: tabular-nums;
@@ -939,8 +947,8 @@ h1,
 }
 
 .thumb-dialog img {
-  width: min(100%, 400px);
-  max-height: 70dvh;
+  width: min(100%, var(--thumb-large));
+  max-height: var(--dialog-max-height);
   object-fit: contain;
   border-radius: var(--radius-xl);
 }
@@ -985,7 +993,7 @@ h1,
   min-width: 0;
   min-height: var(--tap);
   padding: 0;
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
   color: var(--color-ink);
   background: none;
@@ -1001,7 +1009,7 @@ h1,
   flex: none;
   width: var(--nav-scan);
   height: var(--nav-scan);
-  transform: translateY(-28px); /* rises above the pill */
+  transform: translateY(calc(-1 * var(--nav-rise))); /* rises above the pill */
   color: var(--color-on-candy);
   background: var(--color-candy);
   box-shadow: 0 var(--lip) 0 var(--color-candy-lip);
@@ -1009,13 +1017,13 @@ h1,
 }
 
 .nav-scan:active {
-  transform: translateY(calc(-28px + var(--lip)));
+  transform: translateY(calc(var(--lip) - var(--nav-rise)));
   box-shadow: 0 0 0 var(--color-candy-lip);
 }
 
 /* Room so the nav never covers the content. */
 body:has(.nav) .shell {
-  padding-bottom: 120px;
+  padding-bottom: calc(var(--nav-height) + var(--space-4) + var(--space-10));
 }
 
 @media (min-width: 960px) {
@@ -1063,7 +1071,7 @@ body:has(.nav) .shell {
 
   .today-grid {
     display: grid;
-    grid-template-columns: 420px minmax(0, 1fr);
+    grid-template-columns: var(--column-side) minmax(0, 1fr);
     gap: var(--space-8);
     align-items: start;
   }
