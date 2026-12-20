@@ -95,3 +95,23 @@ export async function saveProfile(stats: Stats, targets: Targets): Promise<Targe
   })
   return (await res.json()) as Targets
 }
+
+export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+
+export type Nutrition = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
+
+export type Meal = Nutrition & { id: string; slot: Slot; name: string; eaten_at: string }
+
+export type Today = { date: string; totals: Nutrition; meals: Meal[] }
+
+export type NewMeal = { id: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number }
+
+/** Today's meals and totals, counted by the user's local day. */
+export async function getToday(signal?: AbortSignal): Promise<Today> {
+  return (await (await request('/api/today', { signal })).json()) as Today
+}
+
+/** Saving the same `id` again is safe: the server keeps one meal. */
+export async function addMeal(meal: NewMeal): Promise<Meal> {
+  return (await (await postJSON('/api/meals', meal)).json()) as Meal
+}
