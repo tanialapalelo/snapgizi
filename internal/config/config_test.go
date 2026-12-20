@@ -50,3 +50,31 @@ func TestFromEnv_AllowedEmailsAndProxy(t *testing.T) {
 		t.Error("TrustProxy = false, want true")
 	}
 }
+
+func TestFromEnv_AIMode(t *testing.T) {
+	tests := []struct {
+		name, mode, dir string
+		wantDir         string
+		wantErr         bool
+	}{
+		{"off by default", "", "", "", false},
+		{"fixtures with a directory", "fixtures", "/fixtures", "/fixtures", false},
+		{"fixtures need a directory", "fixtures", "", "", true},
+		{"unknown mode is refused", "live", "", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", "postgres://x")
+			t.Setenv("AI_MODE", tt.mode)
+			t.Setenv("AI_FIXTURES_DIR", tt.dir)
+
+			cfg, err := FromEnv()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			if cfg.AIFixturesDir != tt.wantDir {
+				t.Errorf("AIFixturesDir = %q, want %q", cfg.AIFixturesDir, tt.wantDir)
+			}
+		})
+	}
+}

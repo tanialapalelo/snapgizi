@@ -13,6 +13,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/auth"
 	"github.com/tanialapalelo/snapgizi/internal/meals"
 	"github.com/tanialapalelo/snapgizi/internal/profile"
+	"github.com/tanialapalelo/snapgizi/internal/scan"
 )
 
 // Pinger reports whether the database is reachable.
@@ -35,6 +36,8 @@ type Deps struct {
 	Profile *profile.Service
 	// Meals saves meals and adds up the user's local day.
 	Meals *meals.Service
+	// Scan reads meal photos with the AI; nil turns scanning off.
+	Scan *scan.Service
 	// TrustProxy reads the client address from X-Forwarded-For (set it only
 	// when nginx is the sole way in).
 	TrustProxy bool
@@ -56,6 +59,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/targets/suggest", handleSuggestTargets(d))
 	mux.HandleFunc("PUT /api/profile", handleSaveProfile(d))
 	mux.HandleFunc("POST /api/meals", handleAddMeal(d))
+	mux.HandleFunc("POST /api/scan", handleScan(d))
+	mux.HandleFunc("GET /api/meals/{id}/thumbnail", handleThumbnail(d))
 	mux.HandleFunc("PUT /api/meals/{id}", handleEditMeal(d))
 	mux.HandleFunc("DELETE /api/meals/{id}", handleDeleteMeal(d))
 	mux.HandleFunc("GET /api/today", handleToday(d))

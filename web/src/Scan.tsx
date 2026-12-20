@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { AddMeal } from './AddMeal'
+import { ApiError, scanPhotos } from './api'
+import { CheckMeal } from './CheckMeal'
+import { resizePhoto } from './photo'
+import type { ScanReply } from './scan'
+
+type Props = { onSaved: () => void; onCancel: () => void }
+
+const MAX_PHOTOS = 3
+
+type Photo = { blob: Blob; url: string }
+
+type Stage =
+  | { kind: 'pick' }
+  | { kind: 'reading' }
+  | { kind: 'check'; reply: ScanReply }
+  // The scan failed or found no food: a manual entry card never blocks the user.
+  | { kind: 'manual'; why: string }
+
+// Scan: snap up to three photos (a pack's front and its label, say), then
+// Analyze sends them in one call. Photos live in this component's memory only.
+export function Scan({ onSaved, onCancel }: Props) {
+  const [photos, setPhotos] = useState<Photo[]>([])
+  const [stage, setStage] = useState<Stage>({ kind: 'pick' })
+  const [error, setError] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const urls = useRef<string[]>([])
+
+  // Free the preview URLs when the screen closes.
+  useEffect(() => {
+    const held = urls.current
+    return () => held.forEach((u) => URL.revokeObjectURL(u))
+  }, [])
+
+  async function picked(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    setError('')
+    const room = MAX_PHOTOS - photos.length
+    if (files.length > room) setError('A meal can have 3 photos at most')
+    try {
+      const resized = await Promise.all(files.slice(0, room).map((f) => resizePhoto(f)))
+      const added = resized.map((blob) => ({ blob, url: URL.createObjectURL(blob) }))
+      urls.current.push(...added.map((p) => p.url))
+      setPhotos((p) => [...p, ...added].slice(0, MAX_PHOTOS))
+    } catch {
+      setError('That photo could not be read. Try another one')
+    }
+  }
+
+  async function analyze() {
+    setStage({ kind: 'reading' })
+    try {
+      const reply = await scanPhotos(photos.map((p) => p.blob))
+      if (reply.items.length === 0) {
+        setStage({ kind: 'manual', why: reply.note || 'No food found in the photos. Add the meal by hand' })
+        return
+      }
+      setStage({ kind: 'check', reply })
+    } catch (err) {
+      setStage({ kind: 'manual', why: err instanceof ApiError ? err.message : 'The server is not reachable. Add the meal by hand' })
+    }
+  }
+
+  if (stage.kind === 'check') {
+    return <CheckMeal reply={stage.reply} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
+  }
+  if (stage.kind === 'manual') {
+    return (
+      <main className="shell">
+        <header className="page-head">
+          <h1>Add meal</h1>
+        </header>
+        <p role="alert" className="alert">
+          {stage.why}
+        </p>
+        <AddMeal onSaved={onSaved} onCancel={onCancel} />
+      </main>
+    )
+  }
+  const reading = stage.kind === 'reading'
+  return (
+    <main className="shell scan">
+      <header className="page-head">
+        <button type="button" className="button-text" onClick={onCancel}>
+          ← Today
+        </button>
+        <h1>Scan</h1>
+      </header>
+      <input ref={input} type="file" accept="image/*" capture="environment" hidden aria-label="Meal photo" onChange={(e) => void picked(e)} />
+      {reading ? (
+        <p role="status" className="scan-reading">
+          Reading your plate
+        </p>
+      ) : (
+        <>
+          <div className="viewfinder">
+            <span className="corner tl" />
+            <span className="corner tr" />
+            <span className="corner bl" />
+            <span className="corner br" />
+            {photos.length === 0 && <p>Fit the whole plate inside the corners</p>}
+            <ul className="scan-photos" aria-label="Photos">
+              {photos.map((p, i) => (
+                <li key={p.url}>
+                  <img src={p.url} alt={`Photo ${i + 1}`} />
+                </li>
+              ))}
+            </ul>
+          </div>
+          {error && (
+            <p role="alert" className="alert">
+              {error}
+            </p>
+          )}
+          {photos.length === 0 && (
+            <button type="button" className="shutter" onClick={() => input.current?.click()}>
+              Snap
+            </button>
+          )}
+          {photos.length > 0 && (
+            <>
+              {photos.length < MAX_PHOTOS ? (
+                <button type="button" className="button-text" onClick={() => input.current?.click()}>
+                  Add photo
+                </button>
+              ) : (
+                <p className="scan-full">3 of 3 photos</p>
+              )}
+              <button type="button" className="button-primary" onClick={() => void analyze()}>
+                Analyze
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </main>
+  )
+}

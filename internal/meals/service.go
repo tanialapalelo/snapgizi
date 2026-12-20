@@ -50,6 +50,14 @@ type Nutrition struct {
 	FatTenths     int
 }
 
+// Item is one food or drink of a scanned meal.
+type Item struct {
+	Name      string
+	Portion   string
+	Nutrition Nutrition
+	Uncertain bool
+}
+
 // Meal is one saved meal with its totals.
 type Meal struct {
 	ID        string
@@ -57,6 +65,12 @@ type Meal struct {
 	Name      string
 	EatenAt   time.Time
 	Nutrition Nutrition
+	// Items and Thumbnail are only set when saving a scanned meal.
+	Items     []Item
+	Thumbnail []byte
+	// HasThumbnail is set on meals read back: the bytes stay in the database
+	// until GET /api/meals/{id}/thumbnail asks for them.
+	HasThumbnail bool
 }
 
 // Day is one local day: its date, what was eaten in total and the meals.
@@ -85,11 +99,61 @@ func (s *Service) AddManual(ctx context.Context, userID int64, m Meal) (Meal, bo
 	}
 	m.Name = strings.TrimSpace(m.Name)
 	m.EatenAt = s.now()
-	saved, created, err := s.repo.addManual(ctx, userID, m)
+	m.Items = []Item{{Name: m.Name, Nutrition: m.Nutrition}}
+	saved, created, err := s.repo.add(ctx, userID, m, "manual")
 	if err != nil {
 		return Meal{}, false, fmt.Errorf("save meal: %w", err)
 	}
 	return saved, created, nil
+}
+
+// maxItems is more than any photo of one meal needs.
+const maxItems = 20
+
+// AddScanned saves a checked scan: its items (already adjusted by the user's
+// answers) and the thumbnail. The meal name is the item names joined. Like
+// AddManual, saving the same id again returns the stored meal.
+func (s *Service) AddScanned(ctx context.Context, userID int64, m Meal) (Meal, bool, error) {
+	if len(m.Items) == 0 || len(m.Items) > maxItems {
+		return Meal{}, false, &InvalidError{"a meal needs 1 to 20 items"}
+	}
+	names := make([]string, 0, len(m.Items))
+	for i, it := range m.Items {
+		it.Name = strings.TrimSpace(it.Name)
+		it.Portion = strings.TrimSpace(it.Portion)
+		if utf8.RuneCountInString(it.Portion) > maxNameLen {
+			return Meal{}, false, &InvalidError{"a portion must be at most 100 characters"}
+		}
+		m.Items[i] = it
+		names = append(names, it.Name)
+		m.Nutrition.Kcal += it.Nutrition.Kcal
+		m.Nutrition.ProteinTenths += it.Nutrition.ProteinTenths
+		m.Nutrition.CarbsTenths += it.Nutrition.CarbsTenths
+		m.Nutrition.FatTenths += it.Nutrition.FatTenths
+		if err := validate(Meal{ID: m.ID, Name: it.Name, Slot: m.Slot, Nutrition: it.Nutrition}); err != nil {
+			return Meal{}, false, err
+		}
+	}
+	m.Name = strings.Join(names, ", ")
+	m.EatenAt = s.now()
+	saved, created, err := s.repo.add(ctx, userID, m, "scan")
+	if err != nil {
+		return Meal{}, false, fmt.Errorf("save scanned meal: %w", err)
+	}
+	return saved, created, nil
+}
+
+// Thumbnail returns the meal's thumbnail, or ErrNotFound when the meal is
+// not this user's or has none.
+func (s *Service) Thumbnail(ctx context.Context, userID int64, id string) ([]byte, error) {
+	if !uuidPattern.MatchString(id) {
+		return nil, ErrNotFound
+	}
+	b, err := s.repo.thumbnail(ctx, userID, id)
+	if err != nil {
+		return nil, fmt.Errorf("load thumbnail: %w", err)
+	}
+	return b, nil
 }
 
 // ErrNotFound means the user has no meal with that id.

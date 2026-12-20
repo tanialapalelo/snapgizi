@@ -18,12 +18,15 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/httpapi"
 	"github.com/tanialapalelo/snapgizi/internal/meals"
 	"github.com/tanialapalelo/snapgizi/internal/profile"
+	"github.com/tanialapalelo/snapgizi/internal/scan"
 	"github.com/tanialapalelo/snapgizi/internal/testdb"
 )
 
 const (
-	invited  = "tester@example.com"
-	password = "correct horse battery"
+	invited = "tester@example.com"
+	// otherInvited is a second user, for ownership checks.
+	otherInvited = "other@example.com"
+	password     = "correct horse battery"
 )
 
 // clock is a settable test clock.
@@ -54,11 +57,11 @@ func newApp(t *testing.T) app {
 	t.Helper()
 	pool := testdb.New(t)
 	clk := &clock{t: time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)}
-	svc, err := auth.New(pool, auth.Options{AllowedEmails: []string{"Tester@Example.com"}, Now: clk.now})
+	svc, err := auth.New(pool, auth.Options{AllowedEmails: []string{"Tester@Example.com", otherInvited}, Now: clk.now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Meals: meals.New(pool, clk.now), Static: webFiles()}))
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Meals: meals.New(pool, clk.now), Scan: scan.New(pool, scan.FixtureAnalyzer{Dir: "../../testdata/ai-fixtures"}, clk.now), Static: webFiles()}))
 	t.Cleanup(srv.Close)
 	return app{url: srv.URL, pool: pool, clk: clk}
 }

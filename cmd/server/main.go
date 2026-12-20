@@ -24,6 +24,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/httpapi"
 	"github.com/tanialapalelo/snapgizi/internal/meals"
 	"github.com/tanialapalelo/snapgizi/internal/profile"
+	"github.com/tanialapalelo/snapgizi/internal/scan"
 	"github.com/tanialapalelo/snapgizi/web"
 )
 
@@ -70,10 +71,18 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	var ai scan.Analyzer
+	switch {
+	case cfg.AIFixturesDir != "":
+		ai = scan.FixtureAnalyzer{Dir: cfg.AIFixturesDir}
+	case cfg.AnthropicKey != "":
+		ai = scan.NewClaude(cfg.AnthropicKey, cfg.AIModel, &http.Client{Timeout: 45 * time.Second})
+	}
+
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.New(httpapi.Deps{
-			DB: pool, Auth: accounts, Profile: profile.New(pool), Meals: meals.New(pool, time.Now), TrustProxy: cfg.TrustProxy,
+			DB: pool, Auth: accounts, Profile: profile.New(pool), Meals: meals.New(pool, time.Now), Scan: scan.New(pool, ai, time.Now), TrustProxy: cfg.TrustProxy,
 			Static: web.Dist(), Logger: logger, Version: version,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

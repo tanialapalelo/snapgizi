@@ -17,11 +17,12 @@ type repository struct {
 
 // mealColumns sums a meal's items; the name joins the item names.
 const mealColumns = `m.id, m.slot, m.eaten_at, string_agg(i.name, ', ' ORDER BY i.id),
-	sum(i.kcal)::int, (sum(i.protein_g) * 10)::int, (sum(i.carbs_g) * 10)::int, (sum(i.fat_g) * 10)::int`
+	sum(i.kcal)::int, (sum(i.protein_g) * 10)::int, (sum(i.carbs_g) * 10)::int, (sum(i.fat_g) * 10)::int,
+	m.thumbnail IS NOT NULL`
 
-// addManual inserts the meal and its one item in a transaction. An id that
+// add inserts the meal and its items in a transaction. An id that
 // already exists for this user is returned as it was stored.
-func (r repository) addManual(ctx context.Context, userID int64, m Meal) (Meal, bool, error) {
+func (r repository) add(ctx context.Context, userID int64, m Meal, source string) (Meal, bool, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return Meal{}, false, fmt.Errorf("begin: %w", err)
@@ -29,21 +30,23 @@ func (r repository) addManual(ctx context.Context, userID int64, m Meal) (Meal, 
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	tag, err := tx.Exec(ctx,
-		`INSERT INTO meals (id, user_id, eaten_at, slot, source) VALUES ($1, $2, $3, $4, 'manual')
+		`INSERT INTO meals (id, user_id, eaten_at, slot, source, thumbnail) VALUES ($1, $2, $3, $4, $5, $6)
 		 ON CONFLICT (id) DO NOTHING`,
-		m.ID, userID, m.EatenAt, string(m.Slot))
+		m.ID, userID, m.EatenAt, string(m.Slot), source, m.Thumbnail)
 	if err != nil {
 		return Meal{}, false, fmt.Errorf("insert meal: %w", err)
 	}
 	created := tag.RowsAffected() == 1
 	if created {
-		n := m.Nutrition
-		_, err = tx.Exec(ctx,
-			`INSERT INTO meal_items (meal_id, name, kcal, protein_g, carbs_g, fat_g)
-			 VALUES ($1, $2, $3, $4::numeric / 10, $5::numeric / 10, $6::numeric / 10)`,
-			m.ID, m.Name, n.Kcal, n.ProteinTenths, n.CarbsTenths, n.FatTenths)
-		if err != nil {
-			return Meal{}, false, fmt.Errorf("insert item: %w", err)
+		for _, it := range m.Items {
+			n := it.Nutrition
+			_, err = tx.Exec(ctx,
+				`INSERT INTO meal_items (meal_id, name, portion, kcal, protein_g, carbs_g, fat_g, uncertain)
+				 VALUES ($1, $2, NULLIF($3, ''), $4, $5::numeric / 10, $6::numeric / 10, $7::numeric / 10, $8)`,
+				m.ID, it.Name, it.Portion, n.Kcal, n.ProteinTenths, n.CarbsTenths, n.FatTenths, it.Uncertain)
+			if err != nil {
+				return Meal{}, false, fmt.Errorf("insert item: %w", err)
+			}
 		}
 	}
 
@@ -82,7 +85,7 @@ func scanMeal(row pgx.Row) (Meal, error) {
 	var m Meal
 	var slot string
 	err := row.Scan(&m.ID, &slot, &m.EatenAt, &m.Name,
-		&m.Nutrition.Kcal, &m.Nutrition.ProteinTenths, &m.Nutrition.CarbsTenths, &m.Nutrition.FatTenths)
+		&m.Nutrition.Kcal, &m.Nutrition.ProteinTenths, &m.Nutrition.CarbsTenths, &m.Nutrition.FatTenths, &m.HasThumbnail)
 	m.Slot = Slot(slot)
 	return m, err
 }
@@ -155,4 +158,18 @@ func (r repository) delete(ctx context.Context, userID int64, id string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// thumbnail returns the stored thumbnail of the user's meal; ErrNotFound when
+// the meal is someone else's, missing, or has none.
+func (r repository) thumbnail(ctx context.Context, userID int64, id string) ([]byte, error) {
+	var b []byte
+	err := r.db.QueryRow(ctx, `SELECT thumbnail FROM meals WHERE id = $1 AND user_id = $2`, id, userID).Scan(&b)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && b == nil) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("select thumbnail: %w", err)
+	}
+	return b, nil
 }
