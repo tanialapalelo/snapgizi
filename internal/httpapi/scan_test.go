@@ -11,6 +11,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -320,5 +321,179 @@ func TestScan_RejectsBadThumbnailAndItems(t *testing.T) {
 	noName["items"] = []map[string]any{{"name": " ", "kcal": 10, "protein_g": 1}}
 	if resp, body := c.do("POST", "/api/meals", noName); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_meal") {
 		t.Errorf("nameless item = %d %s, want 400 invalid_meal", resp.StatusCode, body)
+	}
+}
+
+type itemJSON struct {
+	ID        int64   `json:"id"`
+	Name      string  `json:"name"`
+	Portion   string  `json:"portion"`
+	Kcal      int     `json:"kcal"`
+	ProteinG  float64 `json:"protein_g"`
+	CarbsG    float64 `json:"carbs_g"`
+	FatG      float64 `json:"fat_g"`
+	Uncertain bool    `json:"uncertain"`
+}
+
+type mealJSON struct {
+	ID           string     `json:"id"`
+	Slot         string     `json:"slot"`
+	Kcal         int        `json:"kcal"`
+	EatenAt      time.Time  `json:"eaten_at"`
+	HasThumbnail bool       `json:"has_thumbnail"`
+	Items        []itemJSON `json:"items"`
+}
+
+// savedThreeItemMeal saves a scanned meal (from the recorded scan) with 3 items.
+func savedThreeItemMeal(t *testing.T, c *client) (mealJSON, string) {
+	t.Helper()
+	_, body := c.scanDo(photo(t, 600, 400, false))
+	m := scannedMeal(mealA, decodeScan(t, body).Thumbnail)
+	m["items"] = append(m["items"].([]map[string]any),
+		map[string]any{"name": "Sambal", "portion": "1 spoon", "kcal": 30, "protein_g": 0.5, "carbs_g": 3, "fat_g": 1.5, "uncertain": true})
+	resp, saved := c.do("POST", "/api/meals", m)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("save = %d %s", resp.StatusCode, saved)
+	}
+	var out mealJSON
+	if err := json.Unmarshal([]byte(saved), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Items) != 3 {
+		t.Fatalf("saved items = %d, want 3: %s", len(out.Items), saved)
+	}
+	return out, saved
+}
+
+func TestMeals_EditingOneItemKeepsTheOthers(t *testing.T) {
+	a, c := loggedIn(t)
+	before, _ := savedThreeItemMeal(t, c)
+	a.clk.advance(time.Hour)
+
+	edit := map[string]any{"slot": "lunch", "items": []map[string]any{
+		{"id": before.Items[1].ID, "name": "Es kopi susu", "kcal": 150, "protein_g": 3, "carbs_g": 22, "fat_g": 4},
+	}}
+	resp, body := c.do("PUT", "/api/meals/"+mealA, edit)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("edit = %d %s", resp.StatusCode, body)
+	}
+	var after mealJSON
+	if err := json.Unmarshal([]byte(body), &after); err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Items) != 3 {
+		t.Fatalf("items after edit = %d, want 3", len(after.Items))
+	}
+	for _, i := range []int{0, 2} {
+		if after.Items[i] != before.Items[i] {
+			t.Errorf("item %d changed: %+v -> %+v", i, before.Items[i], after.Items[i])
+		}
+	}
+	want := itemJSON{ID: before.Items[1].ID, Name: "Es kopi susu", Portion: "1 glass", Kcal: 150, ProteinG: 3, CarbsG: 22, FatG: 4}
+	if after.Items[1] != want {
+		t.Errorf("edited item = %+v, want %+v", after.Items[1], want)
+	}
+	if after.ID != before.ID || !after.EatenAt.Equal(before.EatenAt) || !after.HasThumbnail || after.Slot != "lunch" {
+		t.Errorf("meal after edit = %+v, want same id, eaten time and thumbnail, slot lunch", after)
+	}
+	if after.Kcal != 520+150+30 {
+		t.Errorf("meal kcal = %d, want 700", after.Kcal)
+	}
+	if _, today := c.do("GET", "/api/today", nil); !strings.Contains(today, `"totals":{"kcal":700,`) {
+		t.Errorf("today = %s, want totals to follow the edit (700 kcal)", today)
+	}
+	if resp, _ := c.do("GET", "/api/meals/"+mealA+"/thumbnail", nil); resp.StatusCode != http.StatusOK {
+		t.Errorf("thumbnail after edit = %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestMeals_EditWithoutItemsRefusesSeveralItems(t *testing.T) {
+	_, c := loggedIn(t)
+	savedThreeItemMeal(t, c)
+	resp, body := c.do("PUT", "/api/meals/"+mealA, manualMeal(mealA, "Collapsed", "lunch", 10, 1))
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("edit = %d %s, want 400", resp.StatusCode, body)
+	}
+	_, today := c.do("GET", "/api/today", nil)
+	if !strings.Contains(today, "Sambal") {
+		t.Errorf("today = %s, the items were lost", today)
+	}
+}
+
+func TestMeals_EditRefusesAnItemOfAnotherMeal(t *testing.T) {
+	_, c := loggedIn(t)
+	before, _ := savedThreeItemMeal(t, c)
+	c.do("POST", "/api/meals", manualMeal(mealB, "Toast", "snack", 100, 3))
+	edit := map[string]any{"slot": "snack", "items": []map[string]any{{"id": before.Items[0].ID, "name": "x", "kcal": 1, "protein_g": 1}}}
+	if resp, body := c.do("PUT", "/api/meals/"+mealB, edit); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("edit = %d %s, want 400", resp.StatusCode, body)
+	}
+	_, today := c.do("GET", "/api/today", nil)
+	if !strings.Contains(today, "Keripik tempe") {
+		t.Errorf("today = %s, the other meal's item changed", today)
+	}
+}
+
+func TestMeals_RemoveOneItemButNotTheLast(t *testing.T) {
+	_, c := loggedIn(t)
+	before, _ := savedThreeItemMeal(t, c)
+	path := func(i int) string {
+		return "/api/meals/" + mealA + "/items/" + strconv.FormatInt(before.Items[i].ID, 10)
+	}
+
+	resp, body := c.do("DELETE", path(0), nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("remove = %d %s", resp.StatusCode, body)
+	}
+	var after mealJSON
+	if err := json.Unmarshal([]byte(body), &after); err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Items) != 2 || after.Kcal != 110 || after.Items[0] != before.Items[1] {
+		t.Errorf("after remove = %+v, want items 2 and 3 only (110 kcal)", after)
+	}
+	if resp, _ := c.do("DELETE", path(0), nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("removing it again = %d, want 404", resp.StatusCode)
+	}
+	if resp, _ := c.do("DELETE", path(1), nil); resp.StatusCode != http.StatusOK {
+		t.Fatalf("remove second = %d", resp.StatusCode)
+	}
+	resp, body = c.do("DELETE", path(2), nil)
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "last_item") {
+		t.Errorf("remove last = %d %s, want 409 last_item", resp.StatusCode, body)
+	}
+	if _, today := c.do("GET", "/api/today", nil); !strings.Contains(today, `"name":"Sambal"`) {
+		t.Errorf("today = %s, the last item must stay", today)
+	}
+}
+
+func TestMeals_RemoveItemOnlyYourOwn(t *testing.T) {
+	a, c := loggedIn(t)
+	before, _ := savedThreeItemMeal(t, c)
+	other := a.client(t)
+	other.do("POST", "/api/auth/signup", creds(otherInvited, password))
+	path := "/api/meals/" + mealA + "/items/" + strconv.FormatInt(before.Items[0].ID, 10)
+	if resp, _ := other.do("DELETE", path, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("other user's remove = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestMeals_DeleteRemovesTheStoredThumbnail(t *testing.T) {
+	a, c := loggedIn(t)
+	savedThreeItemMeal(t, c)
+	count := func() (n int) {
+		if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM meals WHERE thumbnail IS NOT NULL`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count() != 1 {
+		t.Fatal("the saved meal has no stored thumbnail")
+	}
+	if resp, _ := c.do("DELETE", "/api/meals/"+mealA, nil); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete = %d", resp.StatusCode)
+	}
+	if n := count(); n != 0 {
+		t.Errorf("stored thumbnails after delete = %d, want 0", n)
 	}
 }

@@ -52,6 +52,8 @@ type Nutrition struct {
 
 // Item is one food or drink of a scanned meal.
 type Item struct {
+	// ID is set on items read back; an edit names the item to change by it.
+	ID        int64
 	Name      string
 	Portion   string
 	Nutrition Nutrition
@@ -212,16 +214,50 @@ func (s *Service) History(ctx context.Context, userID int64, timezone string) ([
 	return days, nil
 }
 
-// Edit replaces a meal's slot, name and numbers. The id and the time it was
-// eaten stay as they are.
+// ErrLastItem means the item is the meal's only one: delete the meal instead.
+var ErrLastItem = errors.New("last item of the meal")
+
+// Edit changes a meal's slot and the items listed in m.Items (by id); other
+// items stay as they are. With no items listed it edits the meal's only item
+// from m's name and numbers. The id, eaten time and thumbnail never change.
 func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
-	if err := validate(m); err != nil {
-		return Meal{}, err
+	if len(m.Items) > maxItems {
+		return Meal{}, &InvalidError{"a meal needs 1 to 20 items"}
 	}
-	m.Name = strings.TrimSpace(m.Name)
+	if len(m.Items) == 0 {
+		if err := validate(m); err != nil {
+			return Meal{}, err
+		}
+		m.Name = strings.TrimSpace(m.Name)
+	}
+	for i, it := range m.Items {
+		it.Name = strings.TrimSpace(it.Name)
+		m.Items[i] = it
+		if err := validate(Meal{ID: m.ID, Name: it.Name, Slot: m.Slot, Nutrition: it.Nutrition}); err != nil {
+			return Meal{}, err
+		}
+	}
+	if len(m.Items) > 0 {
+		if err := validate(Meal{ID: m.ID, Name: "x", Slot: m.Slot}); err != nil {
+			return Meal{}, err
+		}
+	}
 	saved, err := s.repo.edit(ctx, userID, m)
 	if err != nil {
 		return Meal{}, fmt.Errorf("edit meal: %w", err)
+	}
+	return saved, nil
+}
+
+// RemoveItem deletes one item of a meal and returns the meal as it is now.
+// Removing the only item returns ErrLastItem and changes nothing.
+func (s *Service) RemoveItem(ctx context.Context, userID int64, mealID string, itemID int64) (Meal, error) {
+	if !uuidPattern.MatchString(mealID) {
+		return Meal{}, ErrNotFound
+	}
+	saved, err := s.repo.removeItem(ctx, userID, mealID, itemID)
+	if err != nil {
+		return Meal{}, fmt.Errorf("remove item: %w", err)
 	}
 	return saved, nil
 }

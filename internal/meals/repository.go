@@ -50,14 +50,12 @@ func (r repository) add(ctx context.Context, userID int64, m Meal, source string
 		}
 	}
 
-	saved, err := scanMeal(tx.QueryRow(ctx,
-		`SELECT `+mealColumns+` FROM meals m JOIN meal_items i ON i.meal_id = m.id
-		  WHERE m.id = $1 AND m.user_id = $2 GROUP BY m.id`, m.ID, userID))
+	saved, err := r.selectMeal(ctx, tx, userID, m.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Meal{}, false, ErrIDTaken
 	}
 	if err != nil {
-		return Meal{}, false, fmt.Errorf("select meal: %w", err)
+		return Meal{}, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Meal{}, false, fmt.Errorf("commit: %w", err)
@@ -77,6 +75,9 @@ func (r repository) between(ctx context.Context, userID int64, from, to time.Tim
 	meals, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Meal, error) { return scanMeal(row) })
 	if err != nil {
 		return nil, fmt.Errorf("read meals: %w", err)
+	}
+	if err := r.itemsOf(ctx, meals); err != nil {
+		return nil, err
 	}
 	return meals, nil
 }
@@ -111,7 +112,10 @@ func (r repository) history(ctx context.Context, userID int64, timezone string, 
 	return days, nil
 }
 
-// edit rewrites the meal's slot and its item in a transaction.
+// edit updates the meal's slot and the items listed in m.Items, matched by
+// id; the meal's other items, its id, eaten time and thumbnail are untouched.
+// With no items listed, the meal must have exactly one item and m's own name
+// and numbers go to it (a manual meal).
 func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -126,26 +130,145 @@ func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error
 	if tag.RowsAffected() == 0 {
 		return Meal{}, ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM meal_items WHERE meal_id = $1`, m.ID); err != nil {
-		return Meal{}, fmt.Errorf("clear items: %w", err)
+	items := m.Items
+	if len(items) == 0 {
+		var ids []int64
+		rows, err := tx.Query(ctx, `SELECT id FROM meal_items WHERE meal_id = $1`, m.ID)
+		if err != nil {
+			return Meal{}, fmt.Errorf("select items: %w", err)
+		}
+		if ids, err = pgx.CollectRows(rows, pgx.RowTo[int64]); err != nil {
+			return Meal{}, fmt.Errorf("read items: %w", err)
+		}
+		if len(ids) != 1 {
+			return Meal{}, &InvalidError{"this meal has several items: send each item to change"}
+		}
+		items = []Item{{ID: ids[0], Name: m.Name, Nutrition: m.Nutrition}}
 	}
-	n := m.Nutrition
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO meal_items (meal_id, name, kcal, protein_g, carbs_g, fat_g)
-		 VALUES ($1, $2, $3, $4::numeric / 10, $5::numeric / 10, $6::numeric / 10)`,
-		m.ID, m.Name, n.Kcal, n.ProteinTenths, n.CarbsTenths, n.FatTenths); err != nil {
-		return Meal{}, fmt.Errorf("insert item: %w", err)
+	for _, it := range items {
+		n := it.Nutrition
+		tag, err := tx.Exec(ctx,
+			`UPDATE meal_items SET name = $3, kcal = $4, protein_g = $5::numeric / 10, carbs_g = $6::numeric / 10, fat_g = $7::numeric / 10
+			  WHERE id = $1 AND meal_id = $2`,
+			it.ID, m.ID, it.Name, n.Kcal, n.ProteinTenths, n.CarbsTenths, n.FatTenths)
+		if err != nil {
+			return Meal{}, fmt.Errorf("update item: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return Meal{}, &InvalidError{"that item is not part of this meal"}
+		}
 	}
-	saved, err := scanMeal(tx.QueryRow(ctx,
-		`SELECT `+mealColumns+` FROM meals m JOIN meal_items i ON i.meal_id = m.id
-		  WHERE m.id = $1 AND m.user_id = $2 GROUP BY m.id`, m.ID, userID))
+	saved, err := r.selectMeal(ctx, tx, userID, m.ID)
 	if err != nil {
-		return Meal{}, fmt.Errorf("select meal: %w", err)
+		return Meal{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Meal{}, fmt.Errorf("commit: %w", err)
 	}
 	return saved, nil
+}
+
+// removeItem deletes one item of the user's meal. ErrLastItem when it is the
+// meal's only item: the caller deletes the whole meal instead.
+func (r repository) removeItem(ctx context.Context, userID int64, mealID string, itemID int64) (Meal, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return Meal{}, fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var count int
+	err = tx.QueryRow(ctx,
+		`SELECT (SELECT count(*) FROM meal_items WHERE meal_id = m.id) FROM meals m
+		  WHERE m.id = $1 AND m.user_id = $2 FOR UPDATE`, mealID, userID).Scan(&count)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Meal{}, ErrNotFound
+	}
+	if err != nil {
+		return Meal{}, fmt.Errorf("lock meal: %w", err)
+	}
+	var found bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM meal_items WHERE id = $1 AND meal_id = $2)`, itemID, mealID).Scan(&found); err != nil {
+		return Meal{}, fmt.Errorf("find item: %w", err)
+	}
+	if !found {
+		return Meal{}, ErrNotFound
+	}
+	if count <= 1 {
+		return Meal{}, ErrLastItem
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM meal_items WHERE id = $1 AND meal_id = $2`, itemID, mealID); err != nil {
+		return Meal{}, fmt.Errorf("delete item: %w", err)
+	}
+	saved, err := r.selectMeal(ctx, tx, userID, mealID)
+	if err != nil {
+		return Meal{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Meal{}, fmt.Errorf("commit: %w", err)
+	}
+	return saved, nil
+}
+
+// selectMeal reads one meal with its totals and its items.
+func (r repository) selectMeal(ctx context.Context, tx pgx.Tx, userID int64, id string) (Meal, error) {
+	saved, err := scanMeal(tx.QueryRow(ctx,
+		`SELECT `+mealColumns+` FROM meals m JOIN meal_items i ON i.meal_id = m.id
+		  WHERE m.id = $1 AND m.user_id = $2 GROUP BY m.id`, id, userID))
+	if err != nil {
+		return Meal{}, fmt.Errorf("select meal: %w", err)
+	}
+	rows, err := tx.Query(ctx, itemsSQL+` WHERE meal_id = $1 ORDER BY id`, id)
+	if err != nil {
+		return Meal{}, fmt.Errorf("select items: %w", err)
+	}
+	if saved.Items, err = pgx.CollectRows(rows, scanItem); err != nil {
+		return Meal{}, fmt.Errorf("read items: %w", err)
+	}
+	return saved, nil
+}
+
+const itemsSQL = `SELECT id, name, coalesce(portion, ''), kcal, (protein_g * 10)::int, (carbs_g * 10)::int, (fat_g * 10)::int, uncertain FROM meal_items`
+
+func scanItem(row pgx.CollectableRow) (Item, error) {
+	var it Item
+	err := row.Scan(&it.ID, &it.Name, &it.Portion, &it.Nutrition.Kcal,
+		&it.Nutrition.ProteinTenths, &it.Nutrition.CarbsTenths, &it.Nutrition.FatTenths, &it.Uncertain)
+	return it, err
+}
+
+// itemsOf attaches each meal's items, in one query for all of them.
+func (r repository) itemsOf(ctx context.Context, meals []Meal) error {
+	if len(meals) == 0 {
+		return nil
+	}
+	ids := make([]string, len(meals))
+	for i, m := range meals {
+		ids[i] = m.ID
+	}
+	rows, err := r.db.Query(ctx, `SELECT meal_id::text, id, name, coalesce(portion, ''), kcal, (protein_g * 10)::int, (carbs_g * 10)::int, (fat_g * 10)::int, uncertain
+		FROM meal_items WHERE meal_id = ANY($1::uuid[]) ORDER BY id`, ids)
+	if err != nil {
+		return fmt.Errorf("select items: %w", err)
+	}
+	defer rows.Close()
+	byMeal := map[string][]Item{}
+	for rows.Next() {
+		var mealID string
+		var it Item
+		if err := rows.Scan(&mealID, &it.ID, &it.Name, &it.Portion, &it.Nutrition.Kcal,
+			&it.Nutrition.ProteinTenths, &it.Nutrition.CarbsTenths, &it.Nutrition.FatTenths, &it.Uncertain); err != nil {
+			return fmt.Errorf("read item: %w", err)
+		}
+		byMeal[mealID] = append(byMeal[mealID], it)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read items: %w", err)
+	}
+	for i := range meals {
+		meals[i].Items = byMeal[meals[i].ID]
+	}
+	return nil
 }
 
 // delete removes the user's meal; its items go with it (ON DELETE CASCADE).
