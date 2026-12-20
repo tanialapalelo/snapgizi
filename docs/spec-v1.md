@@ -6,7 +6,7 @@
 
 **The problem.** People trying to lose fat and build muscle often misjudge what they eat, so their days don't add up to progress. Typing every food into an app is too slow to keep doing.
 
-**The product.** A phone app (an installable PWA on Android): snap a photo of a meal, the AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and you save it. The home screen shows today's calories and protein against your targets.
+**The product.** A phone app (an installable PWA on Android): snap a meal (1–3 photos, for example a packaged food's front and its nutrition label), the AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and you save it. The home screen shows today's calories and protein against your targets.
 
 **How it's built.** By a small **software factory**: Developer, QA and Reviewer agents on GitHub Actions write, test and review the code; a human maintainer starts every ticket and makes every merge and deploy.
 
@@ -26,7 +26,7 @@
 **Anti-goals: failure even if it technically works**
 - Logging feels like a chore (more than 2 questions, or typing needed in the normal case).
 - It shames the user (red warnings, "you failed" wording). Over-target days are shown neutrally.
-- Meal photos or health data leave the server, except the single AI call per photo. (The kept thumbnail is served only to its owner.)
+- Meal photos or health data leave the server, except the single AI call per meal. (The kept thumbnail is served only to its owner.)
 - A surprise API bill.
 - The factory merges or deploys without a human.
 
@@ -70,21 +70,23 @@ User enters sex, age, height, weight, activity level and goal (lose fat / mainta
 
 ### Meal logging (the core loop)
 ```
-Today ─► [Snap] ─► camera/file ─► resize in browser (~1600 px long side, JPEG)
-      ─► POST /api/scan (photo in memory only; a thumbnail comes back)
+Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3) ─► [Analyze]
+      ─► resize each in browser (~1600 px long side, JPEG)
+      ─► POST /api/scan (1–3 photos in memory only; a thumbnail comes back)
       ─► Claude vision: one call, structured output
       ─► Check meal screen: items + totals + ≤2 tap questions
       ─► tap answers (totals update instantly, no 2nd AI call)
       ─► [Save] ─► POST /api/meals (client UUID = id, idempotent) ─► Today
 ```
-- **One AI call per photo**, returning structured JSON (shape is the builder's, but it must contain):
+- **Up to 3 photos per meal** (for example front of pack, nutrition label, the plate). All of them go in **one AI call per meal**, returning structured JSON (shape is the builder's, but it must contain):
   - `items[]`: name, portion description, kcal, protein_g, carbs_g, fat_g, `uncertain: bool`
   - `questions[]`: **at most 2**, each with 2–4 tap options; **every option carries its own adjustments** (to items or totals), so answering updates the numbers on the client with no second call. Questions only ask about things that change the total a lot (cooking oil, santan, portion size, number of pieces, sauce or sambal).
-  - a short `note` if the photo isn't food or is unreadable.
-- The full photo is **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
-- **Thumbnail:** the server makes it from the photo in memory: about 200 px on the long side, JPEG, about 15 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
-- **Failure path:** if the AI call fails or the photo isn't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user.
-- **Daily scan cap:** 15 AI scans per user per local day; the 16th returns a friendly "limit reached, add it manually".
+  - a short `note` if the photos aren't food or are unreadable.
+- **Printed label wins:** when a nutrition facts label is readable in any photo, the AI uses its printed numbers (per serving or per 100 g) instead of estimating, and marks those items not uncertain. Its question is then about the amount eaten (for example 1 serving / half pack / whole pack), with options that scale the numbers.
+- The full photos are **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
+- **Thumbnail:** the server makes it from the **first** photo in memory: about 200 px on the long side, JPEG, about 15 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
+- **Failure path:** if the AI call fails or the photos aren't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user.
+- **Daily scan cap:** 15 AI scans per user per local day (a scan is one meal, however many photos it has); the 16th returns a friendly "limit reached, add it manually".
 - The Claude API key lives only in the server's environment.
 - **Model:** chosen by ticket 1 (see section 7). Configurable by env var.
 
@@ -157,7 +159,7 @@ No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a
 2. Onward: vertical slices (accounts + onboarding → scan + check + save → Today → History/edit → weight → deploy + backup).
 
 ## 7b. Decisions after the builder check
-- **Ticket 1 runs locally.** The factory writes the script (its own small ticket); the maintainer runs it. Photos sit in a git-ignored folder and never get committed; the script runs with a local API key and never in CI.
+- **Ticket 1 runs locally.** The factory writes the script (its own small ticket); the maintainer runs it. Photos sit in a git-ignored folder and never get committed (a single file is a one-photo meal; a subfolder is one meal with several photos, sent together as the app will); the script runs with a local API key and never in CI.
 - **Picking rule:** most meals have no label and are not weighed, so the test measures three things: **recognition** (item names right, judged by hand on ordinary meals), **consistency** (kcal spread across 3 runs of the same photo) and **calories** (error against the label, labelled foods only). Use Haiku unless Sonnet is at least 10 percentage points better on one of them. Consistency matters most: a steady bias can later be corrected from the weight trend (v2), but noise cannot. Cost per scan is reported, but at 15 scans/day it is small for either model.
 - **Fixtures:** only 3–5 recorded responses that were checked by hand get committed, as the QA/test fixtures. They hold meal names and numbers only, no photos.
 - **Offline:** v1 is online-only. If a save fails, the entry stays on the Check meal screen with a "Retry" button; the client UUID makes retrying safe. A queued "save later" is v2.
