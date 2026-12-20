@@ -356,3 +356,77 @@ func TestMultiPhotoMeals(t *testing.T) {
 		t.Errorf("raw response not keyed by meal name: %v", err)
 	}
 }
+
+// capturedRequest runs one scan against a fake server and returns the request body.
+func capturedRequest(t *testing.T, model, reply string) (map[string]any, response, error) {
+	t.Helper()
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Error(err)
+		}
+		_, _ = io.WriteString(w, reply)
+	}))
+	t.Cleanup(srv.Close)
+	c := &client{baseURL: srv.URL, key: testKey, http: srv.Client()}
+	resp, err := c.scan(context.Background(), model, [][]byte{{1, 2, 3}})
+	return got, resp, err
+}
+
+func TestRequestShapeForBothModels(t *testing.T) {
+	for _, model := range []string{"claude-haiku-5-5", "claude-sonnet-5-5"} {
+		t.Run(model, func(t *testing.T) {
+			got, resp, err := capturedRequest(t, model, toolBody(t, 500, 10))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got["model"] != model {
+				t.Errorf("model = %v", got["model"])
+			}
+			if tc, _ := got["tool_choice"].(map[string]any); tc != nil && tc["type"] != "auto" {
+				t.Errorf("tool_choice = %v; must not force a tool", tc)
+			}
+			tools, _ := got["tools"].([]any)
+			if len(tools) != 1 || tools[0].(map[string]any)["name"] != scanToolName {
+				t.Errorf("tools = %v", got["tools"])
+			}
+			if resp.Result.totalKcal() != 500 {
+				t.Errorf("result = %+v", resp.Result)
+			}
+		})
+	}
+}
+
+func TestScanRepliesAreValidated(t *testing.T) {
+	reply := func(input string) string {
+		return `{"content":[{"type":"tool_use","name":"report_meal","input":` + input + `}],"usage":{"input_tokens":1,"output_tokens":1}}`
+	}
+	const item = `{"name":"x","portion":"1","kcal":100,"protein_g":1,"carbs_g":1,"fat_g":1,"uncertain":true}`
+	q := func(opts string) string { return `{"text":"q","options":` + opts + `}` }
+	opt := `{"label":"a","adjustments":[{"item_index":0,"kcal_delta":10,"protein_g_delta":0,"carbs_g_delta":0,"fat_g_delta":0}]}`
+	two := `[` + opt + `,` + opt + `]`
+	tests := []struct {
+		name, reply string
+		wantErr     bool
+	}{
+		{"valid", reply(`{"items":[` + item + `],"questions":[` + q(two) + `]}`), false},
+		{"valid json in text", `{"content":[{"type":"text","text":"Here: {\"items\":[],\"questions\":[],\"note\":\"no food\"}"}]}`, false},
+		{"missing uncertain", reply(`{"items":[{"name":"x","portion":"1","kcal":1,"protein_g":1,"carbs_g":1,"fat_g":1}],"questions":[]}`), true},
+		{"three questions", reply(`{"items":[],"questions":[` + q(two) + `,` + q(two) + `,` + q(two) + `]}`), true},
+		{"option without adjustments", reply(`{"items":[],"questions":[` + q(`[{"label":"a"},`+opt+`]`) + `]}`), true},
+		{"fractional kcal", reply(`{"items":[{"name":"x","portion":"1","kcal":1.5,"protein_g":1,"carbs_g":1,"fat_g":1,"uncertain":false}],"questions":[]}`), true},
+		{"plain text", `{"content":[{"type":"text","text":"sorry"}]}`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, resp, err := capturedRequest(t, "m", tt.reply)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil && len(resp.Raw) == 0 {
+				t.Error("raw reply should be kept for a failed run")
+			}
+		})
+	}
+}
