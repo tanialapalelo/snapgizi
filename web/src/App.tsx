@@ -4,6 +4,8 @@ import { AuthForm } from './AuthForm'
 import { formatDay } from './day'
 import { KcalRing } from './KcalRing'
 import { MacroCard } from './MacroCard'
+import { MealMacros, MealThumb } from './MealFacts'
+import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { PlateArt } from './PlateArt'
@@ -57,6 +59,7 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
   const [day, setDay] = useState<TodayData | null>(null)
   const [failed, setFailed] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [scanning, setScanning] = useState(false)
   const [history, setHistory] = useState(false)
 
   useEffect(() => {
@@ -73,12 +76,16 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
   // The saved meal is already counted by the server, so reload the day.
   function saved() {
     setAdding(false)
+    setScanning(false)
     getToday().then(setDay).catch(() => setFailed(true))
   }
 
   async function leave() {
     await logOut().catch(() => undefined)
     onLogOut()
+  }
+  if (scanning) {
+    return <Scan onSaved={saved} onCancel={() => setScanning(false)} />
   }
   if (history) {
     return <History timezone={user.timezone} targets={targets} onBack={() => { setHistory(false); saved() }} />
@@ -102,6 +109,9 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
           Today could not be loaded. Reload to try again.
         </p>
       )}
+      <button type="button" className="button-primary" onClick={() => setScanning(true)}>
+        Snap meal
+      </button>
       <section aria-labelledby="meals-title">
         <div className="section-head">
           <h2 id="meals-title">Meals</h2>
@@ -123,11 +133,13 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
             <h3>{g.label}</h3>
             <ul>
               {g.meals.map((m) => (
-                <li key={m.id}>
-                  <span>{m.name}</span>
-                  <span>
-                    {m.kcal} kcal · {m.protein_g} g protein
+                <li key={m.id} className="meal-row">
+                  <MealThumb meal={m} />
+                  <span className="meal-main">
+                    <span>{m.name}</span>
+                    <MealMacros meal={m} />
                   </span>
+                  <span>{m.kcal} kcal</span>
                 </li>
               ))}
             </ul>

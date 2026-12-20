@@ -1,6 +1,8 @@
 // Thin wrappers around the Go API. Every call goes to a relative /api path, so
 // the same build works behind the Vite dev proxy and from the Go binary.
 
+import type { ScanItem, ScanReply } from './scan'
+
 /** Carbs and fat are grams with one decimal. */
 export type Targets = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
 
@@ -100,11 +102,14 @@ export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 
 export type Nutrition = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
 
-export type Meal = Nutrition & { id: string; slot: Slot; name: string; eaten_at: string }
+export type Meal = Nutrition & { id: string; slot: Slot; name: string; eaten_at: string; has_thumbnail: boolean }
 
 export type Today = { date: string; totals: Nutrition; meals: Meal[] }
 
 export type NewMeal = { id: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number }
+
+/** A checked scan: its items with the answers applied, and the thumbnail the scan returned. */
+export type ScannedMeal = { id: string; slot: Slot; items: ScanItem[]; thumbnail: string }
 
 /** Today's meals and totals, counted by the user's local day. */
 export async function getToday(signal?: AbortSignal): Promise<Today> {
@@ -114,6 +119,23 @@ export async function getToday(signal?: AbortSignal): Promise<Today> {
 /** Saving the same `id` again is safe: the server keeps one meal. */
 export async function addMeal(meal: NewMeal): Promise<Meal> {
   return (await (await postJSON('/api/meals', meal)).json()) as Meal
+}
+
+/** Saving the same `id` again is safe, as with a manual meal. */
+export async function addScannedMeal(meal: ScannedMeal): Promise<Meal> {
+  return (await (await postJSON('/api/meals', meal)).json()) as Meal
+}
+
+/** One AI call for 1 to 3 photos (already resized JPEGs). Counts as one scan toward the daily cap. */
+export async function scanPhotos(photos: Blob[]): Promise<ScanReply> {
+  const form = new FormData()
+  for (const p of photos) form.append('photos', p, 'meal.jpg')
+  return (await (await request('/api/scan', { method: 'POST', body: form })).json()) as ScanReply
+}
+
+/** Where a meal's thumbnail is served (its owner only). */
+export function thumbnailUrl(mealId: string): string {
+  return `/api/meals/${mealId}/thumbnail`
 }
 
 export type DayTotals = { date: string; totals: Nutrition }

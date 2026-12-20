@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
 import { deleteMeal, getDay, getHistory, type DayTotals, type Meal, type Targets, type Today } from './api'
 import { weekOf } from './day'
+import { MealMacros, MealThumb } from './MealFacts'
 import { groupBySlot } from './meals'
 
 type Props = { timezone: string; targets: Targets; onBack: () => void }
@@ -159,11 +160,13 @@ function MealRow(p: RowProps) {
     )
   }
   return (
-    <li>
-      <span>{m.name}</span>
-      <span>
-        {m.kcal} kcal · {m.protein_g} g protein
+    <li className="meal-row">
+      <MealThumb meal={m} />
+      <span className="meal-main">
+        <span>{m.name}</span>
+        <MealMacros meal={m} />
       </span>
+      <span>{m.kcal} kcal</span>
       {p.confirming ? (
         <span role="alertdialog" aria-label={`Delete ${m.name}?`}>
           Delete {m.name}?
