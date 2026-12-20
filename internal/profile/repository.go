@@ -37,7 +37,7 @@ func (r repository) targets(ctx context.Context, userID int64) (Targets, error) 
 		return Targets{}, fmt.Errorf("select targets: %w", err)
 	}
 	if kcal == nil || protein == nil || carbs == nil || fat == nil {
-		return Targets{}, errNoTargets
+		return Targets{}, ErrOnboardingNeeded
 	}
 	return Targets{Kcal: *kcal, ProteinG: *protein, CarbsTenthsG: *carbs, FatTenthsG: *fat}, nil
 }

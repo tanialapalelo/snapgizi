@@ -60,12 +60,17 @@ export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onL
 
   if (rerun) {
     return (
-      <Onboarding
-        onDone={(t) => {
-          onTargets(t)
-          setRerun(false)
-        }}
-      />
+      <>
+        <Onboarding
+          onDone={(t) => {
+            onTargets(t)
+            setRerun(false)
+          }}
+        />
+        <button type="button" className="button-text" onClick={() => setRerun(false)}>
+          Cancel
+        </button>
+      </>
     )
   }
 

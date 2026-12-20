@@ -4,11 +4,9 @@ package weight
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -30,13 +28,13 @@ type Entry struct {
 
 // Service owns the weight rules.
 type Service struct {
-	db  *pgxpool.Pool
-	now func() time.Time
+	repo repository
+	now  func() time.Time
 }
 
 // New returns a Service backed by Postgres. now is injected so tests pin the clock.
 func New(db *pgxpool.Pool, now func() time.Time) *Service {
-	return &Service{db: db, now: now}
+	return &Service{repo: repository{db: db}, now: now}
 }
 
 func (s *Service) today(timezone string) (string, error) {
@@ -53,18 +51,11 @@ func (s *Service) Today(ctx context.Context, userID int64, timezone string) (Ent
 	if err != nil {
 		return Entry{}, err
 	}
-	e := Entry{Date: date}
-	err = s.db.QueryRow(ctx,
-		`SELECT (kg * 10)::int FROM weights WHERE user_id = $1 AND local_date = $2`, userID, date).
-		Scan(&e.TenthsKg)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return e, nil
-	}
+	tenths, ok, err := s.repo.onDate(ctx, userID, date)
 	if err != nil {
-		return Entry{}, fmt.Errorf("select weight: %w", err)
+		return Entry{}, err
 	}
-	e.Set = true
-	return e, nil
+	return Entry{Date: date, TenthsKg: tenths, Set: ok}, nil
 }
 
 // LogToday stores the weight for the user's current local day, replacing an earlier one.
@@ -76,12 +67,8 @@ func (s *Service) LogToday(ctx context.Context, userID int64, timezone string, t
 	if err != nil {
 		return Entry{}, err
 	}
-	_, err = s.db.Exec(ctx,
-		`INSERT INTO weights (user_id, local_date, kg) VALUES ($1, $2, $3::numeric / 10)
-		 ON CONFLICT (user_id, local_date) DO UPDATE SET kg = EXCLUDED.kg`,
-		userID, date, tenthsKg)
-	if err != nil {
-		return Entry{}, fmt.Errorf("save weight: %w", err)
+	if err := s.repo.upsert(ctx, userID, date, tenthsKg); err != nil {
+		return Entry{}, err
 	}
 	return Entry{Date: date, TenthsKg: tenthsKg, Set: true}, nil
 }

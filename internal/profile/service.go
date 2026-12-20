@@ -93,7 +93,7 @@ func (s *Service) SaveTargets(ctx context.Context, userID int64, t Targets) erro
 // TargetsFor returns the user's targets, or nil before onboarding is done.
 func (s *Service) TargetsFor(ctx context.Context, userID int64) (*Targets, error) {
 	t, err := s.repo.targets(ctx, userID)
-	if errors.Is(err, errNoTargets) {
+	if errors.Is(err, ErrOnboardingNeeded) {
 		return nil, nil
 	}
 	if err != nil {
@@ -137,7 +137,5 @@ func validateStats(sex Sex, age, height int, a Activity, g Goal) error {
 	return nil
 }
 
-var errNoTargets = errors.New("onboarding not done")
-
-// ErrOnboardingNeeded means targets cannot be edited before onboarding is done.
+// ErrOnboardingNeeded means there are no targets yet: onboarding is not done.
 var ErrOnboardingNeeded = errors.New("onboarding not done")
