@@ -8,6 +8,8 @@ import { MealMacros, MealThumb } from './MealFacts'
 import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
+import { Settings } from './Settings'
+import { WeightChip } from './WeightChip'
 import { PlateArt } from './PlateArt'
 import { getMe, getToday, logOut, type Targets, type Today as TodayData, type User } from './api'
 import { groupBySlot } from './meals'
@@ -49,18 +51,35 @@ export function App() {
   if (!user.targets) {
     return <Onboarding onDone={(targets) => setState({ kind: 'in', user: { ...user, targets } })} />
   }
-  return <Today user={user} targets={user.targets} onLogOut={() => setState({ kind: 'out' })} />
+  return (
+    <Today
+      user={user}
+      targets={user.targets}
+      onTargets={(targets) => setState({ kind: 'in', user: { ...user, targets } })}
+      onTimezone={(timezone) => setState({ kind: 'in', user: { ...user, timezone } })}
+      onLogOut={() => setState({ kind: 'out' })}
+    />
+  )
 }
 
 const noMeals: TodayData['totals'] = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }
 
 // Today: the day's totals against the targets, and its meals by slot.
-function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLogOut: () => void }) {
+type TodayProps = {
+  user: User
+  targets: Targets
+  onTargets: (targets: Targets) => void
+  onTimezone: (timezone: string) => void
+  onLogOut: () => void
+}
+
+function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [day, setDay] = useState<TodayData | null>(null)
   const [failed, setFailed] = useState(false)
   const [adding, setAdding] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [history, setHistory] = useState(false)
+  const [settings, setSettings] = useState(false)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -87,6 +106,19 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
   if (scanning) {
     return <Scan onSaved={saved} onCancel={() => setScanning(false)} />
   }
+  if (settings) {
+    return (
+      <Settings
+        timezone={user.timezone}
+        targets={targets}
+        onTargets={onTargets}
+        // The days moved with the timezone, so Today loads again when it comes back.
+        onTimezone={onTimezone}
+        onBack={() => { setSettings(false); saved() }}
+        onLogOut={() => void leave()}
+      />
+    )
+  }
   if (history) {
     return <History timezone={user.timezone} targets={targets} onBack={() => { setHistory(false); saved() }} />
   }
@@ -112,6 +144,9 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
       <button type="button" className="button-primary" onClick={() => setScanning(true)}>
         Snap meal
       </button>
+      <div className="center">
+        <WeightChip />
+      </div>
       <section aria-labelledby="meals-title">
         <div className="section-head">
           <h2 id="meals-title">Meals</h2>
@@ -152,6 +187,9 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
         </p>
         <button type="button" className="button-text" onClick={() => setHistory(true)}>
           History
+        </button>
+        <button type="button" className="button-text" onClick={() => setSettings(true)}>
+          Settings
         </button>
         <button type="button" className="button-text" onClick={() => void leave()}>
           Log out

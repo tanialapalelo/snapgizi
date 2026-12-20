@@ -41,3 +41,20 @@ func (r repository) targets(ctx context.Context, userID int64) (Targets, error) 
 	}
 	return Targets{Kcal: *kcal, ProteinG: *protein, CarbsTenthsG: *carbs, FatTenthsG: *fat}, nil
 }
+
+// saveTargets only touches users who finished onboarding: the table requires
+// the targets and the onboarding answers to be set together.
+func (r repository) saveTargets(ctx context.Context, userID int64, t Targets) error {
+	tag, err := r.db.Exec(ctx,
+		`UPDATE users SET target_kcal = $2, target_protein_g = $3,
+		        target_carbs_g = $4::numeric / 10, target_fat_g = $5::numeric / 10
+		  WHERE id = $1 AND target_kcal IS NOT NULL`,
+		userID, t.Kcal, t.ProteinG, t.CarbsTenthsG, t.FatTenthsG)
+	if err != nil {
+		return fmt.Errorf("update targets: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrOnboardingNeeded
+	}
+	return nil
+}

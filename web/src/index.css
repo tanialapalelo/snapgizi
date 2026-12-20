@@ -873,3 +873,11 @@ select:focus-visible {
   border-color: var(--color-candy-lip);
   box-shadow: 0 var(--lip) 0 var(--color-candy-lip);
 }
+
+/* ---------- Weight ---------- */
+
+.weight-form {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}

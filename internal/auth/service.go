@@ -36,6 +36,7 @@ var (
 	ErrInvalidCredentials = errors.New("wrong email or password")
 	ErrRateLimited        = errors.New("too many login attempts")
 	ErrNoSession          = errors.New("no valid session")
+	ErrInvalidTimezone    = errors.New("unknown timezone")
 
 	errNoUser = errors.New("no such user")
 )
@@ -149,6 +150,19 @@ func (s *Service) Login(ctx context.Context, email, password, ip string) (Sessio
 // Logout ends the session behind token. An unknown token is not an error.
 func (s *Service) Logout(ctx context.Context, token string) error {
 	return s.repo.deleteSession(ctx, hashToken(token))
+}
+
+// SetTimezone changes the user's timezone, which moves their day boundaries.
+// It takes an IANA name such as Asia/Jakarta.
+func (s *Service) SetTimezone(ctx context.Context, userID int64, timezone string) error {
+	// "Local" and "" load fine but mean the server's zone, not a user's choice.
+	if timezone == "" || timezone == "Local" {
+		return ErrInvalidTimezone
+	}
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return ErrInvalidTimezone
+	}
+	return s.repo.setTimezone(ctx, userID, timezone)
 }
 
 // UserForToken returns the user a session cookie belongs to, or ErrNoSession.
