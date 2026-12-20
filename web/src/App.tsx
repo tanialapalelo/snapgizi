@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
+import { AddMeal } from './AddMeal'
 import { AuthForm } from './AuthForm'
 import { formatDay } from './day'
 import { KcalRing } from './KcalRing'
 import { MacroCard } from './MacroCard'
 import { Onboarding } from './Onboarding'
 import { PlateArt } from './PlateArt'
-import { getMe, logOut, type Targets, type User } from './api'
+import { getMe, getToday, logOut, type Targets, type Today as TodayData, type User } from './api'
+import { groupBySlot } from './meals'
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
 
@@ -47,32 +49,85 @@ export function App() {
   return <Today user={user} targets={user.targets} onLogOut={() => setState({ kind: 'out' })} />
 }
 
-// Today shows nothing eaten yet: meals arrive with later tickets.
+const noMeals: TodayData['totals'] = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }
+
+// Today: the day's totals against the targets, and its meals by slot.
 function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLogOut: () => void }) {
+  const [day, setDay] = useState<TodayData | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [adding, setAdding] = useState(false)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    getToday(ctrl.signal)
+      .then(setDay)
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setFailed(true)
+      })
+    return () => ctrl.abort()
+  }, [])
+
+  // The saved meal is already counted by the server, so reload the day.
+  function saved() {
+    setAdding(false)
+    getToday().then(setDay).catch(() => setFailed(true))
+  }
+
   async function leave() {
     await logOut().catch(() => undefined)
     onLogOut()
   }
+  const totals = day?.totals ?? noMeals
+  const groups = groupBySlot(day?.meals ?? [])
   return (
     <main className="shell">
       <header className="page-head">
         <p className="eyebrow">{formatDay(new Date(), user.timezone)}</p>
         <h1>Today</h1>
       </header>
-      <KcalRing eaten={0} target={targets.kcal} />
+      <KcalRing eaten={totals.kcal} target={targets.kcal} />
       <div className="macros">
-        <MacroCard macro="protein" label="Protein" eaten={0} target={targets.protein_g} />
-        <MacroCard macro="carbs" label="Carbs" eaten={0} target={targets.carbs_g} />
-        <MacroCard macro="fat" label="Fat" eaten={0} target={targets.fat_g} />
+        <MacroCard macro="protein" label="Protein" eaten={totals.protein_g} target={targets.protein_g} />
+        <MacroCard macro="carbs" label="Carbs" eaten={totals.carbs_g} target={targets.carbs_g} />
+        <MacroCard macro="fat" label="Fat" eaten={totals.fat_g} target={targets.fat_g} />
       </div>
+      {failed && (
+        <p role="alert" className="alert">
+          Today could not be loaded. Reload to try again.
+        </p>
+      )}
       <section aria-labelledby="meals-title">
         <div className="section-head">
           <h2 id="meals-title">Meals</h2>
+          {!adding && (
+            <button type="button" className="button-text" onClick={() => setAdding(true)}>
+              + Add manually
+            </button>
+          )}
         </div>
-        <p className="empty">
-          <PlateArt />
-          Nothing logged yet
-        </p>
+        {adding && <AddMeal onSaved={saved} onCancel={() => setAdding(false)} />}
+        {day && groups.length === 0 && !adding && (
+          <p className="empty">
+            <PlateArt />
+            Nothing logged yet
+          </p>
+        )}
+        {groups.map((g) => (
+          <section key={g.slot} aria-label={g.label} className="slot">
+            <h3>{g.label}</h3>
+            <ul>
+              {g.meals.map((m) => (
+                <li key={m.id}>
+                  <span>{m.name}</span>
+                  <span>
+                    {m.kcal} kcal · {m.protein_g} g protein
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </section>
       <footer className="account">
         <p>

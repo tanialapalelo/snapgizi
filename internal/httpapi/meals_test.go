@@ -37,7 +37,7 @@ func TestMeals_AddThenTodayShowsTotalsAndMeals(t *testing.T) {
 		t.Fatalf("add = %d %s", resp.StatusCode, body)
 	}
 	// No carbs or fat: they count as 0.
-	if resp, body := c.do("POST", "/api/meals", manualMeal(mealB, "Teh manis", "snack", 120, 0)); resp.StatusCode != http.StatusCreated {
+	if resp, body := c.do("POST", "/api/meals", manualMeal(mealB, "Kopi susu", "snack", 120, 0)); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("add = %d %s", resp.StatusCode, body)
 	}
 
@@ -49,7 +49,7 @@ func TestMeals_AddThenTodayShowsTotalsAndMeals(t *testing.T) {
 		`"date":"2026-12-19"`,
 		`"totals":{"kcal":770,"protein_g":28.5,"carbs_g":80.2,"fat_g":24}`,
 		`"id":"` + mealA + `","slot":"lunch","name":"Nasi padang","kcal":650,"protein_g":28.5,"carbs_g":80.2,"fat_g":24`,
-		`"id":"` + mealB + `","slot":"snack","name":"Teh manis","kcal":120,"protein_g":0,"carbs_g":0,"fat_g":0`,
+		`"id":"` + mealB + `","slot":"snack","name":"Kopi susu","kcal":120,"protein_g":0,"carbs_g":0,"fat_g":0`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("today = %s\nlacks %s", body, want)

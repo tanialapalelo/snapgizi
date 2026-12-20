@@ -17,6 +17,7 @@ function mockApi(routes: Record<string, Reply>) {
 }
 
 const targets = { kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3 }
+const emptyDay = { date: '2026-12-19', totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }, meals: [] }
 const me = { email: 'a@example.com', timezone: 'Asia/Jakarta', targets }
 
 describe('App', () => {
@@ -31,7 +32,7 @@ describe('App', () => {
   })
 
   it('shows Today at 0 / target with a session', async () => {
-    mockApi({ 'GET /api/me': { status: 200, body: me } })
+    mockApi({ 'GET /api/me': { status: 200, body: me }, 'GET /api/today': { status: 200, body: emptyDay } })
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     expect(screen.getByText('a@example.com')).toBeInTheDocument()
@@ -138,5 +139,81 @@ describe('App', () => {
     mockApi({})
     render(<App />)
     expect(await screen.findByText('The server is not reachable')).toBeInTheDocument()
+  })
+
+  it('adds a meal by hand and shows the totals and the meal by slot', async () => {
+    let saved = false
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${path}`
+      if (key === 'GET /api/me') return Response.json(me)
+      if (key === 'GET /api/today') {
+        return Response.json(
+          saved
+            ? {
+                date: '2026-12-19',
+                totals: { kcal: 2300, protein_g: 130, carbs_g: 0, fat_g: 0 },
+                meals: [{ id: 'x', slot: 'lunch', name: 'Nasi padang', kcal: 2300, protein_g: 130, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z' }],
+              }
+            : emptyDay,
+        )
+      }
+      if (key === 'POST /api/meals') {
+        saved = true
+        return Response.json({}, { status: 201 })
+      }
+      throw new TypeError('network')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: '+ Add manually' }))
+    await user.type(screen.getByLabelText('Meal'), 'Nasi padang')
+    await user.selectOptions(screen.getByLabelText('Slot'), 'lunch')
+    await user.type(screen.getByLabelText('Energy (kcal)'), '2300')
+    await user.type(screen.getByLabelText('Protein (g)'), '130')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+
+    const post = fetchMock.mock.calls.find(([path]) => path === '/api/meals')
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ name: 'Nasi padang', slot: 'lunch', kcal: 2300, protein_g: 130 })
+    expect(JSON.parse(String(post?.[1]?.body)).id).toMatch(/^[0-9a-f-]{36}$/)
+
+    const lunch = await screen.findByRole('region', { name: 'Lunch' })
+    expect(lunch).toHaveTextContent('Nasi padang')
+    // Over target stays neutral: the words say "over", there is no alert.
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('260 kcal over')
+    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('130 / 126 g4 g over')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps one meal id when a failed save is retried', async () => {
+    const ids: string[] = []
+    let calls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, init?: RequestInit) => {
+        const key = `${init?.method ?? 'GET'} ${path}`
+        if (key === 'GET /api/me') return Response.json(me)
+        if (key === 'GET /api/today') return Response.json(emptyDay)
+        if (key === 'POST /api/meals') {
+          ids.push(JSON.parse(String(init?.body)).id)
+          calls++
+          if (calls === 1) throw new TypeError('network')
+          return Response.json({}, { status: 201 })
+        }
+        throw new TypeError('network')
+      }),
+    )
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: '+ Add manually' }))
+    await user.type(screen.getByLabelText('Meal'), 'Soto')
+    await user.type(screen.getByLabelText('Energy (kcal)'), '300')
+    await user.type(screen.getByLabelText('Protein (g)'), '12')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server is not reachable')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    await vi.waitFor(() => expect(ids).toHaveLength(2))
+    expect(ids[0]).toBe(ids[1])
   })
 })
