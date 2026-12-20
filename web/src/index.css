@@ -42,8 +42,9 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Type: Nunito, one family. */
-  --font-ui: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Type: Fraunces Soft for titles and big figures, Figtree for everything else. */
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --text-xs: 12px; /* card labels, meta */
   --text-sm: 14px; /* secondary text, field labels */
   --text-md: 16px; /* body, inputs (16 stops phones zooming in) */
@@ -72,7 +73,16 @@
   /* Size. */
   --tap: 44px; /* the smallest anything tappable gets */
   --tap-primary: 52px;
-  --column: 440px; /* the app column; centred on wide screens */
+  --column: 440px; /* the app column on phones; the page body on tablets */
+  --column-wide: 1080px; /* the page body from 960px up, beside the rail */
+  --icon: 24px; /* nav and slot icons (line, 2px stroke) */
+  --icon-sm: 18px; /* icons inside small round chips */
+  --chip-icon: 32px; /* the round chip behind a nutrient or slot icon */
+  --nav-height: 64px; /* the floating nav pill */
+  --nav-scan: 68px; /* the round Scan button, rising above the pill */
+  --rail: 96px; /* the nav as a left rail from 960px up */
+  --thumb: 56px; /* the round meal thumbnail in a meal row */
+  --week-ring: 36px; /* a day's mini ring in the week strip; 48px in History */
 
   /* Motion: one curve. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -872,4 +882,15 @@ select:focus-visible {
   background: var(--color-candy);
   border-color: var(--color-candy-lip);
   box-shadow: 0 var(--lip) 0 var(--color-candy-lip);
+}
+
+/* ---------- Display type ----------
+   Fraunces Soft is only for titles and the big figures. Rows, lists and
+   anything that must line up in a column stay in Figtree (tabular numbers). */
+h1,
+.section-head h2,
+.ring-number,
+.macro-figure,
+.check-total {
+  font-family: var(--font-display);
 }
