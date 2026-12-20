@@ -20,3 +20,6 @@ Status: early development, invite-only. Not open for sign-ups.
 
 ## Self-hosting
 The image is the whole app. Build it with `docker build -t snapgizi .` (CI also publishes one to GHCR on every merge). Run it next to Postgres 17 with these environment variables: `DATABASE_URL`, `PORT`, `ALLOWED_EMAILS` (comma-separated emails that may sign up) and `TRUST_PROXY=true` when it sits behind a reverse proxy. Put any HTTPS reverse proxy in front. `docker-compose.yml` shows a working local stack. There are no secrets in this repo, so set yours in the environment, never in git.
+
+## License
+MIT, see [`LICENSE`](LICENSE).
