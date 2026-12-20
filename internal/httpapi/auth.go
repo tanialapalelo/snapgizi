@@ -33,6 +33,21 @@ func toUserResponse(u auth.User) userResponse {
 	return userResponse{Email: u.Email, Timezone: u.Timezone}
 }
 
+// userWithTargets is the shape shared by login and /api/me: the user plus their
+// targets, which stay null until onboarding is done.
+func userWithTargets(ctx context.Context, d Deps, u auth.User) (userResponse, error) {
+	resp := toUserResponse(u)
+	t, err := d.Profile.TargetsFor(ctx, u.ID)
+	if err != nil {
+		return userResponse{}, err
+	}
+	if t != nil {
+		tr := newTargetsResponse(*t)
+		resp.Targets = &tr
+	}
+	return resp, nil
+}
+
 func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {
 	var c credentials
 	r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
@@ -86,8 +101,14 @@ func handleLogin(d Deps) http.HandlerFunc {
 			d.Logger.Error("login failed", "err", err)
 			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
 		default:
+			resp, err := userWithTargets(r.Context(), d, sess.User)
+			if err != nil {
+				d.Logger.Error("load targets failed", "err", err)
+				writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+				return
+			}
 			setSessionCookie(w, sess)
-			writeJSON(w, http.StatusOK, toUserResponse(sess.User))
+			writeJSON(w, http.StatusOK, resp)
 		}
 	}
 }
@@ -108,17 +129,11 @@ func handleLogout(d Deps) http.HandlerFunc {
 
 func handleMe(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		u := userFrom(r.Context())
-		resp := toUserResponse(u)
-		t, err := d.Profile.TargetsFor(r.Context(), u.ID)
+		resp, err := userWithTargets(r.Context(), d, userFrom(r.Context()))
 		if err != nil {
 			d.Logger.Error("load targets failed", "err", err)
 			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
 			return
-		}
-		if t != nil {
-			tr := newTargetsResponse(*t)
-			resp.Targets = &tr
 		}
 		writeJSON(w, http.StatusOK, resp)
 	}
