@@ -16,6 +16,7 @@ import (
 
 	"github.com/tanialapalelo/snapgizi/internal/auth"
 	"github.com/tanialapalelo/snapgizi/internal/httpapi"
+	"github.com/tanialapalelo/snapgizi/internal/meals"
 	"github.com/tanialapalelo/snapgizi/internal/profile"
 	"github.com/tanialapalelo/snapgizi/internal/testdb"
 )
@@ -57,7 +58,7 @@ func newApp(t *testing.T) app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Static: webFiles()}))
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Meals: meals.New(pool, clk.now), Static: webFiles()}))
 	t.Cleanup(srv.Close)
 	return app{url: srv.URL, pool: pool, clk: clk}
 }

@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/tanialapalelo/snapgizi/internal/auth"
+	"github.com/tanialapalelo/snapgizi/internal/meals"
 	"github.com/tanialapalelo/snapgizi/internal/profile"
 )
 
@@ -32,6 +33,8 @@ type Deps struct {
 	Auth *auth.Service
 	// Profile holds onboarding answers and targets.
 	Profile *profile.Service
+	// Meals saves meals and adds up the user's local day.
+	Meals *meals.Service
 	// TrustProxy reads the client address from X-Forwarded-For (set it only
 	// when nginx is the sole way in).
 	TrustProxy bool
@@ -52,6 +55,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/me", handleMe(d))
 	mux.HandleFunc("POST /api/targets/suggest", handleSuggestTargets(d))
 	mux.HandleFunc("PUT /api/profile", handleSaveProfile(d))
+	mux.HandleFunc("POST /api/meals", handleAddMeal(d))
+	mux.HandleFunc("GET /api/today", handleToday(d))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such API route")
 	})
