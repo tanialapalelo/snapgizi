@@ -1,0 +1,324 @@
+package httpapi_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+// gpsMarker is a string only the test's fake EXIF block contains.
+const gpsMarker = "GPS-LAT-6.2088-LON-106.8456"
+
+// photo returns a w x h JPEG. With gps, an APP1 "Exif" segment holding the
+// marker sits right after the SOI marker, as a phone camera would write it.
+func photo(t *testing.T, w, h int, gps bool) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.Set(x, y, color.RGBA{R: uint8(x % 256), G: uint8(y % 256), B: 90, A: 255}) //nolint:gosec // x%256 fits uint8
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
+	if !gps {
+		return b
+	}
+	payload := append([]byte("Exif\x00\x00"), gpsMarker...)
+	seg := []byte{0xFF, 0xE1, byte((len(payload) + 2) >> 8), byte((len(payload) + 2) & 0xFF)} //nolint:gosec // short segment
+	seg = append(seg, payload...)
+	return append(append(append([]byte{}, b[:2]...), seg...), b[2:]...)
+}
+
+// scanDo posts photos as multipart/form-data to /api/scan.
+func (c *client) scanDo(photos ...[]byte) (*http.Response, string) {
+	c.t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for _, p := range photos {
+		part, err := mw.CreateFormFile("photos", "meal.jpg")
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		_, _ = part.Write(p)
+	}
+	_ = mw.Close()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, c.base+"/api/scan", &body)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if c.session != nil {
+		req.AddCookie(c.session)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	return resp, string(b)
+}
+
+type scanReply struct {
+	Items []struct {
+		Name string `json:"name"`
+		Kcal int    `json:"kcal"`
+	} `json:"items"`
+	Questions []struct {
+		Text string `json:"text"`
+	} `json:"questions"`
+	Thumbnail string `json:"thumbnail"`
+}
+
+func decodeScan(t *testing.T, body string) scanReply {
+	t.Helper()
+	var r scanReply
+	if err := json.Unmarshal([]byte(body), &r); err != nil {
+		t.Fatalf("scan body %s: %v", body, err)
+	}
+	return r
+}
+
+func TestScan_RequiresSession(t *testing.T) {
+	c := newApp(t).client(t)
+	if resp, _ := c.scanDo(photo(t, 50, 50, false)); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", resp.StatusCode)
+	}
+}
+
+func TestScan_OnePhotoReturnsRecordedMealAndThumbnail(t *testing.T) {
+	_, c := loggedIn(t)
+	resp, body := c.scanDo(photo(t, 1600, 1200, false))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("scan = %d %s", resp.StatusCode, body)
+	}
+	r := decodeScan(t, body)
+	if len(r.Items) != 1 || r.Items[0].Name == "" || len(r.Questions) != 1 {
+		t.Errorf("reply = %s, want the recorded single-photo meal: 1 item, 1 question", body)
+	}
+	raw, err := base64.StdEncoding.DecodeString(r.Thumbnail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("thumbnail is not a JPEG: %v", err)
+	}
+	if cfg.Width != 200 || cfg.Height != 150 {
+		t.Errorf("thumbnail = %dx%d, want 200x150 (the long side is 200 px)", cfg.Width, cfg.Height)
+	}
+}
+
+func TestScan_ThreePhotosOneCallUsesLabelRecording(t *testing.T) {
+	_, c := loggedIn(t)
+	resp, body := c.scanDo(photo(t, 300, 300, false), photo(t, 300, 300, false), photo(t, 300, 300, false))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("scan = %d %s", resp.StatusCode, body)
+	}
+	r := decodeScan(t, body)
+	if len(r.Items) != 1 || r.Items[0].Kcal != 90 || !strings.Contains(r.Items[0].Name, "Fitbar") {
+		t.Errorf("items = %+v, want the recorded label reading (Fitbar, 90 kcal)", r.Items)
+	}
+}
+
+func TestScan_RefusesZeroFourAndNonJPEG(t *testing.T) {
+	_, c := loggedIn(t)
+	p := photo(t, 100, 100, false)
+	tests := []struct {
+		name   string
+		photos [][]byte
+		want   string
+	}{
+		{"no photos", nil, "photo_count"},
+		{"a fourth photo", [][]byte{p, p, p, p}, "photo_count"},
+		{"not a JPEG", [][]byte{[]byte("hello")}, "invalid_photo"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp, body := c.scanDo(tt.photos...)
+			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, tt.want) {
+				t.Errorf("scan = %d %s, want 400 %s", resp.StatusCode, body, tt.want)
+			}
+		})
+	}
+}
+
+func scansToday(t *testing.T, a app) int {
+	t.Helper()
+	var n int
+	if err := a.pool.QueryRow(context.Background(), `SELECT coalesce(sum(count), 0) FROM scan_usage`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestScan_DailyCapCountsMealsNotPhotos(t *testing.T) {
+	a, c := loggedIn(t)
+	p := photo(t, 100, 100, false)
+
+	// 15 scans of 3 photos each are 15 scans, not 45.
+	for i := range 15 {
+		if resp, body := c.scanDo(p, p, p); resp.StatusCode != http.StatusOK {
+			t.Fatalf("scan %d = %d %s", i+1, resp.StatusCode, body)
+		}
+	}
+	if n := scansToday(t, a); n != 15 {
+		t.Errorf("scan count = %d, want 15", n)
+	}
+	resp, body := c.scanDo(p)
+	if resp.StatusCode != http.StatusTooManyRequests || !strings.Contains(body, "scan_limit") {
+		t.Fatalf("16th scan = %d %s, want 429 scan_limit", resp.StatusCode, body)
+	}
+
+	// The next local day (Jakarta) starts again at 0.
+	a.clk.advance(24 * time.Hour)
+	if resp, body := c.scanDo(p); resp.StatusCode != http.StatusOK {
+		t.Errorf("scan next day = %d %s, want 200", resp.StatusCode, body)
+	}
+}
+
+func scannedMeal(id, thumb string) map[string]any {
+	return map[string]any{
+		"id": id, "slot": "snack", "thumbnail": thumb,
+		"items": []map[string]any{
+			{"name": "Keripik tempe", "portion": "1/2 pack", "kcal": 520, "protein_g": 18.5, "carbs_g": 40, "fat_g": 30.2, "uncertain": true},
+			{"name": "Es teh", "portion": "1 glass", "kcal": 80, "protein_g": 0, "carbs_g": 20, "fat_g": 0, "uncertain": false},
+		},
+	}
+}
+
+func TestScan_SavedMealShowsOnTodayWithItsThumbnailOnlyForItsOwner(t *testing.T) {
+	a, c := loggedIn(t)
+	// The photo carries GPS EXIF; only the re-encoded thumbnail may be stored.
+	original := photo(t, 1200, 900, true)
+	if !bytes.Contains(original, []byte(gpsMarker)) {
+		t.Fatal("test photo lacks its GPS marker")
+	}
+	resp, body := c.scanDo(original)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("scan = %d %s", resp.StatusCode, body)
+	}
+	thumb := decodeScan(t, body).Thumbnail
+
+	if resp, body := c.do("POST", "/api/meals", scannedMeal(mealA, thumb)); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("save = %d %s", resp.StatusCode, body)
+	}
+	_, today := c.do("GET", "/api/today", nil)
+	for _, want := range []string{
+		`"totals":{"kcal":600,"protein_g":18.5,"carbs_g":60,"fat_g":30.2}`,
+		`"name":"Keripik tempe, Es teh"`, `"has_thumbnail":true`,
+	} {
+		if !strings.Contains(today, want) {
+			t.Errorf("today = %s\nlacks %s", today, want)
+		}
+	}
+	var items int
+	if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM meal_items`).Scan(&items); err != nil {
+		t.Fatal(err)
+	}
+	if items != 2 {
+		t.Errorf("items = %d, want 2", items)
+	}
+
+	// The stored thumbnail: a JPEG of at most 200 px with no EXIF or GPS.
+	var stored []byte
+	if err := a.pool.QueryRow(context.Background(), `SELECT thumbnail FROM meals WHERE id = $1`, mealA).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(stored))
+	if err != nil {
+		t.Fatalf("stored thumbnail is not a JPEG: %v", err)
+	}
+	if max(cfg.Width, cfg.Height) > 200 {
+		t.Errorf("stored thumbnail is %dx%d, want at most 200 px on the long side", cfg.Width, cfg.Height)
+	}
+	if bytes.Contains(stored, []byte("Exif")) || bytes.Contains(stored, []byte(gpsMarker)) {
+		t.Error("the stored thumbnail still carries EXIF or GPS data")
+	}
+
+	// Served to the owner as a JPEG.
+	resp, got := c.do("GET", "/api/meals/"+mealA+"/thumbnail", nil)
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/jpeg" || got != string(stored) {
+		t.Errorf("owner thumbnail = %d %s, want the stored JPEG", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+
+	// Another user gets 404, the same as for a meal that does not exist.
+	other := a.client(t)
+	if resp, body := other.do("POST", "/api/auth/signup", creds(otherInvited, password)); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("signup = %d %s", resp.StatusCode, body)
+	}
+	if resp, _ := other.do("GET", "/api/meals/"+mealA+"/thumbnail", nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("other user's thumbnail = %d, want 404", resp.StatusCode)
+	}
+
+	// Deleting the meal deletes the thumbnail.
+	c.do("DELETE", "/api/meals/"+mealA, nil)
+	if resp, _ := c.do("GET", "/api/meals/"+mealA+"/thumbnail", nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("thumbnail after delete = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestScan_FullPhotosAreNeverStored(t *testing.T) {
+	a, c := loggedIn(t)
+	original := photo(t, 800, 600, true)
+	_, body := c.scanDo(original)
+	c.do("POST", "/api/meals", scannedMeal(mealA, decodeScan(t, body).Thumbnail))
+
+	// No column of the meal tables holds anything near a full photo.
+	var biggest int
+	err := a.pool.QueryRow(context.Background(), `SELECT coalesce(max(length(thumbnail)), 0) FROM meals`).Scan(&biggest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if biggest == 0 || biggest >= len(original) {
+		t.Errorf("largest stored image = %d bytes, the photo is %d: want only a smaller thumbnail", biggest, len(original))
+	}
+}
+
+func TestScan_SavingTwiceCreatesOneMeal(t *testing.T) {
+	a, c := loggedIn(t)
+	m := scannedMeal(mealA, "")
+	for i, want := range []int{http.StatusCreated, http.StatusOK} {
+		if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != want {
+			t.Fatalf("save %d = %d %s, want %d", i+1, resp.StatusCode, body, want)
+		}
+	}
+	var meals, items int
+	if err := a.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM meals), (SELECT count(*) FROM meal_items)`).Scan(&meals, &items); err != nil {
+		t.Fatal(err)
+	}
+	if meals != 1 || items != 2 {
+		t.Errorf("meals = %d, items = %d, want 1 and 2", meals, items)
+	}
+	// No thumbnail was sent: the meal has none, and its thumbnail URL is 404.
+	if resp, _ := c.do("GET", "/api/meals/"+mealA+"/thumbnail", nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("thumbnail = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestScan_RejectsBadThumbnailAndItems(t *testing.T) {
+	_, c := loggedIn(t)
+	bad := scannedMeal(mealA, base64.StdEncoding.EncodeToString([]byte("not a jpeg")))
+	if resp, body := c.do("POST", "/api/meals", bad); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_thumbnail") {
+		t.Errorf("bad thumbnail = %d %s, want 400 invalid_thumbnail", resp.StatusCode, body)
+	}
+	noName := scannedMeal(mealB, "")
+	noName["items"] = []map[string]any{{"name": " ", "kcal": 10, "protein_g": 1}}
+	if resp, body := c.do("POST", "/api/meals", noName); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_meal") {
+		t.Errorf("nameless item = %d %s, want 400 invalid_meal", resp.StatusCode, body)
+	}
+}

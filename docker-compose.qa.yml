@@ -4,8 +4,7 @@
 #
 # The app answers AI scans from recorded, approved Claude responses in
 # testdata/ai-fixtures instead of calling the API: no key, no cost.
-# The fake client that reads these settings arrives with ticket 04; until
-# then the server ignores them.
+# One photo gets the single-photo recording, several get the label recording.
 services:
   app:
     environment:

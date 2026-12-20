@@ -20,6 +20,13 @@ type Config struct {
 	// TrustProxy means the server sits behind nginx, so the client address
 	// comes from the X-Forwarded-For header instead of the socket.
 	TrustProxy bool
+	// AnthropicKey and AIModel call the Claude API for scans. With neither this
+	// nor AIFixturesDir set, scanning is off and the app offers manual entry.
+	AnthropicKey string
+	AIModel      string
+	// AIFixturesDir, set when AI_MODE=fixtures, replays recorded responses
+	// instead of calling the API (QA stack).
+	AIFixturesDir string
 }
 
 // FromEnv builds a Config from environment variables.
@@ -28,6 +35,9 @@ type Config struct {
 //	DATABASE_URL  Postgres connection string (required)
 //	ALLOWED_EMAILS  comma-separated emails that may sign up (default: nobody)
 //	TRUST_PROXY   "true" when behind nginx (default false)
+//	ANTHROPIC_API_KEY  key for the Claude API (default: scanning off)
+//	AI_MODEL      Claude model for scans (default claude-sonnet-5-5)
+//	AI_MODE       "fixtures" replays recorded responses from AI_FIXTURES_DIR
 func FromEnv() (Config, error) {
 	port := getenv("PORT", "8080")
 	if _, err := strconv.Atoi(port); err != nil {
@@ -46,7 +56,20 @@ func FromEnv() (Config, error) {
 		}
 	}
 
+	var fixturesDir string
+	if mode := os.Getenv("AI_MODE"); mode == "fixtures" {
+		fixturesDir = os.Getenv("AI_FIXTURES_DIR")
+		if fixturesDir == "" {
+			return Config{}, errors.New("AI_FIXTURES_DIR is required when AI_MODE=fixtures")
+		}
+	} else if mode != "" {
+		return Config{}, errors.New(`AI_MODE must be "fixtures" or unset`)
+	}
+
 	return Config{
+		AnthropicKey:  os.Getenv("ANTHROPIC_API_KEY"),
+		AIModel:       getenv("AI_MODEL", "claude-sonnet-5-5"),
+		AIFixturesDir: fixturesDir,
 		Addr:          ":" + port,
 		DatabaseURL:   dbURL,
 		AllowedEmails: allowed,
