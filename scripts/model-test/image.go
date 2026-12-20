@@ -64,3 +64,16 @@ func shrink(img image.Image, limit int) image.Image {
 	}
 	return dst
 }
+
+// loadMeal loads every photo of one meal, resized, in the given order.
+func loadMeal(paths []string) ([][]byte, error) {
+	out := make([][]byte, 0, len(paths))
+	for _, p := range paths {
+		b, err := loadPhoto(p)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}

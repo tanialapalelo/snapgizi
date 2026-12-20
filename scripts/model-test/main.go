@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
@@ -35,7 +34,7 @@ type options struct {
 func parseFlags(args []string) (options, error) {
 	fs := flag.NewFlagSet("model-test", flag.ContinueOnError)
 	var o options
-	fs.StringVar(&o.photos, "photos", "", "folder with meal photos (JPEG or PNG)")
+	fs.StringVar(&o.photos, "photos", "", "folder with meal photos: image files (one photo each) and subfolders (one meal each, up to 3 photos)")
 	fs.StringVar(&o.labels, "labels", "", "optional CSV with file,kcal,protein_g for labelled foods")
 	fs.StringVar(&o.out, "out", "scripts/model-test/results", "folder for the report, recognition.csv and raw responses")
 	fs.IntVar(&o.runs, "runs", 3, "runs per photo per model")
@@ -76,7 +75,7 @@ func runTest(ctx context.Context, args []string, getenv func(string) string, std
 			return err
 		}
 	}
-	photos, err := listPhotos(o.photos)
+	meals, err := listMeals(o.photos)
 	if err != nil {
 		return err
 	}
@@ -86,17 +85,24 @@ func runTest(ctx context.Context, args []string, getenv func(string) string, std
 
 	c := &client{baseURL: strings.TrimRight(o.baseURL, "/"), key: key, http: &http.Client{Timeout: 2 * time.Minute}}
 	var cells []cell
-	for _, photo := range photos {
-		jpegPhoto, err := loadPhoto(filepath.Join(o.photos, photo))
-		if err != nil {
-			return err
+	for _, m := range meals {
+		var shots [][]byte
+		loadErr := m.err
+		if loadErr == nil {
+			shots, loadErr = loadMeal(m.paths)
 		}
 		for _, model := range o.models {
-			cl := cell{photo: photo, model: model}
+			cl := cell{photo: m.name, model: model}
+			if loadErr != nil {
+				// A bad meal is reported; the rest of the test still runs.
+				cl.runs = []run{{err: loadErr}}
+				cells = append(cells, cl)
+				continue
+			}
 			for n := 1; n <= o.runs; n++ {
-				resp, err := c.scan(ctx, model, jpegPhoto)
+				resp, err := c.scan(ctx, model, shots)
 				if len(resp.Raw) > 0 {
-					if serr := saveRaw(o.out, model, photo, n, resp.Raw); serr != nil {
+					if serr := saveRaw(o.out, model, m.stem, n, resp.Raw); serr != nil {
 						return serr
 					}
 				}
@@ -118,21 +124,66 @@ func runTest(ctx context.Context, args []string, getenv func(string) string, std
 	return nil
 }
 
-func listPhotos(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
+// maxMealPhotos is the app's limit of photos per meal (spec section 5).
+const maxMealPhotos = 3
+
+// meal is one thing to scan: a single image file, or a subfolder of images.
+// err is set when the meal cannot be scanned (for example too many photos).
+type meal struct {
+	name  string // key for labels, report, recognition.csv: file name or subfolder name
+	stem  string // name for raw response files
+	paths []string
+	err   error
+}
+
+func isImage(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".jpg", ".jpeg", ".png":
+		return true
+	}
+	return false
+}
+
+// listMeals reads the photos folder: each image file is a one-photo meal, each
+// subfolder is one meal made of its images (sorted by name, at most 3).
+func listMeals(dir string) ([]meal, error) {
+	entries, err := os.ReadDir(dir) // sorted by name
 	if err != nil {
 		return nil, fmt.Errorf("read photos folder: %w", err)
 	}
-	var photos []string
+	var meals []meal
 	for _, e := range entries {
-		switch strings.ToLower(filepath.Ext(e.Name())) {
-		case ".jpg", ".jpeg", ".png":
-			photos = append(photos, e.Name())
+		path := filepath.Join(dir, e.Name())
+		switch {
+		case e.IsDir():
+			meals = append(meals, folderMeal(e.Name(), path))
+		case isImage(e.Name()):
+			meals = append(meals, meal{name: e.Name(), stem: strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())), paths: []string{path}})
 		}
 	}
-	sort.Strings(photos)
-	if len(photos) == 0 {
-		return nil, fmt.Errorf("no .jpg, .jpeg or .png photos in %s", dir)
+	if len(meals) == 0 {
+		return nil, fmt.Errorf("no .jpg, .jpeg or .png photos or meal subfolders in %s", dir)
 	}
-	return photos, nil
+	return meals, nil
+}
+
+func folderMeal(name, path string) meal {
+	m := meal{name: name, stem: name}
+	files, err := os.ReadDir(path)
+	if err != nil {
+		m.err = fmt.Errorf("read meal folder %s: %w", name, err)
+		return m
+	}
+	for _, f := range files {
+		if !f.IsDir() && isImage(f.Name()) {
+			m.paths = append(m.paths, filepath.Join(path, f.Name()))
+		}
+	}
+	switch {
+	case len(m.paths) == 0:
+		m.err = fmt.Errorf("meal folder %s has no .jpg, .jpeg or .png photos", name)
+	case len(m.paths) > maxMealPhotos:
+		m.err = fmt.Errorf("meal folder %s has %d photos; at most %d are allowed", name, len(m.paths), maxMealPhotos)
+	}
+	return m
 }

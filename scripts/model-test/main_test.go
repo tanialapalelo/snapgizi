@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -243,3 +244,115 @@ func TestFailedCallKeyScrubbed(t *testing.T) {
 type stringErr string
 
 func (e stringErr) Error() string { return string(e) }
+
+func testEnv(k string) string {
+	if k == "ANTHROPIC_API_KEY" {
+		return testKey
+	}
+	return ""
+}
+
+// countImages reports how many image blocks a Messages API request carries.
+func countImages(t *testing.T, body []byte) int {
+	t.Helper()
+	var req struct {
+		Messages []struct {
+			Content []struct {
+				Type string `json:"type"`
+			} `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(body, &req); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, c := range req.Messages[0].Content {
+		if c.Type == "image" {
+			n++
+		}
+	}
+	return n
+}
+
+func TestMultiPhotoMeals(t *testing.T) {
+	var mu sync.Mutex
+	var imageCounts []int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		imageCounts = append(imageCounts, countImages(t, body))
+		mu.Unlock()
+		_, _ = io.WriteString(w, toolBody(t, 300, 8))
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	photos := filepath.Join(dir, "photos")
+	for _, d := range []string{"mie-instan", "too-many", "empty"} {
+		if err := os.MkdirAll(filepath.Join(photos, d), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeJPEG(t, filepath.Join(photos, "nasi.jpg"), 64, 48)
+	writeJPEG(t, filepath.Join(photos, "mie-instan", "1-front.jpg"), 64, 48)
+	writeJPEG(t, filepath.Join(photos, "mie-instan", "2-label.jpg"), 64, 48)
+	for _, n := range []string{"a", "b", "c", "d"} {
+		writeJPEG(t, filepath.Join(photos, "too-many", n+".jpg"), 32, 32)
+	}
+	labels := filepath.Join(dir, "labels.csv")
+	if err := os.WriteFile(labels, []byte("mie-instan,400,10\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "results")
+
+	var stdout strings.Builder
+	err := runTest(context.Background(), []string{
+		"-photos", photos, "-labels", labels, "-out", out, "-runs", "2", "-base-url", srv.URL,
+		"-haiku", "model-a", "-sonnet", "model-b",
+	}, testEnv, &stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// nasi.jpg: 1 image; mie-instan: 2 images in one request; 2 models x 2 runs each.
+	ones, twos := 0, 0
+	for _, n := range imageCounts {
+		switch n {
+		case 1:
+			ones++
+		case 2:
+			twos++
+		default:
+			t.Errorf("unexpected request with %d images", n)
+		}
+	}
+	if ones != 4 || twos != 4 || len(imageCounts) != 8 {
+		t.Errorf("requests: %d single, %d double, %d total; want 4, 4, 8", ones, twos, len(imageCounts))
+	}
+
+	report := stdout.String()
+	for _, want := range []string{
+		"nasi.jpg | model-a",
+		"mie-instan | model-a",
+		"vs label (400 kcal", // labels keyed by subfolder name
+		"too-many | model-a",
+		"has 4 photos; at most 3 are allowed",
+		"empty | model-b",
+		"has no .jpg, .jpeg or .png photos",
+	} {
+		if !strings.Contains(report, want) {
+			t.Errorf("report is missing %q:\n%s", want, report)
+		}
+	}
+
+	csvBytes, err := os.ReadFile(filepath.Join(out, "recognition.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(csvBytes), "mie-instan,model-a,nasi goreng,\n") || !strings.Contains(string(csvBytes), "nasi.jpg,model-b,nasi goreng,\n") {
+		t.Errorf("recognition.csv = %q", csvBytes)
+	}
+	if _, err := os.Stat(filepath.Join(out, "raw", "model-a", "mie-instan-run1.json")); err != nil {
+		t.Errorf("raw response not keyed by meal name: %v", err)
+	}
+}

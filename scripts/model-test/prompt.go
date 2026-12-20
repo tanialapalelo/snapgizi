@@ -4,7 +4,7 @@ package main
 // endpoint) reuses these, so they stay free of anything specific to the test run.
 
 const scanPrompt = `You are a nutrition estimator for a calorie and protein tracker used mostly in Indonesia.
-Look at the meal photo and estimate what is on the plate.
+Look at the meal photos (one to three photos of the same meal, for example the front of a pack, its nutrition label, or the plate) and estimate what was eaten.
 
 Rules:
 - List every distinct food or drink as an item. Use the name a local would use (Indonesian names are fine, e.g. "nasi putih", "ayam goreng").
@@ -12,8 +12,8 @@ Rules:
 - Set "uncertain" to true when you are guessing: hidden ingredients, unclear portion, unclear food.
 - Ask at most 2 questions, and only about things that change the total a lot: cooking oil, santan (coconut milk), portion size, number of pieces, sauce or sambal. Ask nothing if the photo is clear enough.
 - Every question has 2 to 4 options. Each option carries its own adjustments (changes to items), so the app can update the numbers without asking you again. The first option is your best guess and has no adjustments.
-- If the photo is not food or is unreadable, return no items and explain in "note".
-- If packaging shows nutrition numbers, prefer them over your own estimate.`
+- If the photos are not food or are unreadable, return no items and explain in "note".
+- If a nutrition facts label is readable in any photo, use its printed numbers (per serving or per 100 g) instead of estimating, and set "uncertain" to false for those items. Then ask about the amount eaten (for example 1 serving, half a pack, the whole pack), with options whose adjustments scale the numbers.`
 
 // scanToolName is the forced tool call: tool input is how Claude returns structured JSON.
 const scanToolName = "report_meal"

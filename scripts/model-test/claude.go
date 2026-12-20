@@ -33,25 +33,27 @@ type response struct {
 	Raw    []byte
 }
 
-func (c *client) scan(ctx context.Context, model string, jpegPhoto []byte) (response, error) {
+func (c *client) scan(ctx context.Context, model string, photos [][]byte) (response, error) {
+	content := make([]any, 0, len(photos)+1)
+	for _, p := range photos {
+		content = append(content, map[string]any{"type": "image", "source": map[string]any{
+			"type": "base64", "media_type": "image/jpeg",
+			"data": base64.StdEncoding.EncodeToString(p),
+		}})
+	}
+	content = append(content, map[string]any{"type": "text", "text": scanPrompt})
 	reqBody, err := json.Marshal(map[string]any{
 		"model":      model,
 		"max_tokens": 2048,
 		"tools": []any{map[string]any{
 			"name":         scanToolName,
-			"description":  "Report the estimated items and questions for the meal photo.",
+			"description":  "Report the estimated items and questions for the meal photos.",
 			"input_schema": scanSchema,
 		}},
 		"tool_choice": map[string]any{"type": "tool", "name": scanToolName},
 		"messages": []any{map[string]any{
-			"role": "user",
-			"content": []any{
-				map[string]any{"type": "image", "source": map[string]any{
-					"type": "base64", "media_type": "image/jpeg",
-					"data": base64.StdEncoding.EncodeToString(jpegPhoto),
-				}},
-				map[string]any{"type": "text", "text": scanPrompt},
-			},
+			"role":    "user",
+			"content": content,
 		}},
 	})
 	if err != nil {
