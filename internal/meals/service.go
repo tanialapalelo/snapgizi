@@ -92,17 +92,39 @@ func (s *Service) AddManual(ctx context.Context, userID int64, m Meal) (Meal, bo
 	return saved, created, nil
 }
 
+// ErrNotFound means the user has no meal with that id.
+var ErrNotFound = errors.New("meal not found")
+
+// historyDays is how many past days History lists at most.
+const historyDays = 90
+
 // Today returns the meals eaten on the user's current local day.
 func (s *Service) Today(ctx context.Context, userID int64, timezone string) (Day, error) {
 	loc, err := time.LoadLocation(timezone)
 	if err != nil {
 		return Day{}, fmt.Errorf("load timezone %q: %w", timezone, err)
 	}
-	local := s.now().In(loc)
-	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	return s.day(ctx, userID, loc, s.now().In(loc))
+}
+
+// OnDay returns the meals eaten on a local date (YYYY-MM-DD).
+func (s *Service) OnDay(ctx context.Context, userID int64, timezone, date string) (Day, error) {
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return Day{}, fmt.Errorf("load timezone %q: %w", timezone, err)
+	}
+	d, err := time.ParseInLocation(time.DateOnly, date, loc)
+	if err != nil {
+		return Day{}, &InvalidError{"the date must look like 2026-12-19"}
+	}
+	return s.day(ctx, userID, loc, d)
+}
+
+func (s *Service) day(ctx context.Context, userID int64, loc *time.Location, at time.Time) (Day, error) {
+	start := time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, loc)
 	meals, err := s.repo.between(ctx, userID, start, start.AddDate(0, 0, 1))
 	if err != nil {
-		return Day{}, fmt.Errorf("load today: %w", err)
+		return Day{}, fmt.Errorf("load day: %w", err)
 	}
 	day := Day{Date: start.Format(time.DateOnly), Meals: meals}
 	for _, m := range meals {
@@ -112,6 +134,43 @@ func (s *Service) Today(ctx context.Context, userID int64, timezone string) (Day
 		day.Totals.FatTenths += m.Nutrition.FatTenths
 	}
 	return day, nil
+}
+
+// History returns the user's days that have meals, newest first, with totals only.
+func (s *Service) History(ctx context.Context, userID int64, timezone string) ([]Day, error) {
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return nil, fmt.Errorf("load timezone %q: %w", timezone, err)
+	}
+	days, err := s.repo.history(ctx, userID, timezone, historyDays)
+	if err != nil {
+		return nil, fmt.Errorf("load history: %w", err)
+	}
+	return days, nil
+}
+
+// Edit replaces a meal's slot, name and numbers. The id and the time it was
+// eaten stay as they are.
+func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
+	if err := validate(m); err != nil {
+		return Meal{}, err
+	}
+	m.Name = strings.TrimSpace(m.Name)
+	saved, err := s.repo.edit(ctx, userID, m)
+	if err != nil {
+		return Meal{}, fmt.Errorf("edit meal: %w", err)
+	}
+	return saved, nil
+}
+
+// Delete removes a meal with its items (and its thumbnail, which lives on the meal row).
+func (s *Service) Delete(ctx context.Context, userID int64, id string) error {
+	if !uuidPattern.MatchString(id) {
+		return ErrNotFound
+	}
+	if err := s.repo.delete(ctx, userID, id); err != nil {
+		return fmt.Errorf("delete meal: %w", err)
+	}
+	return nil
 }
 
 func validate(m Meal) error {
