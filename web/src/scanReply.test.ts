@@ -1,4 +1,4 @@
-import { applyAnswers, mealTotals, type ScanItem, type ScanQuestion } from './scan'
+import { applyAnswers, mealTotals, type ScanItem, type ScanQuestion } from './scanReply'
 
 const bar: ScanItem = { name: 'Fitbar', portion: '1 bar (20 g)', kcal: 90, protein_g: 2, carbs_g: 15, fat_g: 3.5, uncertain: false }
 
