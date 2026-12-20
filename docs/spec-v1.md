@@ -21,12 +21,12 @@
 - Self-hosted at `snapgizi.madebytl.com`.
 - The factory builds the tickets; every merge is a human's.
 
-**Non-goals (v1)**: dashboards and charts, calibrating targets from the weight trend, data export, photo storage, streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
+**Non-goals (v1)**: dashboards and charts, calibrating targets from the weight trend, data export, storing full meal photos (only a small thumbnail is kept, see section 5), streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
 
 **Anti-goals: failure even if it technically works**
 - Logging feels like a chore (more than 2 questions, or typing needed in the normal case).
 - It shames the user (red warnings, "you failed" wording). Over-target days are shown neutrally.
-- Meal photos or health data leave the server, except the single AI call per photo.
+- Meal photos or health data leave the server, except the single AI call per photo. (The kept thumbnail is served only to its owner.)
 - A surprise API bill.
 - The factory merges or deploys without a human.
 
@@ -71,7 +71,7 @@ User enters sex, age, height, weight, activity level and goal (lose fat / mainta
 ### Meal logging (the core loop)
 ```
 Today ─► [Snap] ─► camera/file ─► resize in browser (~1600 px long side, JPEG)
-      ─► POST /api/scan (photo in memory only)
+      ─► POST /api/scan (photo in memory only; a thumbnail comes back)
       ─► Claude vision: one call, structured output
       ─► Check meal screen: items + totals + ≤2 tap questions
       ─► tap answers (totals update instantly, no 2nd AI call)
@@ -81,7 +81,8 @@ Today ─► [Snap] ─► camera/file ─► resize in browser (~1600 px long s
   - `items[]`: name, portion description, kcal, protein_g, carbs_g, fat_g, `uncertain: bool`
   - `questions[]`: **at most 2**, each with 2–4 tap options; **every option carries its own adjustments** (to items or totals), so answering updates the numbers on the client with no second call. Questions only ask about things that change the total a lot (cooking oil, santan, portion size, number of pieces, sauce or sambal).
   - a short `note` if the photo isn't food or is unreadable.
-- The photo is **never stored** (memory only, discarded after the call). Only the resulting numbers and item names are saved.
+- The full photo is **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
+- **Thumbnail:** the server makes it from the photo in memory: about 200 px on the long side, JPEG, about 15 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
 - **Failure path:** if the AI call fails or the photo isn't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user.
 - **Daily scan cap:** 15 AI scans per user per local day; the 16th returns a friendly "limit reached, add it manually".
 - The Claude API key lives only in the server's environment.
@@ -90,7 +91,7 @@ Today ─► [Snap] ─► camera/file ─► resize in browser (~1600 px long s
 ### Data (minimum)
 - `users` (email, password hash, timezone, sex, birth year or age, height_cm, activity, goal, target_kcal, target_protein_g, target_carbs_g, target_fat_g)
 - `sessions`
-- `meals` (id = client UUID, user, eaten_at, slot: breakfast/lunch/dinner/snack, source: scan/manual)
+- `meals` (id = client UUID, user, eaten_at, slot: breakfast/lunch/dinner/snack, source: scan/manual, thumbnail: small JPEG bytes or null)
 - `meal_items` (meal, name, portion, kcal, protein_g, carbs_g, fat_g, uncertain)
 - `weights` (user, date, kg; one per day, re-entry overwrites)
 - `scan_usage` (user, local date, count), or the count can be derived; builder's call

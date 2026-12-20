@@ -7,6 +7,7 @@ Code here is written by a small agent factory (Developer, QA, Reviewer on GitHub
 ## Read before you change anything
 - `docs/spec-v1.md`: the spec. It decides what to build; tickets (GitHub Issues) decide what to build *now*.
 - `docs/standards.md`: how code must look. The Reviewer checks every PR against it.
+- `docs/design.md`: how screens look: the direction, the design tokens in `web/src/index.css`, and the do/don't rules. Every UI change follows it.
 - `docs/agents/`: how the factory works (`factory.md`) and where the planning skills point (issue tracker, labels).
 
 ## Stack
@@ -43,7 +44,7 @@ New feature code goes in its own package under `internal/` (e.g. `internal/meals
 ## Rules that are never broken
 - **Tests first** at the agreed seams: handler-level tests through HTTP against **real Postgres** (`testdb.New(t)`); only the Claude client is faked, with recorded fixtures. Frontend logic with Vitest + Testing Library.
 - **No secrets anywhere in git.** The repo is public. Config comes from environment variables only. Never print env vars in logs or CI output.
-- **Meal photos are never stored**: not on disk, not in the database, not in logs. Memory only, discarded after the AI call.
+- **Full meal photos are never stored**: not on disk, not in the database, not in logs. Memory only, discarded after the AI call. The one exception is the meal's small thumbnail (~200 px JPEG, re-encoded so no EXIF or GPS survives; spec section 5).
 - **No floats for stored nutrition numbers.** kcal are integers; grams are integer tenths (or `numeric`).
 - **Migrations are append-only.** Never edit a merged migration; add the next number.
 - **Days are the user's local days** (their timezone, default `Asia/Jakarta`), never UTC days.

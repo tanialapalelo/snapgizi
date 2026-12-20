@@ -1,16 +1,100 @@
+/*
+ * Snapgizi design tokens. Direction "Soft candy, Lilac ring": see docs/design.md.
+ * Component rules use these custom properties: no raw colours, spacing, type
+ * sizes or radii (1 to 3px details are the exception). Add a token here
+ * before you need a new value.
+ */
 :root {
-  --bg: #f6f5f1;
-  --ink: #1f2a27;
-  --muted: #5d6b66;
-  --accent: #2f5d50;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: var(--ink);
-  background: var(--bg);
+  /* Colour: lilac and pink pastels, plum ink. Text on any of these surfaces
+     meets WCAG AA (4.5:1); the nutrient tones are fills, never text. */
+  --color-bg: #fcf8ff; /* page */
+  --color-cap: #f3defc; /* the lilac cap at the top of every screen */
+  --color-surface: #ffffff; /* cards, inputs, the ring's centre */
+  --color-chip: #f6ecfd; /* soft pills: left/over, step, empty states */
+  --color-track: #f0e6f8; /* empty part of rings and bars */
+  --color-ink: #33184a; /* primary text */
+  --color-ink-2: #5a4470; /* secondary text */
+  --color-muted: #6f5c82; /* meta, captions, "why" lines */
+  --color-hairline: #eee3f7; /* dividers, card edges */
+  --color-field: #9c84b6; /* input borders (3.3:1 against white) */
+  --color-candy: #f8c4ec; /* the primary button */
+  --color-candy-lip: #df98d2; /* its lip */
+  --color-on-candy: #33184a;
+  --color-focus: #9b5de5;
+  --color-error: #9c2f55; /* form errors only, never for over target */
+  --color-error-bg: #fde4ee;
+
+  /* The four nutrients. Candy tones, none of them red. */
+  --color-kcal: #9b5de5; /* lilac */
+  --color-protein: #ec6aa8; /* pink */
+  --color-carbs: #f0ae3c; /* butter */
+  --color-fat: #46b89a; /* mint */
+
+  /* Space: a 4px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Type: Nunito, one family. */
+  --font-ui: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-xs: 12px; /* card labels, meta */
+  --text-sm: 14px; /* secondary text, field labels */
+  --text-md: 16px; /* body, inputs (16 stops phones zooming in) */
+  --text-lg: 20px; /* card figures, editable targets */
+  --text-xl: 28px; /* page titles */
+  --text-hero: 52px; /* the number in the ring, once per screen */
+  --leading-tight: 1.1;
+  --leading-body: 1.5;
+  --weight-regular: 400;
+  --weight-bold: 700; /* labels, buttons, links */
+  --weight-heavy: 800; /* titles and figures */
+
+  /* Shape: soft and big. */
+  --radius-sm: 10px; /* small pills inside cards */
+  --radius-md: 18px; /* inputs, alerts */
+  --radius-lg: 24px; /* cards */
+  --radius-xl: 32px; /* photos, big illustrations */
+  --radius-round: 999px; /* buttons, chips, rings, bars */
+  --lip: 4px; /* the candy button's lip */
+  --cap-height: 240px;
+  --cap-curve: 64px;
+  --ring-size: 248px;
+  --ring-stroke: 22px;
+  --bar-height: 8px;
+
+  /* Size. */
+  --tap: 44px; /* the smallest anything tappable gets */
+  --tap-primary: 52px;
+  --column: 440px; /* the app column; centred on wide screens */
+
+  /* Motion: one curve. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 120ms;
+  --dur-enter: 360ms;
+
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  color: var(--color-ink);
+  background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 * {
   box-sizing: border-box;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 body {
@@ -18,77 +102,477 @@ body {
   min-height: 100dvh;
 }
 
+/* ---------- Page ---------- */
+
 .shell {
-  max-width: 28rem;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--space-5));
   margin: 0 auto;
-  padding: 3rem 1.25rem;
+  padding: var(--space-10) var(--space-5) var(--space-16);
+  animation: enter var(--dur-enter) var(--ease) both;
+}
+
+/* The lilac cap: a soft curve across the top of every screen. */
+.shell::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: var(--cap-height);
+  background: var(--color-cap);
+  border-radius: 0 0 50% 50% / 0 0 var(--cap-curve) var(--cap-curve);
+}
+
+.shell-tall {
+  --cap-height: 400px;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell {
+    animation: none;
+  }
+}
+
+.page-head {
+  margin-bottom: var(--space-6);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.step {
+  display: inline-block;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-round);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
 }
 
 h1 {
-  margin: 0 0 0.5rem;
-  color: var(--accent);
-  font-size: 2rem;
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-heavy);
+  line-height: var(--leading-tight);
 }
 
 .lede {
-  margin: 0 0 2rem;
-  color: var(--muted);
+  margin: var(--space-2) 0 0;
+  color: var(--color-ink-2);
 }
 
 .status {
-  font-size: 0.95rem;
+  color: var(--color-ink-2);
 }
+
+.note,
+.why {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Welcome (log in, sign up) ---------- */
+
+.welcome {
+  display: grid;
+  justify-items: center;
+  margin-bottom: var(--space-8);
+  text-align: center;
+}
+
+.welcome-plate {
+  display: grid;
+  place-items: center;
+  width: 200px;
+  height: 200px;
+  margin-bottom: var(--space-6);
+  background: var(--color-surface);
+  border-radius: var(--radius-round);
+  box-shadow: 0 6px 0 var(--color-hairline);
+}
+
+.welcome-plate svg {
+  width: 150px;
+  height: 150px;
+}
+
+.welcome .lede {
+  max-width: 280px;
+}
+
+/* ---------- Forms ---------- */
 
 .form {
   display: grid;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
-label {
+.field {
   display: grid;
-  gap: 0.25rem;
-  font-size: 0.95rem;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
 input,
 select {
-  min-height: 44px;
-  padding: 0 0.75rem;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-primary);
+  padding: 0 var(--space-4);
   font: inherit;
-  border: 1px solid var(--muted);
-  border-radius: 0.5rem;
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 2px solid var(--color-field);
+  border-radius: var(--radius-md);
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
-.why,
-.note {
-  color: var(--muted);
-  font-size: 0.85rem;
+input:hover,
+select:hover {
+  border-color: var(--color-ink-2);
 }
 
-.totals {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0 0 1.5rem;
+select {
+  appearance: none;
+  padding-right: var(--space-10);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2333184a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-4) center;
 }
+
+/* Numbers are typed, not nudged: no spinner arrows. */
+input[type='number'] {
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.alert {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-error);
+  background: var(--color-error-bg);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+/* ---------- Buttons ---------- */
 
 button {
-  min-height: 44px;
-  padding: 0 1.25rem;
   font: inherit;
-  color: #fff;
-  background: var(--accent);
-  border: 0;
-  border-radius: 0.5rem;
+  color: inherit;
+  cursor: pointer;
 }
 
-button.link {
-  color: var(--accent);
+/* The candy button: a solid lip that squashes when pressed (the signature). */
+.button-primary {
+  width: 100%;
+  min-height: var(--tap-primary);
+  margin-bottom: var(--lip);
+  padding: 0 var(--space-6);
+  font-weight: var(--weight-heavy);
+  color: var(--color-on-candy);
+  background: var(--color-candy);
+  border: 0;
+  border-radius: var(--radius-round);
+  box-shadow: 0 var(--lip) 0 var(--color-candy-lip);
+  transition:
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.button-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-candy-lip);
+}
+
+.button-primary:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* A quiet action: underlined ink text. */
+.button-text {
+  min-height: var(--tap);
+  padding: 0;
+  font-weight: var(--weight-bold);
   background: none;
+  border: 0;
   text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--color-field);
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--dur-fast) var(--ease);
+}
+
+.button-text:hover {
+  text-decoration-color: currentColor;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline-offset: 0;
+  border-color: var(--color-focus);
+}
+
+/* ---------- The ring (today's kcal) ---------- */
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  margin: 0 auto var(--space-6);
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.ring-track,
+.ring-fill,
+.ring-over {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.ring-face {
+  fill: var(--color-surface);
+}
+
+.ring-track {
+  stroke: var(--color-track);
+}
+
+.ring-fill {
+  stroke: var(--color-kcal);
+}
+
+/* Past the target: a thin outer arc, the same lilac, lighter. Never red. */
+.ring-over {
+  stroke: var(--color-kcal);
+  stroke-opacity: 0.35;
+}
+
+.ring-mid {
+  position: relative; /* above the drawn ring */
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.ring-number {
+  font-size: var(--text-hero);
+  font-weight: var(--weight-heavy);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ring-of {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-chip);
+  border-radius: var(--radius-round);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Macro cards ---------- */
+
+.macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-8);
+}
+
+.macro {
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--tone);
+  border-radius: var(--radius-round);
+}
+
+.macro-figure {
+  margin-top: var(--space-1);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heavy);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.macro-figure small {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.macro-left {
+  margin-top: var(--space-1);
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+}
+
+.bar {
+  height: var(--bar-height);
+  margin-top: var(--space-3);
+  overflow: hidden;
+  background: var(--color-track);
+  border-radius: var(--radius-round);
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  border-radius: var(--radius-round);
+}
+
+/* ---------- Sections and cards ---------- */
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--space-2);
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heavy);
+}
+
+.empty {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.empty svg {
+  width: 64px;
+  height: 64px;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- Targets (onboarding step 2) ---------- */
+
+.targets {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.target-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.target input {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heavy);
+}
+
+/* ---------- Account ---------- */
+
+.account {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  margin-top: var(--space-10);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.account p {
+  margin: 0;
+}
+
+.account .button-text {
+  color: var(--color-ink);
 }
