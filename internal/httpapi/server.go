@@ -56,7 +56,11 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/targets/suggest", handleSuggestTargets(d))
 	mux.HandleFunc("PUT /api/profile", handleSaveProfile(d))
 	mux.HandleFunc("POST /api/meals", handleAddMeal(d))
+	mux.HandleFunc("PUT /api/meals/{id}", handleEditMeal(d))
+	mux.HandleFunc("DELETE /api/meals/{id}", handleDeleteMeal(d))
 	mux.HandleFunc("GET /api/today", handleToday(d))
+	mux.HandleFunc("GET /api/history", handleHistory(d))
+	mux.HandleFunc("GET /api/days/{date}", handleDay(d))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such API route")
 	})

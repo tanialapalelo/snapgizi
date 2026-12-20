@@ -1,21 +1,21 @@
 import { useState, type FormEvent } from 'react'
-import { addMeal, ApiError, type Slot } from './api'
+import { addMeal, ApiError, updateMeal, type Meal, type Slot } from './api'
 import { slots, slotForHour } from './meals'
 import { parseAmount } from './nutrients'
 
-type Props = { onSaved: () => void; onCancel: () => void }
+type Props = { onSaved: () => void; onCancel: () => void; /** a meal to edit; leave out to add a new one */ meal?: Meal }
 
 // Typing a meal in by hand: name, calories, protein, and carbs and fat if you
 // know them. The id is made once per form, so a retry after a failed save
 // cannot create a second meal.
-export function AddMeal({ onSaved, onCancel }: Props) {
-  const [id] = useState(() => crypto.randomUUID())
-  const [slot, setSlot] = useState<Slot>(() => slotForHour(new Date().getHours()))
-  const [name, setName] = useState('')
-  const [kcal, setKcal] = useState('')
-  const [protein, setProtein] = useState('')
-  const [carbs, setCarbs] = useState('')
-  const [fat, setFat] = useState('')
+export function AddMeal({ onSaved, onCancel, meal }: Props) {
+  const [id] = useState(() => meal?.id ?? crypto.randomUUID())
+  const [slot, setSlot] = useState<Slot>(() => meal?.slot ?? slotForHour(new Date().getHours()))
+  const [name, setName] = useState(meal?.name ?? '')
+  const [kcal, setKcal] = useState(meal ? String(meal.kcal) : '')
+  const [protein, setProtein] = useState(meal ? String(meal.protein_g) : '')
+  const [carbs, setCarbs] = useState(meal ? String(meal.carbs_g) : '')
+  const [fat, setFat] = useState(meal ? String(meal.fat_g) : '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -32,7 +32,8 @@ export function AddMeal({ onSaved, onCancel }: Props) {
     setBusy(true)
     setError('')
     try {
-      await addMeal({ id, name, slot, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f })
+      const body = { id, name, slot, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f }
+      await (meal ? updateMeal(body) : addMeal(body))
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')

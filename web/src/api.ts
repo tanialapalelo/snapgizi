@@ -115,3 +115,29 @@ export async function getToday(signal?: AbortSignal): Promise<Today> {
 export async function addMeal(meal: NewMeal): Promise<Meal> {
   return (await (await postJSON('/api/meals', meal)).json()) as Meal
 }
+
+export type DayTotals = { date: string; totals: Nutrition }
+
+/** Past days that have meals, newest first, with totals. */
+export async function getHistory(signal?: AbortSignal): Promise<DayTotals[]> {
+  return ((await (await request('/api/history', { signal })).json()) as { days: DayTotals[] }).days
+}
+
+/** One local day (YYYY-MM-DD) with its meals. */
+export async function getDay(date: string, signal?: AbortSignal): Promise<Today> {
+  return (await (await request(`/api/days/${date}`, { signal })).json()) as Today
+}
+
+/** Edits a meal; the id stays the same. */
+export async function updateMeal(meal: NewMeal): Promise<Meal> {
+  const res = await request(`/api/meals/${meal.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(meal),
+  })
+  return (await res.json()) as Meal
+}
+
+export async function deleteMeal(id: string): Promise<void> {
+  await request(`/api/meals/${id}`, { method: 'DELETE' })
+}

@@ -4,6 +4,7 @@ import { AuthForm } from './AuthForm'
 import { formatDay } from './day'
 import { KcalRing } from './KcalRing'
 import { MacroCard } from './MacroCard'
+import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { PlateArt } from './PlateArt'
 import { getMe, getToday, logOut, type Targets, type Today as TodayData, type User } from './api'
@@ -56,6 +57,7 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
   const [day, setDay] = useState<TodayData | null>(null)
   const [failed, setFailed] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [history, setHistory] = useState(false)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -77,6 +79,9 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
   async function leave() {
     await logOut().catch(() => undefined)
     onLogOut()
+  }
+  if (history) {
+    return <History timezone={user.timezone} targets={targets} onBack={() => { setHistory(false); saved() }} />
   }
   const totals = day?.totals ?? noMeals
   const groups = groupBySlot(day?.meals ?? [])
@@ -133,6 +138,9 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
         <p>
           Logged in as <span>{user.email}</span>
         </p>
+        <button type="button" className="button-text" onClick={() => setHistory(true)}>
+          History
+        </button>
         <button type="button" className="button-text" onClick={() => void leave()}>
           Log out
         </button>
