@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { AuthForm } from './AuthForm'
-import { NutrientBar } from './NutrientBar'
+import { formatDay } from './day'
+import { KcalRing } from './KcalRing'
+import { MacroCard } from './MacroCard'
 import { Onboarding } from './Onboarding'
+import { PlateArt } from './PlateArt'
 import { getMe, logOut, type Targets, type User } from './api'
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
@@ -52,13 +55,24 @@ function Today({ user, targets, onLogOut }: { user: User; targets: Targets; onLo
   }
   return (
     <main className="shell">
-      <h1>Today</h1>
-      <p className="lede">Nothing logged yet</p>
-      <section className="plate" aria-label="Today's totals">
-        <NutrientBar nutrient="kcal" label="Calories" eaten={0} target={targets.kcal} unit="kcal" lead />
-        <NutrientBar nutrient="protein" label="Protein" eaten={0} target={targets.protein_g} unit="g" />
-        <NutrientBar nutrient="carbs" label="Carbs" eaten={0} target={targets.carbs_g} unit="g" />
-        <NutrientBar nutrient="fat" label="Fat" eaten={0} target={targets.fat_g} unit="g" />
+      <header className="page-head">
+        <p className="eyebrow">{formatDay(new Date(), user.timezone)}</p>
+        <h1>Today</h1>
+      </header>
+      <KcalRing eaten={0} target={targets.kcal} />
+      <div className="macros">
+        <MacroCard macro="protein" label="Protein" eaten={0} target={targets.protein_g} />
+        <MacroCard macro="carbs" label="Carbs" eaten={0} target={targets.carbs_g} />
+        <MacroCard macro="fat" label="Fat" eaten={0} target={targets.fat_g} />
+      </div>
+      <section aria-labelledby="meals-title">
+        <div className="section-head">
+          <h2 id="meals-title">Meals</h2>
+        </div>
+        <p className="empty">
+          <PlateArt />
+          Nothing logged yet
+        </p>
       </section>
       <footer className="account">
         <p>

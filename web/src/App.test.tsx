@@ -35,10 +35,10 @@ describe('App', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     expect(screen.getByText('a@example.com')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('0 / 2040 kcal')
-    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('0 / 126 g')
-    expect(screen.getByRole('group', { name: 'Carbs' })).toHaveTextContent('0 / 243.8 g')
-    expect(screen.getByRole('group', { name: 'Fat' })).toHaveTextContent('0 / 62.3 g')
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent(/^0\s*of 2040 kcal\s*2040 kcal left$/)
+    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('0 / 126 g126 g left')
+    expect(screen.getByRole('group', { name: 'Carbs' })).toHaveTextContent('0 / 243.8 g243.8 g left')
+    expect(screen.getByRole('group', { name: 'Fat' })).toHaveTextContent('0 / 62.3 g62.3 g left')
   })
 
   it('onboards: suggests targets, lets me edit them, saves and lands on Today', async () => {
@@ -60,30 +60,34 @@ describe('App', () => {
     await user.selectOptions(await screen.findByLabelText('Sex'), 'male')
     await user.type(screen.getByLabelText('Age'), '30')
     await user.type(screen.getByLabelText('Height (cm)'), '175')
-    await user.type(screen.getByLabelText('Weight (kg)'), '70')
+    await user.type(screen.getByLabelText('Weight (kg)'), '70,5')
     await user.click(screen.getByRole('button', { name: 'See my targets' }))
 
     const kcal = await screen.findByLabelText(/Calories per day/)
     expect(kcal).toHaveValue(2040)
+    // A weight typed with a decimal comma reaches the server as 70.5.
+    const suggest = fetchMock.mock.calls.find(([path]) => path === '/api/targets/suggest')
+    expect(JSON.parse(String(suggest?.[1]?.body))).toMatchObject({ weight_kg: 70.5 })
     expect(screen.getByText('Because of maintenance.')).toBeInTheDocument()
     expect(screen.getByText(/guide, not medical advice/)).toBeInTheDocument()
 
-    expect(screen.getByLabelText(/Carbs per day/)).toHaveValue(243.8)
-    expect(screen.getByLabelText(/Fat per day/)).toHaveValue(62.3)
+    expect(screen.getByLabelText(/Carbs per day/)).toHaveValue('243.8')
+    expect(screen.getByLabelText(/Fat per day/)).toHaveValue('62.3')
     expect(screen.getByText('Because the rest.')).toBeInTheDocument()
     expect(screen.getByText('Because 27.5 percent.')).toBeInTheDocument()
 
-    // The user edits fat, then calories: the edited fat must stay as typed.
+    // The user edits fat with a decimal comma (an Indonesian phone), then
+    // calories: the edited fat must stay as typed and save as 70.5.
     const fat = screen.getByLabelText(/Fat per day/)
     await user.clear(fat)
-    await user.type(fat, '70.5')
+    await user.type(fat, '70,5')
     await user.clear(kcal)
     await user.type(kcal, '2100')
-    expect(fat).toHaveValue(70.5)
-    expect(screen.getByLabelText(/Carbs per day/)).toHaveValue(243.8)
+    expect(fat).toHaveValue('70,5')
+    expect(screen.getByLabelText(/Carbs per day/)).toHaveValue('243.8')
     await user.click(screen.getByRole('button', { name: 'Save targets' }))
 
-    expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent('0 / 2100 kcal')
+    expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent('of 2100 kcal')
     const save = fetchMock.mock.calls.find(([path]) => path === '/api/profile')
     expect(JSON.parse(String(save?.[1]?.body))).toEqual({
       sex: 'male', age: 30, height_cm: 175, activity: 'light', goal: 'lose_fat',

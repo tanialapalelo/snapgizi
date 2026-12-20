@@ -1,30 +1,34 @@
 /*
- * Snapgizi design tokens. Direction "Enamel plate": see docs/design.md.
- * Every screen uses these custom properties: no raw colours, spacing, type
- * sizes or radii in component rules (1 to 3px details like the target tick are
- * the exception). Add a token here before you need a new value.
+ * Snapgizi design tokens. Direction "Soft candy, Lilac ring": see docs/design.md.
+ * Component rules use these custom properties: no raw colours, spacing, type
+ * sizes or radii (1 to 3px details are the exception). Add a token here
+ * before you need a new value.
  */
 :root {
-  /* Colour: warm enamel neutrals, one navy accent. */
-  --color-bg: #f4f1ea; /* page: the table */
-  --color-surface: #fffdf9; /* raised: the plate, inputs */
-  --color-raised: #ece7dc; /* pressed or selected surface, bar track */
-  --color-ink: #1b2433; /* primary text */
-  --color-ink-2: #4c5463; /* secondary text */
-  --color-muted: #646b78; /* meta, captions, "why" lines */
-  --color-hairline: rgb(27 36 51 / 12%);
-  --color-hairline-strong: rgb(27 36 51 / 28%); /* input borders */
-  --color-accent: #1f3d6b; /* enamel navy: primary action, the rim */
-  --color-accent-hover: #17305a;
-  --color-on-accent: #fffdf9;
-  --color-error: #8a3b1f; /* form errors only, never for over target */
-  --color-error-bg: #f6e8e0;
+  /* Colour: lilac and pink pastels, plum ink. Text on any of these surfaces
+     meets WCAG AA (4.5:1); the nutrient tones are fills, never text. */
+  --color-bg: #fcf8ff; /* page */
+  --color-cap: #f3defc; /* the lilac cap at the top of every screen */
+  --color-surface: #ffffff; /* cards, inputs, the ring's centre */
+  --color-chip: #f6ecfd; /* soft pills: left/over, step, empty states */
+  --color-track: #f0e6f8; /* empty part of rings and bars */
+  --color-ink: #33184a; /* primary text */
+  --color-ink-2: #5a4470; /* secondary text */
+  --color-muted: #6f5c82; /* meta, captions, "why" lines */
+  --color-hairline: #eee3f7; /* dividers, card edges */
+  --color-field: #9c84b6; /* input borders (3.3:1 against white) */
+  --color-candy: #f8c4ec; /* the primary button */
+  --color-candy-lip: #df98d2; /* its lip */
+  --color-on-candy: #33184a;
+  --color-focus: #9b5de5;
+  --color-error: #9c2f55; /* form errors only, never for over target */
+  --color-error-bg: #fde4ee;
 
-  /* The four nutrients. Food tones, none of them red. */
-  --color-kcal: var(--color-accent);
-  --color-protein: #8a5a2b; /* tempe */
-  --color-carbs: #b88a22; /* rice straw */
-  --color-fat: #6e5d4b; /* coconut shell */
+  /* The four nutrients. Candy tones, none of them red. */
+  --color-kcal: #9b5de5; /* lilac */
+  --color-protein: #ec6aa8; /* pink */
+  --color-carbs: #f0ae3c; /* butter */
+  --color-fat: #46b89a; /* mint */
 
   /* Space: a 4px grid. */
   --space-1: 4px;
@@ -38,44 +42,44 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Type: Bricolage Grotesque, two weights plus 600 for figures. */
-  --font-ui: 'Bricolage Grotesque Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --text-xs: 13px; /* meta, why lines */
-  --text-sm: 14px; /* secondary text */
+  /* Type: Nunito, one family. */
+  --font-ui: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-xs: 12px; /* card labels, meta */
+  --text-sm: 14px; /* secondary text, field labels */
   --text-md: 16px; /* body, inputs (16 stops phones zooming in) */
-  --text-lg: 20px; /* editable figures */
-  --text-xl: 32px; /* page titles */
-  --text-figure: 48px; /* the day's calories */
-  --leading-tight: 1.15;
+  --text-lg: 20px; /* card figures, editable targets */
+  --text-xl: 28px; /* page titles */
+  --text-hero: 52px; /* the number in the ring, once per screen */
+  --leading-tight: 1.1;
   --leading-body: 1.5;
   --weight-regular: 400;
-  --weight-medium: 500;
-  --weight-strong: 600;
+  --weight-bold: 700; /* labels, buttons, links */
+  --weight-heavy: 800; /* titles and figures */
 
-  /* Shape. */
-  --radius-sm: 6px;
-  --radius-md: 10px; /* inputs, alerts */
-  --radius-lg: 16px;
-  --radius-plate: 24px; /* the rimmed plate */
-  --radius-round: 999px; /* the primary button and the mark only */
-  --rim: 4px solid var(--color-accent); /* the signature rim */
+  /* Shape: soft and big. */
+  --radius-sm: 10px; /* small pills inside cards */
+  --radius-md: 18px; /* inputs, alerts */
+  --radius-lg: 24px; /* cards */
+  --radius-xl: 32px; /* photos, big illustrations */
+  --radius-round: 999px; /* buttons, chips, rings, bars */
+  --lip: 4px; /* the candy button's lip */
+  --cap-height: 240px;
+  --cap-curve: 64px;
+  --ring-size: 248px;
+  --ring-stroke: 22px;
   --bar-height: 8px;
-  --bar-height-lead: 14px;
-  --nutrient-label-width: 64px;
-  --nutrient-value-width: 128px; /* fixed, so every target tick lines up */
 
   /* Size. */
   --tap: 44px; /* the smallest anything tappable gets */
   --tap-primary: 52px;
-  --column: 440px; /* the app column, centred on wide screens */
+  --column: 440px; /* the app column; centred on wide screens */
 
   /* Motion: one curve. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
+  --dur-fast: 120ms;
   --dur-enter: 360ms;
 
   font-family: var(--font-ui);
-  font-optical-sizing: auto;
   font-size: var(--text-md);
   line-height: var(--leading-body);
   color: var(--color-ink);
@@ -88,6 +92,11 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -96,17 +105,30 @@ body {
 /* ---------- Page ---------- */
 
 .shell {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   max-width: calc(var(--column) + 2 * var(--space-5));
   margin: 0 auto;
-  padding: var(--space-12) var(--space-5) var(--space-16);
+  padding: var(--space-10) var(--space-5) var(--space-16);
   animation: enter var(--dur-enter) var(--ease) both;
 }
 
-@media (min-width: 768px) {
-  .shell {
-    padding-top: var(--space-16);
-  }
+/* The lilac cap: a soft curve across the top of every screen. */
+.shell::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: var(--cap-height);
+  background: var(--color-cap);
+  border-radius: 0 0 50% 50% / 0 0 var(--cap-curve) var(--cap-curve);
+}
+
+.shell-tall {
+  --cap-height: 400px;
 }
 
 @keyframes enter {
@@ -122,41 +144,35 @@ body {
   }
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-12);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-strong);
-  line-height: 1;
+.page-head {
+  margin-bottom: var(--space-6);
 }
 
-/* The mark: an enamel plate seen from above. */
-.brand-mark {
-  width: var(--space-6);
-  height: var(--space-6);
-  border: var(--rim);
-  border-radius: var(--radius-round);
-  background: var(--color-surface);
-}
-
-.step {
-  margin: 0 0 var(--space-2);
-  color: var(--color-muted);
+.eyebrow {
+  margin: 0;
+  color: var(--color-ink-2);
   font-size: var(--text-sm);
 }
 
-h1 {
+.step {
+  display: inline-block;
   margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-round);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+h1 {
+  margin: 0;
   font-size: var(--text-xl);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-heavy);
   line-height: var(--leading-tight);
-  letter-spacing: -0.01em;
 }
 
 .lede {
-  margin: 0 0 var(--space-8);
+  margin: var(--space-2) 0 0;
   color: var(--color-ink-2);
 }
 
@@ -166,19 +182,45 @@ h1 {
 
 .note,
 .why {
+  margin: 0;
   color: var(--color-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
-.note {
-  margin: 0;
+/* ---------- Welcome (log in, sign up) ---------- */
+
+.welcome {
+  display: grid;
+  justify-items: center;
+  margin-bottom: var(--space-8);
+  text-align: center;
+}
+
+.welcome-plate {
+  display: grid;
+  place-items: center;
+  width: 200px;
+  height: 200px;
+  margin-bottom: var(--space-6);
+  background: var(--color-surface);
+  border-radius: var(--radius-round);
+  box-shadow: 0 6px 0 var(--color-hairline);
+}
+
+.welcome-plate svg {
+  width: 150px;
+  height: 150px;
+}
+
+.welcome .lede {
+  max-width: 280px;
 }
 
 /* ---------- Forms ---------- */
 
 .form {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
 
@@ -186,7 +228,7 @@ h1 {
   display: grid;
   gap: var(--space-2);
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-bold);
 }
 
 .field-row {
@@ -199,15 +241,15 @@ input,
 select {
   width: 100%;
   min-width: 0;
-  min-height: var(--tap);
-  padding: 0 var(--space-3);
+  min-height: var(--tap-primary);
+  padding: 0 var(--space-4);
   font: inherit;
   font-size: var(--text-md);
   font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px solid var(--color-hairline-strong);
+  border: 2px solid var(--color-field);
   border-radius: var(--radius-md);
   transition: border-color var(--dur-fast) var(--ease);
 }
@@ -220,9 +262,9 @@ select:hover {
 select {
   appearance: none;
   padding-right: var(--space-10);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231b2433' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2333184a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right var(--space-3) center;
+  background-position: right var(--space-4) center;
 }
 
 /* Numbers are typed, not nudged: no spinner arrows. */
@@ -243,35 +285,37 @@ input[type='number']::-webkit-outer-spin-button {
   background: var(--color-error-bg);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
 }
 
 /* ---------- Buttons ---------- */
 
 button {
   font: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
+/* The candy button: a solid lip that squashes when pressed (the signature). */
 .button-primary {
   width: 100%;
   min-height: var(--tap-primary);
+  margin-bottom: var(--lip);
   padding: 0 var(--space-6);
-  font-weight: var(--weight-strong);
-  color: var(--color-on-accent);
-  background: var(--color-accent);
+  font-weight: var(--weight-heavy);
+  color: var(--color-on-candy);
+  background: var(--color-candy);
   border: 0;
   border-radius: var(--radius-round);
+  box-shadow: 0 var(--lip) 0 var(--color-candy-lip);
   transition:
-    background-color var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 
-.button-primary:hover {
-  background: var(--color-accent-hover);
-}
-
-.button-primary:active {
-  transform: scale(0.98);
+.button-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-candy-lip);
 }
 
 .button-primary:disabled {
@@ -279,16 +323,16 @@ button {
   opacity: 0.6;
 }
 
-/* A quiet action: text in the accent, aligned with everything else. */
+/* A quiet action: underlined ink text. */
 .button-text {
   min-height: var(--tap);
   padding: 0;
-  font-weight: var(--weight-medium);
-  color: var(--color-accent);
+  font-weight: var(--weight-bold);
   background: none;
   border: 0;
   text-decoration: underline;
-  text-decoration-color: var(--color-hairline-strong);
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--color-field);
   text-underline-offset: 4px;
   transition: text-decoration-color var(--dur-fast) var(--ease);
 }
@@ -297,140 +341,208 @@ button {
   text-decoration-color: currentColor;
 }
 
+.center {
+  display: flex;
+  justify-content: center;
+}
+
 :focus-visible {
-  outline: 3px solid var(--color-accent);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 input:focus-visible,
 select:focus-visible {
   outline-offset: 0;
-  border-color: var(--color-accent);
+  border-color: var(--color-focus);
 }
 
-/* ---------- The plate (signature) ---------- */
+/* ---------- The ring (today's kcal) ---------- */
 
-/* The rim: only around the day's totals and the targets being set. */
-.plate {
+.ring {
+  position: relative;
   display: grid;
-  gap: var(--space-5);
-  margin: 0 0 var(--space-6);
-  padding: var(--space-5);
-  background: var(--color-surface);
-  border: var(--rim);
-  border-radius: var(--radius-plate);
+  place-items: center;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  margin: 0 auto var(--space-6);
 }
 
-/* ---------- Nutrient bar ---------- */
+.ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
 
-.nutrient {
+.ring-track,
+.ring-fill,
+.ring-over {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.ring-face {
+  fill: var(--color-surface);
+}
+
+.ring-track {
+  stroke: var(--color-track);
+}
+
+.ring-fill {
+  stroke: var(--color-kcal);
+}
+
+/* Past the target: a thin outer arc, the same lilac, lighter. Never red. */
+.ring-over {
+  stroke: var(--color-kcal);
+  stroke-opacity: 0.35;
+}
+
+.ring-mid {
+  position: relative; /* above the drawn ring */
   display: grid;
-  grid-template-columns: var(--nutrient-label-width) minmax(0, 1fr) var(--nutrient-value-width);
-  grid-template-areas:
-    'label bar value'
-    '. . over';
-  column-gap: var(--space-3);
-  align-items: center;
-  font-size: var(--text-sm);
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
 }
 
-.nutrient-label {
-  grid-area: label;
-}
-
-.nutrient-value {
-  grid-area: value;
-  color: var(--color-muted);
+.ring-number {
+  font-size: var(--text-hero);
+  font-weight: var(--weight-heavy);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
-.nutrient-eaten {
-  color: var(--color-ink);
+.ring-of {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
-.nutrient-over {
-  grid-area: over;
+.pill {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-chip);
+  border-radius: var(--radius-round);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Macro cards ---------- */
+
+.macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-8);
+}
+
+.macro {
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--tone);
+  border-radius: var(--radius-round);
+}
+
+.macro-figure {
+  margin-top: var(--space-1);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heavy);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.macro-figure small {
   color: var(--color-muted);
   font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  font-weight: var(--weight-bold);
+}
+
+.macro-left {
+  margin-top: var(--space-1);
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
 }
 
 .bar {
-  grid-area: bar;
-  position: relative;
-  display: block;
   height: var(--bar-height);
-  background: var(--color-raised);
+  margin-top: var(--space-3);
+  overflow: hidden;
+  background: var(--color-track);
   border-radius: var(--radius-round);
 }
 
-.bar-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--bar-tone);
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--tone);
   border-radius: var(--radius-round);
 }
 
-/* Past the target: the same tone, lighter. Never red. */
-.bar-over {
-  opacity: 0.45;
+/* ---------- Sections and cards ---------- */
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--space-2);
 }
 
-/* The target tick: a thin ink line at 100% of the target. */
-.bar-tick {
-  position: absolute;
-  top: calc(-1 * var(--space-1));
-  bottom: calc(-1 * var(--space-1));
-  width: 2px;
-  margin-left: -1px;
-  background: var(--color-ink);
-  border-radius: 1px;
+.section-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heavy);
 }
 
-.nutrient-lead {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'label' 'value' 'over' 'bar';
-  font-size: var(--text-md);
-}
-
-.nutrient-lead .nutrient-label {
-  color: var(--color-muted);
+.empty {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  color: var(--color-ink-2);
   font-size: var(--text-sm);
 }
 
-.nutrient-lead .nutrient-value {
-  text-align: left;
+.empty svg {
+  width: 64px;
+  height: 64px;
 }
 
-.nutrient-lead .nutrient-eaten {
-  font-size: var(--text-figure);
-  font-weight: var(--weight-strong);
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.nutrient-lead .nutrient-over {
-  text-align: left;
-  font-size: var(--text-sm);
-}
-
-.nutrient-lead .bar {
-  height: var(--bar-height-lead);
-  margin-top: var(--space-4);
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
 }
 
 /* ---------- Targets (onboarding step 2) ---------- */
 
-.target {
+.targets {
   display: grid;
-  gap: var(--space-2);
-}
-
-.target + .target {
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-hairline);
+  gap: var(--space-3);
 }
 
 .target-label {
@@ -438,40 +550,29 @@ select:focus-visible {
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-/* A short tick in the nutrient's tone, echoing the bar's target tick. */
-.target-label::before {
-  content: '';
-  width: 3px;
-  height: var(--space-4);
-  background: var(--bar-tone);
-  border-radius: 2px;
+  font-weight: var(--weight-bold);
 }
 
 .target input {
   font-size: var(--text-lg);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-heavy);
 }
 
-.target .why {
-  margin: 0;
-}
-
-/* ---------- Today ---------- */
+/* ---------- Account ---------- */
 
 .account {
   display: grid;
   justify-items: start;
   gap: var(--space-1);
-  margin-top: var(--space-12);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-hairline);
+  margin-top: var(--space-10);
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
 
 .account p {
   margin: 0;
+}
+
+.account .button-text {
+  color: var(--color-ink);
 }

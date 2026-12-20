@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, logIn, signUp, type User } from './api'
-import { Brand } from './Brand'
+import { PlateArt } from './PlateArt'
 
 type Props = { onDone: (user: User) => void }
 
@@ -26,14 +26,18 @@ export function AuthForm({ onDone }: Props) {
 
   const isLogin = mode === 'login'
   return (
-    <main className="shell">
-      <Brand />
-      <h1>{isLogin ? 'Log in' : 'Sign up'}</h1>
-      <p className="lede">
-        {isLogin
-          ? 'Calories, protein, carbs and fat from a photo of your plate'
-          : 'Sign-up is by invite. Use the email that was invited.'}
-      </p>
+    <main className="shell shell-tall">
+      <div className="welcome">
+        <div className="welcome-plate">
+          <PlateArt />
+        </div>
+        <h1>Snapgizi</h1>
+        <p className="lede">
+          {isLogin
+            ? 'Calories, protein, carbs and fat from a photo of your plate'
+            : 'Sign-up is by invite. Use the email that was invited.'}
+        </p>
+      </div>
       <form onSubmit={submit} className="form">
         <label className="field">
           Email
@@ -59,9 +63,11 @@ export function AuthForm({ onDone }: Props) {
           {isLogin ? 'Log in' : 'Sign up'}
         </button>
       </form>
-      <button type="button" className="button-text" onClick={() => setMode(isLogin ? 'signup' : 'login')}>
-        {isLogin ? 'Have an invite? Sign up' : 'Already have an account? Log in'}
-      </button>
+      <div className="center">
+        <button type="button" className="button-text" onClick={() => setMode(isLogin ? 'signup' : 'login')}>
+          {isLogin ? 'Have an invite? Sign up' : 'Already have an account? Log in'}
+        </button>
+      </div>
     </main>
   )
 }
