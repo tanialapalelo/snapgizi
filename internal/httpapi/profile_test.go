@@ -94,3 +94,37 @@ func TestOnboarding_RejectsBadSave(t *testing.T) {
 		})
 	}
 }
+
+func TestLogin_ReturnsTargetsLikeMe(t *testing.T) {
+	_, c := loggedIn(t)
+	c.do("POST", "/api/auth/logout", nil)
+	c.session = nil
+
+	// Not onboarded yet: login says targets null.
+	resp, body := c.do("POST", "/api/auth/login", creds(invited, password))
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"targets":null`) {
+		t.Fatalf("login before onboarding = %d %s, want targets null", resp.StatusCode, body)
+	}
+
+	save := map[string]any{
+		"sex": "male", "age": 30, "height_cm": 175, "activity": "moderate", "goal": "lose_fat",
+		"target_kcal": 2100, "target_protein_g": 140, "target_carbs_g": 230.5, "target_fat_g": 65,
+	}
+	if resp, body := c.do("PUT", "/api/profile", save); resp.StatusCode != http.StatusOK {
+		t.Fatalf("save = %d %s", resp.StatusCode, body)
+	}
+	c.do("POST", "/api/auth/logout", nil)
+	c.session = nil
+
+	resp, body = c.do("POST", "/api/auth/login", creds(invited, password))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("login = %d %s", resp.StatusCode, body)
+	}
+	_, me := c.do("GET", "/api/me", nil)
+	if body != me {
+		t.Errorf("login = %s, want the same as me = %s", body, me)
+	}
+	if !strings.Contains(body, `"targets":{"kcal":2100,"protein_g":140,"carbs_g":230.5,"fat_g":65}`) {
+		t.Errorf("login after onboarding = %s, want the saved targets", body)
+	}
+}

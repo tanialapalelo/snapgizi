@@ -894,3 +894,11 @@ h1,
 .check-total {
   font-family: var(--font-display);
 }
+
+/* ---------- Weight ---------- */
+
+.weight-form {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}

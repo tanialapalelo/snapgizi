@@ -25,6 +25,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/meals"
 	"github.com/tanialapalelo/snapgizi/internal/profile"
 	"github.com/tanialapalelo/snapgizi/internal/scan"
+	"github.com/tanialapalelo/snapgizi/internal/weight"
 	"github.com/tanialapalelo/snapgizi/web"
 )
 
@@ -82,7 +83,7 @@ func run(logger *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.New(httpapi.Deps{
-			DB: pool, Auth: accounts, Profile: profile.New(pool), Meals: meals.New(pool, time.Now), Scan: scan.New(pool, ai, time.Now), TrustProxy: cfg.TrustProxy,
+			DB: pool, Auth: accounts, Profile: profile.New(pool), Weight: weight.New(pool, time.Now), Meals: meals.New(pool, time.Now), Scan: scan.New(pool, ai, time.Now), TrustProxy: cfg.TrustProxy,
 			Static: web.Dist(), Logger: logger, Version: version,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

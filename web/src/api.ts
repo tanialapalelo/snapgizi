@@ -1,7 +1,7 @@
 // Thin wrappers around the Go API. Every call goes to a relative /api path, so
 // the same build works behind the Vite dev proxy and from the Go binary.
 
-import type { ScanItem, ScanReply } from './scan'
+import type { ScanItem, ScanReply } from './scanReply'
 
 /** Carbs and fat are grams with one decimal. */
 export type Targets = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
@@ -187,4 +187,34 @@ export async function updateMealItems(id: string, slot: Slot, items: (Nutrition 
 /** Removes one item. A meal's last item is refused (409 `last_item`): delete the meal instead. */
 export async function removeMealItem(mealId: string, itemId: number): Promise<Meal> {
   return (await (await request(`/api/meals/${mealId}/items/${itemId}`, { method: 'DELETE' })).json()) as Meal
+}
+
+/** Today's weight in kg, or null until it is logged. */
+export type TodayWeight = { date: string; weight_kg: number | null }
+
+export async function getWeight(signal?: AbortSignal): Promise<TodayWeight> {
+  return (await (await request('/api/weight', { signal })).json()) as TodayWeight
+}
+
+/** One weight per day: logging again the same day overwrites it. */
+export async function logWeight(kg: number): Promise<TodayWeight> {
+  return (await (await putJSON('/api/weight', { weight_kg: kg })).json()) as TodayWeight
+}
+
+/** Replaces the targets and keeps the onboarding answers. */
+export async function saveTargets(targets: Targets): Promise<Targets> {
+  return (await (await putJSON('/api/targets', targets)).json()) as Targets
+}
+
+/** An IANA name such as Asia/Jakarta; it moves the day boundaries. */
+export async function setTimezone(timezone: string): Promise<void> {
+  await putJSON('/api/timezone', { timezone })
+}
+
+function putJSON(path: string, body: unknown): Promise<Response> {
+  return request(path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }

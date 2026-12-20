@@ -3,7 +3,7 @@ import { AddMeal } from './AddMeal'
 import { ApiError, scanPhotos } from './api'
 import { CheckMeal } from './CheckMeal'
 import { resizePhoto } from './photo'
-import type { ScanReply } from './scan'
+import type { ScanReply } from './scanReply'
 
 type Props = { onSaved: () => void; onCancel: () => void }
 

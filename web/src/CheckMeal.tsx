@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addScannedMeal, ApiError, type Slot } from './api'
 import { slots, slotForHour } from './meals'
 import { formatAmount } from './nutrients'
-import { applyAnswers, mealTotals, type ScanReply } from './scan'
+import { applyAnswers, mealTotals, type ScanReply } from './scanReply'
 
 type Props = { reply: ScanReply; onSaved: () => void; onBack: () => void }
 
