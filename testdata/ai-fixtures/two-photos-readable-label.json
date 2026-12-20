@@ -1,0 +1,97 @@
+{
+  "container": null,
+  "content": [
+    {
+      "caller": {
+        "type": "direct"
+      },
+      "id": "toolu_016rguFTmem6zZRDZSWxf2M2",
+      "input": {
+        "items": [
+          {
+            "carbs_g": 15,
+            "fat_g": 3.5,
+            "kcal": 90,
+            "name": "Fitbar Choco Delight (multigrain bar)",
+            "portion": "1 bar (20 g)",
+            "protein_g": 2,
+            "uncertain": false
+          }
+        ],
+        "questions": [
+          {
+            "options": [
+              {
+                "adjustments": [],
+                "label": "1 bar (20 g)"
+              },
+              {
+                "adjustments": [
+                  {
+                    "carbs_g_delta": 15,
+                    "fat_g_delta": 3.5,
+                    "item_index": 0,
+                    "kcal_delta": 90,
+                    "protein_g_delta": 2
+                  }
+                ],
+                "label": "2 bars"
+              },
+              {
+                "adjustments": [
+                  {
+                    "carbs_g_delta": 30,
+                    "fat_g_delta": 7,
+                    "item_index": 0,
+                    "kcal_delta": 180,
+                    "protein_g_delta": 4
+                  }
+                ],
+                "label": "3 bars"
+              },
+              {
+                "adjustments": [
+                  {
+                    "carbs_g_delta": -7.5,
+                    "fat_g_delta": -1.75,
+                    "item_index": 0,
+                    "kcal_delta": -45,
+                    "protein_g_delta": -1
+                  }
+                ],
+                "label": "Half a bar"
+              }
+            ],
+            "text": "How many bars did you eat?"
+          }
+        ]
+      },
+      "name": "report_meal",
+      "type": "tool_use"
+    }
+  ],
+  "diagnostics": null,
+  "id": "msg_011CiCwH3DGANwKBkR2m6Ao1",
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 6387,
+    "output_tokens": 416,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "speed": "standard"
+  }
+}

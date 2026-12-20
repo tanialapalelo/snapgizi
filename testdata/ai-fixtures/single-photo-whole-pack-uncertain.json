@@ -1,0 +1,97 @@
+{
+  "container": null,
+  "content": [
+    {
+      "caller": {
+        "type": "direct"
+      },
+      "id": "toolu_01S3MWarPKKDVgNQF8QQPP92",
+      "input": {
+        "items": [
+          {
+            "carbs_g": 104,
+            "fat_g": 48,
+            "kcal": 1000,
+            "name": "Keripik tempe sagu (Rajawali)",
+            "portion": "1 kemasan penuh, berat bersih 200 g",
+            "protein_g": 36,
+            "uncertain": true
+          }
+        ],
+        "questions": [
+          {
+            "options": [
+              {
+                "adjustments": [],
+                "label": "Seluruh kemasan (200 g)"
+              },
+              {
+                "adjustments": [
+                  {
+                    "carbs_g_delta": -52,
+                    "fat_g_delta": -24,
+                    "item_index": 0,
+                    "kcal_delta": -500,
+                    "protein_g_delta": -18
+                  }
+                ],
+                "label": "Setengah kemasan (100 g)"
+              },
+              {
+                "adjustments": [
+                  {
+                    "carbs_g_delta": -78,
+                    "fat_g_delta": -36,
+                    "item_index": 0,
+                    "kcal_delta": -750,
+                    "protein_g_delta": -27
+                  }
+                ],
+                "label": "Seperempat kemasan (50 g)"
+              },
+              {
+                "adjustments": [
+                  {
+                    "carbs_g_delta": -91,
+                    "fat_g_delta": -42,
+                    "item_index": 0,
+                    "kcal_delta": -875,
+                    "protein_g_delta": -31.5
+                  }
+                ],
+                "label": "Segenggam kecil (25 g)"
+              }
+            ],
+            "text": "Berapa banyak keripik yang dimakan?"
+          }
+        ]
+      },
+      "name": "report_meal",
+      "type": "tool_use"
+    }
+  ],
+  "diagnostics": null,
+  "id": "msg_011CiCwMxeJvjyF41MczFxnq",
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 3890,
+    "output_tokens": 467,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "speed": "standard"
+  }
+}
