@@ -63,6 +63,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/meals/{id}/thumbnail", handleThumbnail(d))
 	mux.HandleFunc("PUT /api/meals/{id}", handleEditMeal(d))
 	mux.HandleFunc("DELETE /api/meals/{id}", handleDeleteMeal(d))
+	mux.HandleFunc("DELETE /api/meals/{id}/items/{itemID}", handleRemoveItem(d))
 	mux.HandleFunc("GET /api/today", handleToday(d))
 	mux.HandleFunc("GET /api/history", handleHistory(d))
 	mux.HandleFunc("GET /api/days/{date}", handleDay(d))

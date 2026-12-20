@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/tanialapalelo/snapgizi/internal/meals"
@@ -27,6 +28,32 @@ type addMealRequest struct {
 	// Items and Thumbnail come from a checked scan; leave them out for a manual meal.
 	Items     []scannedItem `json:"items"`
 	Thumbnail string        `json:"thumbnail"` // base64 JPEG, as the scan returned it
+}
+
+// editMealRequest is the slot plus the items to change. Items are matched by
+// id; items left out stay as they are. Without items, the name and numbers go
+// to the meal's only item.
+type editMealRequest struct {
+	addMealRequest
+	Items []editItem `json:"items"`
+}
+
+type editItem struct {
+	ID       int64    `json:"id"`
+	Name     string   `json:"name"`
+	Kcal     int      `json:"kcal"`
+	ProteinG float64  `json:"protein_g"`
+	CarbsG   *float64 `json:"carbs_g"`
+	FatG     *float64 `json:"fat_g"`
+}
+
+// itemResponse is one item of a meal.
+type itemResponse struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Portion string `json:"portion"`
+	nutritionResponse
+	Uncertain bool `json:"uncertain"`
 }
 
 // scannedItem is one line of a checked scan, with the answers already applied.
@@ -63,13 +90,22 @@ type mealResponse struct {
 	nutritionResponse
 	EatenAt time.Time `json:"eaten_at"`
 	// HasThumbnail tells the app to show /api/meals/{id}/thumbnail.
-	HasThumbnail bool `json:"has_thumbnail"`
+	HasThumbnail bool           `json:"has_thumbnail"`
+	Items        []itemResponse `json:"items"`
 }
 
 func newMealResponse(m meals.Meal) mealResponse {
+	items := make([]itemResponse, 0, len(m.Items))
+	for _, it := range m.Items {
+		items = append(items, itemResponse{
+			ID: it.ID, Name: it.Name, Portion: it.Portion,
+			nutritionResponse: newNutritionResponse(it.Nutrition), Uncertain: it.Uncertain,
+		})
+	}
 	return mealResponse{
 		ID: m.ID, Slot: string(m.Slot), Name: m.Name,
 		nutritionResponse: newNutritionResponse(m.Nutrition), EatenAt: m.EatenAt, HasThumbnail: m.HasThumbnail,
+		Items: items,
 	}
 }
 
@@ -204,20 +240,27 @@ func handleDay(d Deps) http.HandlerFunc {
 
 func handleEditMeal(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req addMealRequest
+		var req editMealRequest
 		r.Body = http.MaxBytesReader(w, r.Body, maxMealBody)
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeError(w, http.StatusBadRequest, "bad_request", "send a JSON body with the meal")
 			return
 		}
 		// The id in the path wins: an edit never changes it.
-		saved, err := d.Meals.Edit(r.Context(), userFrom(r.Context()).ID, meals.Meal{
+		meal := meals.Meal{
 			ID: r.PathValue("id"), Name: req.Name, Slot: meals.Slot(req.Slot),
 			Nutrition: meals.Nutrition{
 				Kcal: req.Kcal, ProteinTenths: tenths(req.ProteinG),
 				CarbsTenths: optionalTenths(req.CarbsG), FatTenths: optionalTenths(req.FatG),
 			},
-		})
+		}
+		for _, it := range req.Items {
+			meal.Items = append(meal.Items, meals.Item{ID: it.ID, Name: it.Name, Nutrition: meals.Nutrition{
+				Kcal: it.Kcal, ProteinTenths: tenths(it.ProteinG),
+				CarbsTenths: optionalTenths(it.CarbsG), FatTenths: optionalTenths(it.FatG),
+			}})
+		}
+		saved, err := d.Meals.Edit(r.Context(), userFrom(r.Context()).ID, meal)
 		var invalid *meals.InvalidError
 		switch {
 		case errors.As(err, &invalid):
@@ -226,6 +269,27 @@ func handleEditMeal(d Deps) http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "meal_not_found", "that meal does not exist")
 		case err != nil:
 			writeMealsInternal(d, w, "edit meal", err)
+		default:
+			writeJSON(w, http.StatusOK, newMealResponse(saved))
+		}
+	}
+}
+
+func handleRemoveItem(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		itemID, perr := strconv.ParseInt(r.PathValue("itemID"), 10, 64)
+		if perr != nil {
+			writeError(w, http.StatusNotFound, "item_not_found", "that item does not exist")
+			return
+		}
+		saved, err := d.Meals.RemoveItem(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), itemID)
+		switch {
+		case errors.Is(err, meals.ErrNotFound):
+			writeError(w, http.StatusNotFound, "item_not_found", "that item does not exist")
+		case errors.Is(err, meals.ErrLastItem):
+			writeError(w, http.StatusConflict, "last_item", "this is the last item: delete the whole meal instead")
+		case err != nil:
+			writeMealsInternal(d, w, "remove item", err)
 		default:
 			writeJSON(w, http.StatusOK, newMealResponse(saved))
 		}

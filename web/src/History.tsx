@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
+import { EditItems } from './EditItems'
 import { deleteMeal, getDay, getHistory, type DayTotals, type Meal, type Targets, type Today } from './api'
 import { weekOf } from './day'
 import { MealMacros, MealThumb } from './MealFacts'
@@ -155,7 +156,11 @@ function MealRow(p: RowProps) {
   if (p.editing) {
     return (
       <li>
-        <AddMeal meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
+        {m.items.length > 1 ? (
+          <EditItems meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
+        ) : (
+          <AddMeal meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
+        )}
       </li>
     )
   }
