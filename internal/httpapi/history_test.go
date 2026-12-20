@@ -90,7 +90,7 @@ func TestMeals_EditRefusesBadInputAndUnknownMeals(t *testing.T) {
 func TestMeals_DeleteRemovesMealItemsAndTotals(t *testing.T) {
 	a, c := loggedIn(t)
 	c.do("POST", "/api/meals", manualMeal(mealA, "Soto", "lunch", 300, 12))
-	c.do("POST", "/api/meals", manualMeal(mealB, "Teh", "snack", 50, 0))
+	c.do("POST", "/api/meals", manualMeal(mealB, "Kopi", "snack", 50, 0))
 
 	if resp, body := c.do("DELETE", "/api/meals/"+mealA, nil); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete = %d %s", resp.StatusCode, body)
