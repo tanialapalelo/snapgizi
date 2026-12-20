@@ -1,7 +1,7 @@
 // Thin wrappers around the Go API. Every call goes to a relative /api path, so
 // the same build works behind the Vite dev proxy and from the Go binary.
 
-import type { ScanItem, ScanReply } from './scan'
+import type { ScanItem, ScanReply } from './scanReply'
 
 /** Carbs and fat are grams with one decimal. */
 export type Targets = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
