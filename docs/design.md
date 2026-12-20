@@ -1,113 +1,133 @@
 # Snapgizi design
 
-How every screen looks. The Developer follows it when building a screen; the Reviewer checks UI changes against it. The tokens live in `web/src/index.css`; this file says what they mean and when to use them. If a rule here is wrong, change it in its own PR.
+How every screen looks. The tokens live as CSS custom properties in `web/src/index.css`; this file says what they mean and how to use them. Every UI change follows it, and the Reviewer checks against it.
 
-The direction was made with unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0.
+The direction is the maintainer's, built from a set of reference shots of friendly food and fitness apps (kept outside the repo). Only qualities were taken from them, never assets, art or branding. The working method (the five-line direction, the 4px grid, the copy rules, tabular numbers) comes from unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0.
 
-## 1. Direction: "Enamel plate"
+## 1. Direction: "Soft candy, Lilac ring"
 
-- **Product:** Snapgizi shows someone who eats everyday Indonesian food their calories, protein, carbs and fat for today, against their own targets, by snapping the plate instead of typing.
-- **Character:** calm, warm, matter-of-fact.
-- **World:** the white enamel plate with a navy rim that every warung and home kitchen has, on a table in daylight. That gives warm enamel neutrals for every surface and enamel navy as the one accent.
-- **Moments:** the only places with real colour. (1) Today's four nutrient bars, each in its own food tone. (2) The four suggested targets in onboarding, with the same tones. (3) Later, the meal photo on Check meal.
-- **Signature:** the **rim** and the **target tick**. The day's totals (and the targets being set) sit inside a plate with a thick navy rim. Every nutrient bar has a thin ink tick at 100% of its target; eating past it just runs the bar past the line, lighter, with "150 kcal over" in grey. The rim and the tick appear there and nowhere else.
+- **Product:** a photo-first calorie and protein tracker for one person's own meals, mostly Indonesian food, logged in a few taps.
+- **Character:** soft, playful, kind. It never scolds.
+- **World:** a sweet shop and a lunch plate: lilac and pink pastels, rounded shapes, candy that squashes when you press it.
+- **Moments:** the day's kcal ring with one big number, and the food itself (drawn plates now, meal thumbnails later).
+- **Signature:** the candy button: a pill with a solid lip under it that squashes when pressed. The primary action, and only it, looks like this.
+
+Expressive and colourful on purpose. Don't steer it back to minimal. Keep the craft: AA contrast, the 4px grid, one font family, tabular numbers.
 
 ## 2. Tokens
 
-Use the custom properties, never raw values. Need a value that is not here? Add a token in `web/src/index.css` in the same PR and say why.
-
 ### Colour
 
-| Token | Use |
-| --- | --- |
-| `--color-bg` | the page (the table) |
-| `--color-surface` | the plate, inputs |
-| `--color-raised` | bar tracks, a pressed or selected surface |
-| `--color-ink` | primary text, the target tick |
-| `--color-ink-2` | secondary text, ledes |
-| `--color-muted` | meta, captions, "why" lines, "over" amounts |
-| `--color-hairline`, `--color-hairline-strong` | dividers; input borders |
-| `--color-accent`, `--color-accent-hover`, `--color-on-accent` | the primary button, the rim, text links, focus ring |
-| `--color-kcal`, `--color-protein`, `--color-carbs`, `--color-fat` | the four nutrients: navy, tempe brown, rice-straw gold, coconut brown. Only on bars and target ticks |
-| `--color-error`, `--color-error-bg` | form errors (wrong password, server unreachable). Never for over target |
+| Token | Value | Use |
+|---|---|---|
+| `--color-bg` | `#fcf8ff` | page |
+| `--color-cap` | `#f3defc` | the lilac cap curving across the top of every screen |
+| `--color-surface` | `#ffffff` | cards, inputs, the ring's face |
+| `--color-chip` | `#f6ecfd` | soft pills: "250 kcal left", step labels |
+| `--color-track` | `#f0e6f8` | the empty part of rings and bars |
+| `--color-ink` | `#33184a` | primary text (12:1 or more on every surface) |
+| `--color-ink-2` | `#5a4470` | secondary text (5.6:1 or more, candy included) |
+| `--color-muted` | `#6f5c82` | meta, "why" lines (4.7:1 or more; never on candy) |
+| `--color-hairline` | `#eee3f7` | dividers, the welcome plate's shadow |
+| `--color-field` | `#9c84b6` | input borders (3.3:1 on white) |
+| `--color-candy` / `--color-candy-lip` | `#f8c4ec` / `#df98d2` | the candy button and its lip |
+| `--color-on-candy` | `#33184a` | text on candy |
+| `--color-focus` | `#9b5de5` | focus ring |
+| `--color-error` / `--color-error-bg` | `#9c2f55` / `#fde4ee` | form errors only. Never for over target |
 
-One accent. Navy marks the primary action on a screen, links, focus and the rim. Nothing else gets colour except the nutrient tones inside bars.
+The four nutrients each have a candy tone. They are fills (rings, bars, dots), never text.
+
+| Token | Value | |
+|---|---|---|
+| `--color-kcal` | `#9b5de5` | lilac |
+| `--color-protein` | `#ec6aa8` | pink |
+| `--color-carbs` | `#f0ae3c` | butter |
+| `--color-fat` | `#46b89a` | mint |
 
 ### Space (4px grid)
 
-`--space-1` 4 · `--space-2` 8 · `--space-3` 12 · `--space-4` 16 · `--space-5` 20 · `--space-6` 24 · `--space-8` 32 · `--space-10` 40 · `--space-12` 48 · `--space-16` 64
-
-- Inside a group (label to its input, rows of one list): 4 to 12.
-- Between groups (fields in a form, the plate and what follows): 20 to 24.
-- Between sections: 32 to 64. Page edges: `--space-5`.
+`--space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48, `-16` 64. Page edges 20, card padding 12 to 16, gaps between cards 8 to 12, between sections 32.
 
 ### Type
 
-One family: **Bricolage Grotesque** (variable, bundled with the app from `@fontsource-variable/bricolage-grotesque`, never loaded from Google).
+One family: **Nunito** (variable), bundled from Fontsource (`@fontsource-variable/nunito`), never loaded from Google. Numbers always use `tabular-nums`.
 
 | Token | Size | Use |
-| --- | --- | --- |
-| `--text-xs` | 13 | meta, "why" lines, "over" amounts |
-| `--text-sm` | 14 | labels, secondary text, nutrient rows |
-| `--text-md` | 16 | body, inputs (16 stops phones zooming in) |
-| `--text-lg` | 20 | the brand, editable figures |
-| `--text-xl` | 32 | page titles (`h1`, one per screen) |
-| `--text-figure` | 48 | the day's calories, once per screen |
+|---|---|---|
+| `--text-xs` | 12 | card labels, meta, "N g left" |
+| `--text-sm` | 14 | secondary text, field labels |
+| `--text-md` | 16 | body and inputs (16 stops phones zooming in) |
+| `--text-lg` | 20 | card figures, section titles, editable targets |
+| `--text-xl` | 28 | page titles |
+| `--text-hero` | 52 | the number in the ring, once per screen |
 
-Weights: `--weight-regular` 400 for text, `--weight-medium` 500 for labels and links, `--weight-strong` 600 for titles, buttons and figures. Nothing heavier. Numbers always use `font-variant-numeric: tabular-nums`.
+Weights: `--weight-regular` 400 for text, `--weight-bold` 700 for labels, buttons and links, `--weight-heavy` 800 for titles and figures. Nunito's rounded strokes carry the heavy weights softly. That is part of the look.
 
 ### Shape and size
 
 | Token | Value | Use |
-| --- | --- | --- |
-| `--radius-sm` | 6 | small tags |
-| `--radius-md` | 10 | inputs, alerts |
-| `--radius-lg` | 16 | cards inside a screen (meal rows, sheets) |
-| `--radius-plate` | 24 | the rimmed plate only |
-| `--radius-round` | 999 | the primary button, bars, the brand mark |
-| `--rim` | 4px navy | the plate only |
-| `--tap` | 44 | the smallest tappable height |
-| `--tap-primary` | 52 | the primary button |
-| `--column` | 440 | the app column; on wide screens it is centred |
+|---|---|---|
+| `--radius-sm` | 10 | small pills inside cards |
+| `--radius-md` | 18 | inputs, alerts |
+| `--radius-lg` | 24 | cards |
+| `--radius-xl` | 32 | photos, big illustrations |
+| `--radius-round` | 999 | buttons, chips, rings, bars, the nav |
+| `--lip` | 4 | the candy button's lip |
+| `--cap-height` / `--cap-curve` | 240 / 64 | the lilac cap (`.shell-tall` makes it 400, for log in) |
+| `--ring-size` / `--ring-stroke` | 248 / 22 | the kcal ring |
+| `--bar-height` | 8 | macro bars |
+| `--tap` / `--tap-primary` | 44 / 52 | smallest tappable thing / primary button and inputs |
+| `--column` | 440 | the app column, centred on wide screens |
 
 ### Motion
 
-One curve, `--ease`. `--dur-fast` (150 ms) for hover and press, `--dur-enter` (360 ms) for the one page entrance (fade and rise 8px). Animate only colour, opacity and transform. `prefers-reduced-motion` turns the entrance off.
+One curve, `--ease`. `--dur-fast` 120ms for feedback (the candy squash, border colours), `--dur-enter` 360ms for the page's one entrance (a short fade and rise). Reduced motion turns the entrance off.
 
 ## 3. Building blocks
 
-- **Page:** `<main className="shell">`, then an optional `<p className="step">` ("Step 1 of 2"), one `<h1>`, an optional `<p className="lede">`.
-- **Brand:** `<Brand />` (the plate mark and the name). Only on screens without a session.
-- **Form field:** `<label className="field">Label <input /></label>`. Short numbers side by side in `.field-row` (three columns).
-- **Primary button:** `className="button-primary"`, one per screen, full width.
-- **Quiet action:** `className="button-text"` (navy text, underlined, aligned with the column). Back, switch mode, log out, "+ Manual".
+- **Page:** `<main className="shell">`, then `<header className="page-head">` with an optional `.eyebrow` (the date) or `.step` ("Step 1 of 2"), one `<h1>`, and an optional `.lede`.
+- **Welcome:** `.shell.shell-tall` with `.welcome`: the drawn plate (`<PlateArt />` in `.welcome-plate`), "Snapgizi" as the `<h1>` and a lede. Only on screens without a session.
+- **Form field:** `<label className="field">Label <input /></label>`. Short numbers side by side in `.field-row`. Decimal numbers are `type="text" inputMode="decimal"` and read with `parseAmount`, which takes "62,5" or "62.5" (phones set to Indonesian type a comma).
+- **Candy button:** `className="button-primary"`, one per screen, full width.
+- **Quiet action:** `className="button-text"`, underlined ink text, centred in `.center` under a form. Back, switch mode, log out.
 - **Error:** `<p role="alert" className="alert">`.
-- **Plate:** `<section className="plate">`, with the rim. Only for the day's totals and the targets being set.
-- **Nutrient bar:** `<NutrientBar nutrient="protein" label="Protein" eaten={…} target={…} unit="g" />`, with `lead` for calories at the top of the plate. The maths is in `src/nutrients.ts` (`barGeometry`, `formatAmount`), tested on its own.
+- **Kcal ring:** `<KcalRing eaten={…} target={…} />`: the hero number, "of N kcal", and a pill with "N kcal left" or "N kcal over". Past the target the ring stays full and a thin, lighter outer arc shows the overflow (up to a quarter of the target).
+- **Macro card:** `<MacroCard macro="protein" label="Protein" eaten={…} target={…} />` in `.macros` (three across): a dot in the nutrient's tone, "63 / 113 g", "50 g left" or "7.9 g over", and a bar. Over target the bar is simply full.
+- **Card:** `.card`, white, `--radius-lg`. Onboarding targets are cards with a dot in the nutrient's tone.
+- **Empty state:** `.empty`, a card with the drawn plate and one plain line ("Nothing logged yet").
+- The maths and wording live in `src/nutrients.ts` (`progress`, `leftOrOver`, `formatAmount`, `parseAmount`) and the user's local day in `src/day.ts` (`formatDay`), each tested on its own.
 
 ## 4. Planned screens
 
-- **Today (ticket 03):** title "Today" and a lede with the count of meals; the plate with calories (`lead`), protein, carbs and fat bars; then the big "Snap meal" primary button, "+ Manual" as a quiet action and the weight chip; then meals grouped by slot as plain rows (name, portion in muted, kcal right-aligned). Over target: the bar runs past the tick, lighter, with "N kcal over" in muted text. Never red, never "failed", never a warning icon.
-- **Check meal (04, 05):** the photo is the moment (full column width, `--radius-lg`), then items as rows with their numbers, then at most two question chips (`--radius-round`, hairline border, navy border and `--color-raised` when chosen), the slot picker, then "Save" as the primary button. Uncertain items say so in muted text ("estimate"), not with an alert colour.
-- **History (06):** one row per day: the date, then kcal against target as a compact `NutrientBar` (no plate, no rim). Tap a day to see its meals as on Today.
-- **Settings (07):** plain fields like onboarding, targets editable in the same layout as onboarding step 2 (move `Target` out of `Onboarding.tsx` into its own file when Settings needs it), log out as a quiet action at the bottom.
+Built with their tickets, in this style:
+
+- **Week strip (with History, 06):** seven date circles above "Today", Mon to Sun, each a mini kcal ring for that day; today filled with candy pink. Tapping a day opens it. It ships when past days have data, not as decoration before.
+- **Floating nav (when there are two or more places to go):** a white pill floating above the bottom edge: Today, History, a big round candy **Scan** button in the centre, Manual, Settings. Line icons, one set, labels under them.
+- **Scan (04):** a dark plum screen (`--color-ink` as the background), the camera view inside four rounded candy viewfinder corners, "Fit the whole plate inside the corners", a big round candy shutter and a gallery button. While the AI reads: "Reading your plate" and a soft progress, never a spinner alone.
+- **Check meal (04, 05):** the photo is the moment (column width, `--radius-xl`); then the total kcal big with P/C/F dots beside it and a line "Today after this: 1510 of 1410 kcal, 100 kcal over"; the items as rows (name, portion in muted, kcal right); uncertain items get a small "estimate" chip, never an alert colour; at most two questions as round chips (chosen = candy with its lip); the meal-slot chips; then the candy Save.
+- **Meal rows (Today, History):** a white card per meal: the meal's thumbnail in a round frame (a drawn plate for manual entries), slot and time in muted, the name, P/C/F with their dots, and kcal right-aligned.
+- **History (06):** the week strip, then one card per day with a mini ring and the day's kcal against target; a day opens its meal rows.
+- **Settings (07):** plain fields like onboarding; targets as the same cards as onboarding step 2 (move `Target` out of `Onboarding.tsx` when Settings needs it); log out as a quiet action at the bottom.
+
+Not in v1, so not designed for: recipes, community, meal plans, water, heart rate, workouts (parked for v2), premium or upsell screens.
 
 ## 5. Do and don't
 
 Do:
-- Keep the chrome quiet: neutrals, hairlines, one navy accent. Let the bars and the photo carry the colour.
+- Let colour mean something: lilac is kcal, pink protein, butter carbs, mint fat, everywhere.
+- Say what is left or over in plain words: "100 g protein left", "150 kcal over". Use `leftOrOver`.
 - Use sentence case and plain words. Titles name the place ("Today", "Your targets"), not a greeting.
-- Show numbers one way: kcal as whole numbers without a thousands separator (`1560`); grams with one decimal only when needed and a point (`142.5`, `113`). Use `formatAmount`.
+- Show numbers one way: kcal whole, no thousands separator (`1410`); grams with one decimal only when needed, with a point (`142.5`, `113`). Use `formatAmount`.
+- Draw food simply and in code (flat SVG plates, a few shapes), in the candy palette.
 - Give every tappable thing at least `--tap` height, a real `<button>` or `<label>`, and the visible focus ring.
 - Check every screen at 412px (no sideways scroll) and 1280px (the column stays centred).
 
-Don't (unslop's slop signs):
-- No gradients between hues, gradient text, glows, coloured shadows, blobs or glass.
-- No red or warning colours for over target, and no "you failed", "oops" or "!" anywhere.
-- No emoji in the interface, no sparkles, no "New" or "AI" badges.
-- No uppercase labels with wide tracking, no weights above 600, no italic for emphasis.
-- No trailing period on titles, labels, buttons or one-line ledes; sentences of a paragraph keep theirs.
-- No new font, accent colour or radius without adding a token here first.
-- No pills for everything: only the primary button, bars, chips and the brand mark are round.
-- No looping animation, bounce, `transition: all`, or hover that moves things.
-- No second rim or tick anywhere else: they mean "your day against your targets".
+Don't:
+- No red, warning icons or "you failed" for over target. Over is the same lilac, lighter, with the word "over".
+- No neon, glows, glass, gradients between hues, or gradient text. Pastels are flat.
+- No stock avatars, stock food photos or emoji in the interface. Food is drawn, or it is the user's own meal thumbnail.
+- No second candy button on a screen, and nothing else with a lip.
+- No uppercase labels with wide tracking, no italic for emphasis, no second font.
+- No "!" anywhere, and no trailing period on titles, labels, buttons or one-line ledes.
+- No new colour, size or radius without adding a token here and in `index.css` first.
+- No looping animation, bounce, `transition: all`, or hover that moves things. The squash on press is the only movement besides the entrance.
