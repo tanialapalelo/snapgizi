@@ -24,14 +24,14 @@ type label struct {
 	proteinG float64
 }
 
-// run is one scan of one photo; err is set when the call or parsing failed.
+// run is one scan of one meal; err is set when the call or parsing failed.
 type run struct {
 	result scanResult
 	cost   float64
 	err    error
 }
 
-// cell is all runs of one photo with one model.
+// cell is all runs of one meal (photo is its name: the file name or the subfolder name) with one model.
 type cell struct {
 	photo string
 	model string
@@ -189,12 +189,12 @@ func writeRecognitionCSV(path string, cells []cell) error {
 }
 
 // saveRaw keeps the raw API body of a run, so good ones can become fixtures.
-func saveRaw(dir, model, photo string, n int, raw []byte) error {
+func saveRaw(dir, model, stem string, n int, raw []byte) error {
 	d := filepath.Join(dir, "raw", model)
 	if err := os.MkdirAll(d, 0o750); err != nil {
 		return fmt.Errorf("create raw dir: %w", err)
 	}
-	name := fmt.Sprintf("%s-run%d.json", strings.TrimSuffix(photo, filepath.Ext(photo)), n)
+	name := fmt.Sprintf("%s-run%d.json", stem, n)
 	if err := os.WriteFile(filepath.Join(d, name), indent(raw), 0o600); err != nil {
 		return fmt.Errorf("write raw response: %w", err)
 	}
