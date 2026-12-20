@@ -50,7 +50,7 @@ The Reviewer agent checks every PR against this file (axis 1: "does it follow th
 
 ## 6. Security and privacy
 - The repo is public. **No secrets, keys, tokens, real emails or meal photos** in code, tests, fixtures, logs or PR text.
-- Photos live in memory only and are discarded after the single AI call.
+- Photos live in memory only and are discarded after the single AI call. Only the meal's thumbnail is kept: about 200 px, JPEG, re-encoded from the pixels so no EXIF or GPS metadata survives, served only to its owner (spec section 5). Never log it.
 - All `/api/*` routes except auth and health require a session.
 - Cookies: `HttpOnly`, `Secure`, `SameSite=Lax`.
 - Validate every input at the handler (sizes, ranges, enums). Cap request body sizes (photos included).

@@ -44,7 +44,7 @@ New feature code goes in its own package under `internal/` (e.g. `internal/meals
 ## Rules that are never broken
 - **Tests first** at the agreed seams: handler-level tests through HTTP against **real Postgres** (`testdb.New(t)`); only the Claude client is faked, with recorded fixtures. Frontend logic with Vitest + Testing Library.
 - **No secrets anywhere in git.** The repo is public. Config comes from environment variables only. Never print env vars in logs or CI output.
-- **Meal photos are never stored**: not on disk, not in the database, not in logs. Memory only, discarded after the AI call.
+- **Full meal photos are never stored**: not on disk, not in the database, not in logs. Memory only, discarded after the AI call. The one exception is the meal's small thumbnail (~200 px JPEG, re-encoded so no EXIF or GPS survives; spec section 5).
 - **No floats for stored nutrition numbers.** kcal are integers; grams are integer tenths (or `numeric`).
 - **Migrations are append-only.** Never edit a merged migration; add the next number.
 - **Days are the user's local days** (their timezone, default `Asia/Jakarta`), never UTC days.
