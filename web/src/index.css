@@ -1066,6 +1066,17 @@ button.slot-empty {
 
 /* ---------- Check meal ---------- */
 
+/* One column with room between the photo, totals, items, questions and Save. */
+.shell.check {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+}
+
+.check .page-head {
+  margin-bottom: 0;
+}
+
 .check-photo {
   display: block;
   width: 100%;
@@ -1090,7 +1101,7 @@ button.slot-empty {
 
 .check-items {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1105,6 +1116,10 @@ button.slot-empty {
   border-radius: var(--radius-md);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
+}
+
+.check-items li > span:last-child {
+  white-space: nowrap;
 }
 
 .check-items small {
@@ -1125,21 +1140,22 @@ button.slot-empty {
 
 .question {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .question legend {
-  padding: 0 0 var(--space-2);
+  padding: 0 0 var(--space-3);
   font-weight: var(--weight-bold);
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .chip {
