@@ -253,12 +253,14 @@ func handleEditMeal(d Deps) http.HandlerFunc {
 			Nutrition: meals.Nutrition{
 				Kcal: req.Kcal, ProteinTenths: tenths(req.ProteinG),
 				CarbsTenths: optionalTenths(req.CarbsG), FatTenths: optionalTenths(req.FatG),
+				KeepCarbs: req.CarbsG == nil, KeepFat: req.FatG == nil,
 			},
 		}
 		for _, it := range req.Items {
 			meal.Items = append(meal.Items, meals.Item{ID: it.ID, Name: it.Name, Nutrition: meals.Nutrition{
 				Kcal: it.Kcal, ProteinTenths: tenths(it.ProteinG),
 				CarbsTenths: optionalTenths(it.CarbsG), FatTenths: optionalTenths(it.FatG),
+				KeepCarbs: it.CarbsG == nil, KeepFat: it.FatG == nil,
 			}})
 		}
 		saved, err := d.Meals.Edit(r.Context(), userFrom(r.Context()).ID, meal)

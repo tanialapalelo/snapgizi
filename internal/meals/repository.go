@@ -148,9 +148,10 @@ func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error
 	for _, it := range items {
 		n := it.Nutrition
 		tag, err := tx.Exec(ctx,
-			`UPDATE meal_items SET name = $3, kcal = $4, protein_g = $5::numeric / 10, carbs_g = $6::numeric / 10, fat_g = $7::numeric / 10
+			`UPDATE meal_items SET name = $3, kcal = $4, protein_g = $5::numeric / 10, carbs_g = CASE WHEN $8 THEN carbs_g ELSE $6::numeric / 10 END,
+			                       fat_g = CASE WHEN $9 THEN fat_g ELSE $7::numeric / 10 END
 			  WHERE id = $1 AND meal_id = $2`,
-			it.ID, m.ID, it.Name, n.Kcal, n.ProteinTenths, n.CarbsTenths, n.FatTenths)
+			it.ID, m.ID, it.Name, n.Kcal, n.ProteinTenths, n.CarbsTenths, n.FatTenths, n.KeepCarbs, n.KeepFat)
 		if err != nil {
 			return Meal{}, fmt.Errorf("update item: %w", err)
 		}

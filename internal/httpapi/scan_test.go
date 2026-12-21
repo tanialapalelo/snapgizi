@@ -497,3 +497,35 @@ func TestMeals_DeleteRemovesTheStoredThumbnail(t *testing.T) {
 		t.Errorf("stored thumbnails after delete = %d, want 0", n)
 	}
 }
+
+func TestMeals_EditOmittingCarbsAndFatKeepsStoredValues(t *testing.T) {
+	_, c := loggedIn(t)
+	before, _ := savedThreeItemMeal(t, c)
+
+	// Only name, kcal and protein: carbs and fat are left out, as the edit form may do.
+	edit := map[string]any{"slot": "lunch", "items": []map[string]any{
+		{"id": before.Items[1].ID, "name": "Es kopi susu", "kcal": 150, "protein_g": 3},
+	}}
+	resp, body := c.do("PUT", "/api/meals/"+mealA, edit)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("edit = %d %s", resp.StatusCode, body)
+	}
+	var after mealJSON
+	if err := json.Unmarshal([]byte(body), &after); err != nil {
+		t.Fatal(err)
+	}
+	got, was := after.Items[1], before.Items[1]
+	if got.Kcal != 150 || got.ProteinG != 3 || got.CarbsG != was.CarbsG || got.FatG != was.FatG {
+		t.Errorf("edited item = %+v, want kcal 150, protein 3 and carbs %v, fat %v kept", got, was.CarbsG, was.FatG)
+	}
+	if was.CarbsG == 0 && was.FatG == 0 {
+		t.Fatal("fixture has no carbs or fat, so this test proves nothing")
+	}
+
+	// The same for a single-item meal edited without items.
+	c.do("POST", "/api/meals", map[string]any{"id": mealB, "name": "Roti", "slot": "snack", "kcal": 200, "protein_g": 5, "carbs_g": 30, "fat_g": 6})
+	resp, body = c.do("PUT", "/api/meals/"+mealB, map[string]any{"name": "Roti bakar", "slot": "snack", "kcal": 210, "protein_g": 5})
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"carbs_g":30`) || !strings.Contains(body, `"fat_g":6`) {
+		t.Errorf("single-item edit = %d %s, want carbs 30 and fat 6 kept", resp.StatusCode, body)
+	}
+}
