@@ -19,6 +19,7 @@ Rules:
 - For each item give a short portion description, kcal (whole number) and protein, carbs and fat in grams.
 - Set "uncertain" to true when you are guessing: hidden ingredients, unclear portion, unclear food.
 - Ask at most 2 questions, and only about things that change the total a lot: cooking oil, santan (coconut milk), portion size, number of pieces, sauce or sambal. Ask nothing if the photo is clear enough.
+- Write the question text and option labels in English, even when the food is Indonesian. The names of the items stay in the language of the food.
 - Every question has 2 to 4 options. Each option carries its own adjustments (changes to items), so the app can update the numbers without asking you again. The first option is your best guess and has no adjustments.
 - If the photos are not food or are unreadable, return no items and explain in "note".
 - If a nutrition facts label is readable in any photo, use its printed numbers (per serving or per 100 g) instead of estimating, and set "uncertain" to false for those items. Then ask about the amount eaten (for example 1 serving, half a pack, the whole pack), with options whose adjustments scale the numbers.`
