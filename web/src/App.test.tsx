@@ -27,13 +27,13 @@ describe('App', () => {
   })
 
   it('shows the login form without a session', async () => {
-    mockApi({ 'GET /api/me': { status: 401, body: { error: 'unauthorized', message: 'log in first' } } })
+    mockApi({ 'GET /api/auth/session': { status: 200, body: { user: null } } })
     render(<App />)
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
   })
 
   it('shows Today at 0 / target with a session', async () => {
-    mockApi({ 'GET /api/me': { status: 200, body: me }, 'GET /api/today': { status: 200, body: emptyDay } })
+    mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: emptyDay } })
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     expect(screen.getByText('a@example.com')).toBeInTheDocument()
@@ -45,7 +45,7 @@ describe('App', () => {
 
   it('shows the nav on Today and Settings, and hides it on Scan and Add meal', async () => {
     mockApi({
-      'GET /api/me': { status: 200, body: me },
+      'GET /api/auth/session': { status: 200, body: { user: me } },
       'GET /api/today': { status: 200, body: emptyDay },
       'GET /api/weight': { status: 200, body: { weights: [] } },
     })
@@ -69,7 +69,7 @@ describe('App', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (path: string) => {
-        if (path === '/api/me') return Response.json(me)
+        if (path === '/api/auth/session') return Response.json({ user: me })
         if (path === '/api/history') return Response.json({ days: [] })
         if (path === '/api/today') return Response.json(++todayCalls === 1 ? emptyDay : eaten)
         throw new TypeError('network')
@@ -88,7 +88,7 @@ describe('App', () => {
   })
 
   it('shows four slot rows on an empty day, and a tap opens Add meal on that slot', async () => {
-    mockApi({ 'GET /api/me': { status: 200, body: me }, 'GET /api/today': { status: 200, body: emptyDay } })
+    mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: emptyDay } })
     const user = userEvent.setup()
     render(<App />)
     await screen.findByRole('heading', { name: 'Today' })
@@ -103,7 +103,7 @@ describe('App', () => {
   it('counts the meals in a pill and shows each under its slot with the slot kcal', async () => {
     const meal = (id: string, slot: string, kcal: number) => ({ id, slot, name: id, kcal, protein_g: 1, carbs_g: 1, fat_g: 1, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, items: [] })
     const day = { date: '2026-12-19', totals: { kcal: 900, protein_g: 3, carbs_g: 3, fat_g: 3 }, meals: [meal('a', 'breakfast', 300), meal('b', 'lunch', 400), meal('c', 'lunch', 200)] }
-    mockApi({ 'GET /api/me': { status: 200, body: me }, 'GET /api/today': { status: 200, body: day } })
+    mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: day } })
     render(<App />)
     expect(await screen.findByText('3 meals today')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Breakfast' })).toHaveTextContent('300 kcal')
@@ -114,7 +114,7 @@ describe('App', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T05:00:00Z') }) // Sunday in Jakarta
     const thursday = { date: '2026-12-17', totals: { kcal: 300, protein_g: 10, carbs_g: 40, fat_g: 8 }, meals: [] }
     mockApi({
-      'GET /api/me': { status: 200, body: me },
+      'GET /api/auth/session': { status: 200, body: { user: me } },
       'GET /api/today': { status: 200, body: { ...emptyDay, date: '2026-12-20' } },
       'GET /api/history': { status: 200, body: { days: [{ date: '2026-12-17', meals: 1, totals: thursday.totals }] } },
       'GET /api/days/2026-12-17': { status: 200, body: thursday },
@@ -132,7 +132,7 @@ describe('App', () => {
 
   it('has no nav on the Scan screen', async () => {
     mockApi({
-      'GET /api/me': { status: 200, body: me },
+      'GET /api/auth/session': { status: 200, body: { user: me } },
       'GET /api/today': { status: 200, body: emptyDay },
       'GET /api/weight': { status: 200, body: { weights: [] } },
     })
@@ -145,7 +145,7 @@ describe('App', () => {
 
   it('onboards: suggests targets, lets me edit them, saves and lands on Today', async () => {
     const fetchMock = mockApi({
-      'GET /api/me': { status: 200, body: { ...me, targets: null } },
+      'GET /api/auth/session': { status: 200, body: { user: { ...me, targets: null } } },
       'POST /api/targets/suggest': {
         status: 200,
         body: {
@@ -199,7 +199,7 @@ describe('App', () => {
 
   it('logs in and then logs out', async () => {
     const fetchMock = mockApi({
-      'GET /api/me': { status: 401, body: { error: 'unauthorized', message: 'log in first' } },
+      'GET /api/auth/session': { status: 200, body: { user: null } },
       'POST /api/auth/login': { status: 200, body: me },
       'POST /api/auth/logout': { status: 204 },
     })
@@ -220,7 +220,7 @@ describe('App', () => {
 
   it('sends a login without targets to onboarding, not Today', async () => {
     mockApi({
-      'GET /api/me': { status: 401, body: { error: 'unauthorized', message: 'log in first' } },
+      'GET /api/auth/session': { status: 200, body: { user: null } },
       'POST /api/auth/login': { status: 200, body: { ...me, targets: null } },
     })
     const user = userEvent.setup()
@@ -234,7 +234,7 @@ describe('App', () => {
 
   it('shows the server message when sign-up is refused', async () => {
     mockApi({
-      'GET /api/me': { status: 401, body: { error: 'unauthorized', message: 'log in first' } },
+      'GET /api/auth/session': { status: 200, body: { user: null } },
       'POST /api/auth/signup': {
         status: 403,
         body: { error: 'not_invited', message: 'this email is not on the invite list' },
@@ -260,7 +260,7 @@ describe('App', () => {
     let saved = false
     const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
       const key = `${init?.method ?? 'GET'} ${path}`
-      if (key === 'GET /api/me') return Response.json(me)
+      if (key === 'GET /api/auth/session') return Response.json({ user: me })
       if (key === 'GET /api/today') {
         return Response.json(
           saved
@@ -308,7 +308,7 @@ describe('App', () => {
       'fetch',
       vi.fn(async (path: string, init?: RequestInit) => {
         const key = `${init?.method ?? 'GET'} ${path}`
-        if (key === 'GET /api/me') return Response.json(me)
+        if (key === 'GET /api/auth/session') return Response.json({ user: me })
         if (key === 'GET /api/today') return Response.json(emptyDay)
         if (key === 'POST /api/meals') {
           ids.push(JSON.parse(String(init?.body)).id)

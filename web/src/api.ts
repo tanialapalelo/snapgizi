@@ -53,12 +53,9 @@ function postJSON(path: string, body: unknown): Promise<Response> {
 
 /** The logged-in user, or null when there is no valid session. */
 export async function getMe(signal?: AbortSignal): Promise<User | null> {
-  try {
-    return (await (await request('/api/me', { signal })).json()) as User
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return null
-    throw err
-  }
+  // Always 200 ({"user": null} when logged out): a 401 here would print a
+  // console error on every page load before login.
+  return ((await (await request('/api/auth/session', { signal })).json()) as { user: User | null }).user
 }
 
 export async function signUp(email: string, password: string): Promise<User> {
