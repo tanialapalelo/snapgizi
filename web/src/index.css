@@ -45,6 +45,7 @@
   /* Type: Fraunces Soft for titles and big figures, Figtree for everything else. */
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-2xs: 11px; /* nav labels */
   --text-xs: 12px; /* card labels, meta */
   --text-sm: 14px; /* secondary text, field labels */
   --text-md: 16px; /* body, inputs (16 stops phones zooming in) */
@@ -80,6 +81,10 @@
   --chip-icon: 32px; /* the round chip behind a nutrient or slot icon */
   --nav-height: 64px; /* the floating nav pill */
   --nav-scan: 68px; /* the round Scan button, rising above the pill */
+  --nav-rise: 28px; /* how far the Scan button rises above the pill */
+  --column-side: 420px; /* Today's left column on wide screens */
+  --thumb-large: 400px; /* the thumbnail dialog's image width */
+  --dialog-max-height: 70dvh; /* the thumbnail dialog's image height */
   --rail: 96px; /* the nav as a left rail from 960px up */
   --thumb: 56px; /* the round meal thumbnail in a meal row */
   --week-ring: 36px; /* a day's mini ring in the week strip; 48px in History */
@@ -421,6 +426,8 @@ select:focus-visible {
   font-size: var(--text-hero);
   font-weight: var(--weight-heavy);
   line-height: 1;
+  min-width: 4ch; /* Fraunces may lack tabular figures: hold the width */
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -576,7 +583,8 @@ select:focus-visible {
   font-weight: var(--weight-bold);
 }
 
-.slot li span:last-child {
+.slot li > span:last-child:not(.row-actions),
+.slot li > .meal-kcal {
   font-weight: var(--weight-regular);
   color: var(--color-ink-2);
   font-variant-numeric: tabular-nums;
@@ -656,16 +664,37 @@ select:focus-visible {
 
 .slot li.meal-row {
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
-.meal-row > span:last-of-type {
+.slot li.meal-row > .meal-main {
+  flex: 1 1 0;
+}
+
+/* Edit and Delete: apart, each at least --tap high. Full row under the meal. */
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+}
+
+.row-actions .button-text {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
+.meal-row > .meal-kcal {
   margin-left: auto;
   white-space: nowrap;
 }
 
 .meal-thumb {
   flex: none;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
   display: grid;
   width: 48px;
   height: 48px;
@@ -901,4 +930,154 @@ h1,
   display: grid;
   justify-items: start;
   gap: var(--space-2);
+}
+
+/* ---------- Thumbnail dialog ---------- */
+
+.thumb-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-ink);
+}
+
+.thumb-dialog img {
+  width: min(100%, var(--thumb-large));
+  max-height: var(--dialog-max-height);
+  object-fit: contain;
+  border-radius: var(--radius-xl);
+}
+
+.thumb-close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-5);
+  font-weight: var(--weight-bold);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-round);
+}
+
+/* ---------- Floating nav, and the left rail from 960px ---------- */
+
+.nav {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: var(--space-4);
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  width: min(calc(100% - 2 * var(--space-5)), var(--column));
+  height: var(--nav-height);
+  background: var(--color-surface);
+  border-radius: var(--radius-round);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+
+.nav-item {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  color: var(--color-ink);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-round);
+}
+
+.nav-item[aria-current='page'] svg {
+  color: var(--color-kcal);
+}
+
+.nav-scan {
+  flex: none;
+  width: var(--nav-scan);
+  height: var(--nav-scan);
+  transform: translateY(calc(-1 * var(--nav-rise))); /* rises above the pill */
+  color: var(--color-on-candy);
+  background: var(--color-candy);
+  box-shadow: 0 var(--lip) 0 var(--color-candy-lip);
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.nav-scan:active {
+  transform: translateY(calc(var(--lip) - var(--nav-rise)));
+  box-shadow: 0 0 0 var(--color-candy-lip);
+}
+
+/* Room so the nav never covers the content. */
+body:has(.nav) .shell {
+  padding-bottom: calc(var(--nav-height) + var(--space-4) + var(--space-10));
+}
+
+@media (min-width: 960px) {
+  body:has(.nav) {
+    padding-left: calc(var(--rail) + 2 * var(--space-5));
+  }
+
+  .nav {
+    top: var(--space-5);
+    left: var(--space-5);
+    bottom: auto;
+    transform: none;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    width: var(--rail);
+    height: auto;
+    padding: var(--space-4) var(--space-2);
+    border-radius: var(--radius-xl);
+  }
+
+  .nav-item {
+    flex: none;
+    width: 100%;
+    min-height: var(--nav-height);
+  }
+
+  .nav-scan {
+    order: -1;
+    transform: none;
+    margin-bottom: var(--space-2);
+  }
+
+  .nav-scan:active {
+    transform: translateY(var(--lip));
+  }
+
+  body:has(.nav) .shell {
+    padding-bottom: var(--space-16);
+  }
+
+  .shell-wide {
+    max-width: calc(var(--column-wide) + 2 * var(--space-5));
+  }
+
+  .today-grid {
+    display: grid;
+    grid-template-columns: var(--column-side) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+}
+
+.today-side {
+  display: grid;
+  gap: var(--space-4);
 }

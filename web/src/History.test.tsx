@@ -64,4 +64,35 @@ describe('History', () => {
     expect(put?.[0]).toBe(`/api/meals/${meal.id}`)
     expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ id: meal.id, name: 'Soto ayam', kcal: 300 })
   })
+
+  it('tells its parent while a meal is being edited, so the nav can hide', async () => {
+    mockApi()
+    const onEditing = vi.fn()
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} onEditing={onEditing} />)
+    await user.click(await screen.findByRole('button', { name: '2026-12-19' }))
+    await screen.findByText('Soto')
+    expect(onEditing).toHaveBeenLastCalledWith(false)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(onEditing).toHaveBeenLastCalledWith(true)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onEditing).toHaveBeenLastCalledWith(false)
+  })
+
+  it('opens a meal thumbnail larger and closes it again', async () => {
+    mockApi()
+    const withThumb = { ...meal, has_thumbnail: true }
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', totals: dayBody.totals }] }))
+      return new Response(JSON.stringify({ ...dayBody, meals: [withThumb] }))
+    }))
+    const user = await openDay()
+    await user.click(screen.getByRole('button', { name: 'Show photo of Soto' }))
+    const dialog = screen.getByRole('dialog', { name: 'Soto' })
+    expect(within(dialog).getByRole('img', { name: 'Soto' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show photo of Soto' })).toHaveFocus()
+    expect(screen.getByText('Soto')).toBeInTheDocument()
+  })
 })

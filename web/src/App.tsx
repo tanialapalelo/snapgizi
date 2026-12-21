@@ -5,6 +5,7 @@ import { formatDay } from './day'
 import { KcalRing } from './KcalRing'
 import { MacroCard } from './MacroCard'
 import { MealMacros, MealThumb } from './MealFacts'
+import { Nav, type Place } from './Nav'
 import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
@@ -80,6 +81,22 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [scanning, setScanning] = useState(false)
   const [history, setHistory] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [editingMeal, setEditingMeal] = useState(false)
+
+  // Meals or the timezone may have changed on another screen, so every move
+  // through the nav asks the server for Today again.
+  function reload() {
+    getToday().then(setDay).catch(() => setFailed(true))
+  }
+
+  function go(place: Place) {
+    setScanning(place === 'scan')
+    setHistory(place === 'history')
+    setSettings(place === 'settings')
+    setAdding(place === 'manual')
+    if (place === 'today') reload()
+  }
+  const current: Place = settings ? 'settings' : history ? 'history' : 'today'
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -96,7 +113,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   function saved() {
     setAdding(false)
     setScanning(false)
-    getToday().then(setDay).catch(() => setFailed(true))
+    reload()
   }
 
   async function leave() {
@@ -108,93 +125,104 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   }
   if (settings) {
     return (
-      <Settings
-        timezone={user.timezone}
-        targets={targets}
-        onTargets={onTargets}
-        // The days moved with the timezone, so Today loads again when it comes back.
-        onTimezone={onTimezone}
-        onBack={() => { setSettings(false); saved() }}
-        onLogOut={() => void leave()}
-      />
+      <>
+        <Settings
+          timezone={user.timezone}
+          targets={targets}
+          onTargets={onTargets}
+          // The days moved with the timezone, so Today loads again when it comes back.
+          onTimezone={onTimezone}
+          onBack={() => { setSettings(false); saved() }}
+          onLogOut={() => void leave()}
+        />
+        <Nav current={current} onGo={go} />
+      </>
     )
   }
   if (history) {
-    return <History timezone={user.timezone} targets={targets} onBack={() => { setHistory(false); saved() }} />
+    return (
+      <>
+        <History
+          timezone={user.timezone}
+          targets={targets}
+          onBack={() => { setHistory(false); saved() }}
+          onEditing={setEditingMeal}
+        />
+        {!editingMeal && <Nav current={current} onGo={go} />}
+      </>
+    )
   }
   const totals = day?.totals ?? noMeals
   const groups = groupBySlot(day?.meals ?? [])
   return (
-    <main className="shell">
-      <header className="page-head">
-        <p className="eyebrow">{formatDay(new Date(), user.timezone)}</p>
-        <h1>Today</h1>
-      </header>
-      <KcalRing eaten={totals.kcal} target={targets.kcal} />
-      <div className="macros">
-        <MacroCard macro="protein" label="Protein" eaten={totals.protein_g} target={targets.protein_g} />
-        <MacroCard macro="carbs" label="Carbs" eaten={totals.carbs_g} target={targets.carbs_g} />
-        <MacroCard macro="fat" label="Fat" eaten={totals.fat_g} target={targets.fat_g} />
-      </div>
-      {failed && (
-        <p role="alert" className="alert">
-          Today could not be loaded. Reload to try again.
-        </p>
-      )}
-      <button type="button" className="button-primary" onClick={() => setScanning(true)}>
-        Snap meal
-      </button>
-      <div className="center">
-        <WeightChip />
-      </div>
-      <section aria-labelledby="meals-title">
-        <div className="section-head">
-          <h2 id="meals-title">Meals</h2>
-          {!adding && (
-            <button type="button" className="button-text" onClick={() => setAdding(true)}>
-              + Add manually
-            </button>
-          )}
-        </div>
-        {adding && <AddMeal onSaved={saved} onCancel={() => setAdding(false)} />}
-        {day && groups.length === 0 && !adding && (
-          <p className="empty">
-            <PlateArt />
-            Nothing logged yet
-          </p>
-        )}
-        {groups.map((g) => (
-          <section key={g.slot} aria-label={g.label} className="slot">
-            <h3>{g.label}</h3>
-            <ul>
-              {g.meals.map((m) => (
-                <li key={m.id} className="meal-row">
-                  <MealThumb meal={m} />
-                  <span className="meal-main">
-                    <span>{m.name}</span>
-                    <MealMacros meal={m} />
-                  </span>
-                  <span>{m.kcal} kcal</span>
-                </li>
-              ))}
-            </ul>
+    <>
+      <main className="shell shell-wide">
+        <header className="page-head">
+          <p className="eyebrow">{formatDay(new Date(), user.timezone)}</p>
+          <h1>Today</h1>
+        </header>
+        <div className="today-grid">
+          <div className="today-side">
+            <KcalRing eaten={totals.kcal} target={targets.kcal} />
+            <div className="macros">
+              <MacroCard macro="protein" label="Protein" eaten={totals.protein_g} target={targets.protein_g} />
+              <MacroCard macro="carbs" label="Carbs" eaten={totals.carbs_g} target={targets.carbs_g} />
+              <MacroCard macro="fat" label="Fat" eaten={totals.fat_g} target={targets.fat_g} />
+            </div>
+            {failed && (
+              <p role="alert" className="alert">
+                Today could not be loaded. Reload to try again.
+              </p>
+            )}
+            <div className="center">
+              <WeightChip />
+            </div>
+          </div>
+          <section aria-labelledby="meals-title" className="today-meals">
+            <div className="section-head">
+              <h2 id="meals-title">Meals</h2>
+              {!adding && (
+                <button type="button" className="button-text" onClick={() => setAdding(true)}>
+                  + Add manually
+                </button>
+              )}
+            </div>
+            {adding && <AddMeal onSaved={saved} onCancel={() => setAdding(false)} />}
+            {day && groups.length === 0 && !adding && (
+              <p className="empty">
+                <PlateArt />
+                Nothing logged yet
+              </p>
+            )}
+            {groups.map((g) => (
+              <section key={g.slot} aria-label={g.label} className="slot">
+                <h3>{g.label}</h3>
+                <ul>
+                  {g.meals.map((m) => (
+                    <li key={m.id} className="meal-row">
+                      <MealThumb meal={m} />
+                      <span className="meal-main">
+                        <span>{m.name}</span>
+                        <MealMacros meal={m} />
+                      </span>
+                      <span className="meal-kcal">{m.kcal} kcal</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </section>
-        ))}
-      </section>
-      <footer className="account">
-        <p>
-          Logged in as <span>{user.email}</span>
-        </p>
-        <button type="button" className="button-text" onClick={() => setHistory(true)}>
-          History
-        </button>
-        <button type="button" className="button-text" onClick={() => setSettings(true)}>
-          Settings
-        </button>
-        <button type="button" className="button-text" onClick={() => void leave()}>
-          Log out
-        </button>
-      </footer>
-    </main>
+        </div>
+        <footer className="account">
+          <p>
+            Logged in as <span>{user.email}</span>
+          </p>
+          <button type="button" className="button-text" onClick={() => void leave()}>
+            Log out
+          </button>
+        </footer>
+      </main>
+      {!adding && <Nav current={current} onGo={go} />}
+    </>
   )
 }

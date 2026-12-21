@@ -6,11 +6,17 @@ import { weekOf } from './day'
 import { MealMacros, MealThumb } from './MealFacts'
 import { groupBySlot } from './meals'
 
-type Props = { timezone: string; targets: Targets; onBack: () => void }
+type Props = {
+  timezone: string
+  targets: Targets
+  onBack: () => void
+  /** called with true while a meal is being edited (the nav hides then) */
+  onEditing?: (editing: boolean) => void
+}
 
 // History: this week as a strip, then every past day with its totals. A day
 // opens to its meals, which can be edited or deleted.
-export function History({ timezone, targets, onBack }: Props) {
+export function History({ timezone, targets, onBack, onEditing }: Props) {
   const [days, setDays] = useState<DayTotals[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
@@ -27,11 +33,11 @@ export function History({ timezone, targets, onBack }: Props) {
     return () => ctrl.abort()
   }, [open])
 
-  if (open !== null) return <DayView date={open} onBack={() => setOpen(null)} />
+  if (open !== null) return <DayView date={open} onBack={() => setOpen(null)} onEditing={onEditing} />
 
   const withData = new Set((days ?? []).map((d) => d.date))
   return (
-    <main className="shell">
+    <main className="shell shell-wide">
       <header className="page-head">
         <button type="button" className="button-text" onClick={onBack}>
           ← Today
@@ -68,10 +74,15 @@ export function History({ timezone, targets, onBack }: Props) {
   )
 }
 
-function DayView({ date, onBack }: { date: string; onBack: () => void }) {
+function DayView({ date, onBack, onEditing }: { date: string; onBack: () => void; onEditing?: (editing: boolean) => void }) {
   const [day, setDay] = useState<Today | null>(null)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+
+  useEffect(() => {
+    onEditing?.(editing !== null)
+    return () => onEditing?.(false)
+  }, [editing, onEditing])
   const [confirming, setConfirming] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
 
@@ -97,7 +108,7 @@ function DayView({ date, onBack }: { date: string; onBack: () => void }) {
   }
 
   return (
-    <main className="shell">
+    <main className="shell shell-wide">
       <header className="page-head">
         <button type="button" className="button-text" onClick={onBack}>
           ← History
@@ -171,10 +182,10 @@ function MealRow(p: RowProps) {
         <span>{m.name}</span>
         <MealMacros meal={m} />
       </span>
-      <span>{m.kcal} kcal</span>
+      <span className="meal-kcal">{m.kcal} kcal</span>
       {p.confirming ? (
-        <span role="alertdialog" aria-label={`Delete ${m.name}?`}>
-          Delete {m.name}?
+        <span role="alertdialog" aria-label={`Delete ${m.name}?`} className="row-actions">
+          <span>Delete {m.name}?</span>
           <button type="button" className="button-text" onClick={p.onDelete}>
             Yes, delete
           </button>
@@ -183,7 +194,7 @@ function MealRow(p: RowProps) {
           </button>
         </span>
       ) : (
-        <span>
+        <span className="row-actions">
           <button type="button" className="button-text" onClick={p.onEdit}>
             Edit
           </button>
