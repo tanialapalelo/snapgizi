@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Cookie, X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
+import { formatTime } from './day'
+import { slots } from './meals'
 import { formatAmount } from './nutrients'
-import { PlateArt } from './PlateArt'
 
-// The picture of a meal row: the scan's thumbnail, or the drawn plate for
-// meals typed in by hand.
+// The picture of a meal row: the scan's thumbnail, or a round chip with a
+// cookie for meals typed in by hand.
 export function MealThumb({ meal }: { meal: Meal }) {
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
@@ -19,14 +20,14 @@ export function MealThumb({ meal }: { meal: Meal }) {
   if (!meal.has_thumbnail) {
     return (
       <span className="meal-thumb">
-        <PlateArt />
+        <Cookie size={24} strokeWidth={2} aria-hidden="true" />
       </span>
     )
   }
   return (
     <>
       <button ref={opener} type="button" className="meal-thumb" aria-label={`Show photo of ${meal.name}`} onClick={() => setOpen(true)}>
-        <img src={thumbnailUrl(meal.id)} alt="" width={48} height={48} loading="lazy" />
+        <img src={thumbnailUrl(meal.id)} alt="" width={56} height={56} loading="lazy" />
       </button>
       {open && (
         <div
@@ -68,5 +69,24 @@ export function MealMacros({ meal }: { meal: Meal }) {
         </span>
       ))}
     </span>
+  )
+}
+
+// The inside of a meal row: thumbnail, "Slot · time" over the name and P/C/F,
+// and the kcal on the right.
+export function MealRowBody({ meal, timezone }: { meal: Meal; timezone: string }) {
+  const slot = slots.find((s) => s.slot === meal.slot)?.label ?? meal.slot
+  return (
+    <>
+      <MealThumb meal={meal} />
+      <span className="meal-main">
+        <span className="meal-when">
+          {slot} · {formatTime(meal.eaten_at, timezone)}
+        </span>
+        <span className="meal-name">{meal.name}</span>
+        <MealMacros meal={meal} />
+      </span>
+      <span className="meal-kcal">{meal.kcal} kcal</span>
+    </>
   )
 }

@@ -3,14 +3,14 @@ import { addMeal, ApiError, updateMeal, type Meal, type Slot } from './api'
 import { slots, slotForHour } from './meals'
 import { parseAmount } from './nutrients'
 
-type Props = { onSaved: () => void; onCancel: () => void; /** a meal to edit; leave out to add a new one */ meal?: Meal }
+type Props = { onSaved: () => void; onCancel: () => void; /** a meal to edit; leave out to add a new one */ meal?: Meal; /** the slot a new meal starts on (default: by the hour) */ slot?: Slot }
 
 // Typing a meal in by hand: name, calories, protein, and carbs and fat if you
 // know them. The id is made once per form, so a retry after a failed save
 // cannot create a second meal.
-export function AddMeal({ onSaved, onCancel, meal }: Props) {
+export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
   const [id] = useState(() => meal?.id ?? crypto.randomUUID())
-  const [slot, setSlot] = useState<Slot>(() => meal?.slot ?? slotForHour(new Date().getHours()))
+  const [slot, setSlot] = useState<Slot>(() => meal?.slot ?? startSlot ?? slotForHour(new Date().getHours()))
   const [name, setName] = useState(meal?.name ?? '')
   const [kcal, setKcal] = useState(meal ? String(meal.kcal) : '')
   const [protein, setProtein] = useState(meal ? String(meal.protein_g) : '')

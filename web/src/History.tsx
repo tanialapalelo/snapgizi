@@ -1,25 +1,31 @@
 import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
+import { DayRing } from './DayRing'
 import { EditItems } from './EditItems'
 import { deleteMeal, getDay, getHistory, type DayTotals, type Meal, type Targets, type Today } from './api'
-import { weekOf } from './day'
-import { MealMacros, MealThumb } from './MealFacts'
-import { groupBySlot } from './meals'
+import { dayNumber, formatDate, weekdayName } from './day'
+import { filters, rangeFor, summarize, type HistoryFilter } from './historyView'
+import { MealRowBody } from './MealFacts'
+import { formatAmount } from './nutrients'
+import { SlotSections } from './SlotSections'
 
 type Props = {
   timezone: string
   targets: Targets
+  /** a day (YYYY-MM-DD) to open straight away, from Today's week strip */
+  openDate?: string
   onBack: () => void
   /** called with true while a meal is being edited (the nav hides then) */
   onEditing?: (editing: boolean) => void
 }
 
-// History: this week as a strip, then every past day with its totals. A day
-// opens to its meals, which can be edited or deleted.
-export function History({ timezone, targets, onBack, onEditing }: Props) {
+// History: filter chips, the average a day, then one row per day with meals.
+// A day opens to its slot sections, where meals can be edited or deleted.
+export function History({ timezone, targets, openDate, onBack, onEditing }: Props) {
   const [days, setDays] = useState<DayTotals[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(openDate ?? null)
+  const [filter, setFilter] = useState<HistoryFilter>('this-week')
 
   useEffect(() => {
     if (open !== null) return
@@ -33,9 +39,10 @@ export function History({ timezone, targets, onBack, onEditing }: Props) {
     return () => ctrl.abort()
   }, [open])
 
-  if (open !== null) return <DayView date={open} onBack={() => setOpen(null)} onEditing={onEditing} />
+  if (open !== null) return <DayView date={open} timezone={timezone} onBack={() => setOpen(null)} onEditing={onEditing} />
 
-  const withData = new Set((days ?? []).map((d) => d.date))
+  const summary = summarize(days ?? [], rangeFor(filter, new Date(), timezone), targets.kcal)
+  const period = filters.find((f) => f.filter === filter)?.label.toLowerCase() ?? ''
   return (
     <main className="shell shell-wide">
       <header className="page-head">
@@ -44,37 +51,59 @@ export function History({ timezone, targets, onBack, onEditing }: Props) {
         </button>
         <h1>History</h1>
       </header>
-      <nav aria-label="This week" className="week-strip">
-        {weekOf(new Date(), timezone).map((d) => (
-          <button key={d.date} type="button" className={withData.has(d.date) ? 'week-day has-data' : 'week-day'} onClick={() => setOpen(d.date)} aria-label={d.label}>
-            <span>{d.weekday}</span>
-            <span>{d.day}</span>
+      <div role="group" aria-label="Period" className="chips">
+        {filters.map((f) => (
+          <button key={f.filter} type="button" className="chip" aria-pressed={filter === f.filter} onClick={() => setFilter(f.filter)}>
+            {f.label}
           </button>
         ))}
-      </nav>
+      </div>
       {failed && (
         <p role="alert" className="alert">
           History could not be loaded. Reload to try again.
         </p>
       )}
-      {days && days.length === 0 && <p className="empty">No days yet</p>}
+      {days && (
+        <section aria-label="Average" className="card history-average">
+          {summary.average === null ? (
+            <p className="history-line">No meals {period}</p>
+          ) : (
+            <>
+              <p className="history-figure">{summary.average} kcal a day</p>
+              <p className="history-line">
+                average {period}, {summary.percent}% of target
+              </p>
+            </>
+          )}
+        </section>
+      )}
       <ul className="day-list">
-        {(days ?? []).map((d) => (
-          <li key={d.date} className="card">
-            <button type="button" className="button-text" onClick={() => setOpen(d.date)}>
-              {d.date}
-            </button>
-            <span>
-              {d.totals.kcal} of {targets.kcal} kcal
-            </span>
-          </li>
-        ))}
+        {summary.days.map((d) => {
+          const over = d.totals.kcal > targets.kcal
+          return (
+            <li key={d.date}>
+              <button type="button" className="day-row" aria-label={formatDate(d.date)} onClick={() => setOpen(d.date)}>
+                <DayRing eaten={d.totals.kcal} target={targets.kcal} label={dayNumber(d.date)} size="large" />
+                <span className="day-main">
+                  <span className="day-weekday">{weekdayName(d.date)}</span>
+                  <span className="day-meals">{d.meals === 1 ? '1 meal' : `${d.meals} meals`}</span>
+                </span>
+                <span className="day-kcal">
+                  <span className="day-eaten">{d.totals.kcal} kcal</span>
+                  <span className="day-of">
+                    of {formatAmount(targets.kcal)} kcal{over ? ', over' : ''}
+                  </span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </main>
   )
 }
 
-function DayView({ date, onBack, onEditing }: { date: string; onBack: () => void; onEditing?: (editing: boolean) => void }) {
+function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone: string; onBack: () => void; onEditing?: (editing: boolean) => void }) {
   const [day, setDay] = useState<Today | null>(null)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -113,7 +142,7 @@ function DayView({ date, onBack, onEditing }: { date: string; onBack: () => void
         <button type="button" className="button-text" onClick={onBack}>
           ← History
         </button>
-        <h1>{date}</h1>
+        <h1>{formatDate(date)}</h1>
         {day && <p className="eyebrow">{day.totals.kcal} kcal · {day.totals.protein_g} g protein</p>}
       </header>
       {failed && (
@@ -121,37 +150,35 @@ function DayView({ date, onBack, onEditing }: { date: string; onBack: () => void
           Something went wrong. Reload to try again.
         </p>
       )}
-      {day && day.meals.length === 0 && <p className="empty">Nothing logged this day</p>}
-      {groupBySlot(day?.meals ?? []).map((g) => (
-        <section key={g.slot} aria-label={g.label} className="slot">
-          <h3>{g.label}</h3>
-          <ul>
-            {g.meals.map((m) => (
-              <MealRow
-                key={m.id}
-                meal={m}
-                editing={editing === m.id}
-                confirming={confirming === m.id}
-                onEdit={() => setEditing(m.id)}
-                onEdited={() => {
-                  setEditing(null)
-                  setVersion((v) => v + 1)
-                }}
-                onCancelEdit={() => setEditing(null)}
-                onAskDelete={() => setConfirming(m.id)}
-                onCancelDelete={() => setConfirming(null)}
-                onDelete={() => void remove(m.id)}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <SlotSections
+        meals={day?.meals ?? []}
+        timezone={timezone}
+        renderMeal={(m) => (
+          <MealRow
+            key={m.id}
+            meal={m}
+            timezone={timezone}
+            editing={editing === m.id}
+            confirming={confirming === m.id}
+            onEdit={() => setEditing(m.id)}
+            onEdited={() => {
+              setEditing(null)
+              setVersion((v) => v + 1)
+            }}
+            onCancelEdit={() => setEditing(null)}
+            onAskDelete={() => setConfirming(m.id)}
+            onCancelDelete={() => setConfirming(null)}
+            onDelete={() => void remove(m.id)}
+          />
+        )}
+      />
     </main>
   )
 }
 
 type RowProps = {
   meal: Meal
+  timezone: string
   editing: boolean
   confirming: boolean
   onEdit: () => void
@@ -177,12 +204,7 @@ function MealRow(p: RowProps) {
   }
   return (
     <li className="meal-row">
-      <MealThumb meal={m} />
-      <span className="meal-main">
-        <span>{m.name}</span>
-        <MealMacros meal={m} />
-      </span>
-      <span className="meal-kcal">{m.kcal} kcal</span>
+      <MealRowBody meal={m} timezone={p.timezone} />
       {p.confirming ? (
         <span role="alertdialog" aria-label={`Delete ${m.name}?`} className="row-actions">
           <span>Delete {m.name}?</span>

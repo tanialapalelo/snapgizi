@@ -7,11 +7,12 @@ export const slots: { slot: Slot; label: string }[] = [
   { slot: 'snack', label: 'Snack' },
 ]
 
-/** Meals grouped by slot in the order of the day; slots with no meals are left out. */
-export function groupBySlot(meals: Meal[]): { slot: Slot; label: string; meals: Meal[] }[] {
-  return slots
-    .map((s) => ({ ...s, meals: meals.filter((m) => m.slot === s.slot) }))
-    .filter((g) => g.meals.length > 0)
+/** All four slots in the order of the day, each with its meals (maybe none) and their kcal. */
+export function bySlot(meals: Meal[]): { slot: Slot; label: string; meals: Meal[]; kcal: number }[] {
+  return slots.map((s) => {
+    const inSlot = meals.filter((m) => m.slot === s.slot)
+    return { ...s, meals: inSlot, kcal: inSlot.reduce((sum, m) => sum + m.kcal, 0) }
+  })
 }
 
 /** The slot a meal probably belongs to at this hour (0 to 23, local time). */

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { formatAmount, leftOrOver, progress } from './nutrients'
 
 // Drawn in a 248 box: the ring sits inside, leaving room for the thin outer
@@ -21,7 +22,16 @@ export function KcalRing({ eaten, target }: Props) {
         <circle className="ring-face" cx={mid} cy={mid} r={R} />
         <circle className="ring-track" cx={mid} cy={mid} r={R} strokeWidth={STROKE} />
         {share > 0 && (
-          <circle className="ring-fill" cx={mid} cy={mid} r={R} strokeWidth={STROKE} strokeDasharray={`${share * C} ${C}`} />
+          <circle
+            className="ring-fill ring-draw"
+            cx={mid}
+            cy={mid}
+            r={R}
+            strokeWidth={STROKE}
+            strokeDasharray={`${share * C} ${C}`}
+            // The arc draws itself in from nothing: the keyframes start from this offset.
+            style={{ '--arc': share * C } as CSSProperties}
+          />
         )}
         {over > 0 && (
           <circle className="ring-over" cx={mid} cy={mid} r={R_OVER} strokeWidth={5} strokeDasharray={`${over * C_OVER} ${C_OVER}`} />
