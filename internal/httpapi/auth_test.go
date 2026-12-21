@@ -370,3 +370,27 @@ func TestClientIP_BehindProxy(t *testing.T) {
 		t.Errorf("status = %d, want 401 (different address)", resp.StatusCode)
 	}
 }
+
+// The page asks who is logged in on every load. Without a session that must
+// be a 200, because the browser prints every 4xx to the console as an error.
+func TestSession_AnswersWithoutAnErrorStatus(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+
+	resp, body := c.do("GET", "/api/auth/session", nil)
+	if resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != `{"user":null}` {
+		t.Fatalf("session without a cookie = %d %s, want 200 {\"user\":null}", resp.StatusCode, body)
+	}
+
+	c.session = &http.Cookie{Name: "session", Value: "not-a-real-token"}
+	if resp, body = c.do("GET", "/api/auth/session", nil); resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != `{"user":null}` {
+		t.Errorf("session with a stale cookie = %d %s, want 200 {\"user\":null}", resp.StatusCode, body)
+	}
+
+	c.session = nil
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+	resp, body = c.do("GET", "/api/auth/session", nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"user":{`) || !strings.Contains(body, invited) {
+		t.Errorf("session after sign-up = %d %s, want the user", resp.StatusCode, body)
+	}
+}

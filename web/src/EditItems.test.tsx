@@ -46,21 +46,45 @@ describe('EditItems', () => {
     expect(onSaved).toHaveBeenCalled()
   })
 
-  it('removes one item, and asks before deleting the meal when the last one goes', async () => {
+  it('removes an item only when Save meal is pressed, and asks before deleting the meal when the last one goes', async () => {
     const fetchMock = mockApi()
     const onSaved = vi.fn()
     const user = userEvent.setup()
     render(<EditItems meal={{ ...meal, items: [item(1, 'A', 10), item(2, 'B', 20)] }} onSaved={onSaved} onCancel={() => undefined} />)
 
     await user.click(screen.getByRole('button', { name: 'Remove item 1' }))
-    expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}/items/1`, { method: 'DELETE' })
+    expect(fetchMock).not.toHaveBeenCalled()
     expect(await screen.findByLabelText('Item 1')).toHaveValue('B')
     expect(screen.queryByLabelText('Item 2')).not.toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}/items/1`, { method: 'DELETE' })
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the meal unchanged when Cancel follows a removal', async () => {
+    const fetchMock = mockApi()
+    const onCancel = vi.fn()
+    const user = userEvent.setup()
+    render(<EditItems meal={{ ...meal, items: [item(1, 'A', 10), item(2, 'B', 20)] }} onSaved={() => undefined} onCancel={onCancel} />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove item 1' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(onCancel).toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('asks before deleting the meal when the last item goes', async () => {
+    const fetchMock = mockApi()
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    render(<EditItems meal={{ ...meal, items: [item(1, 'A', 10)] }} onSaved={onSaved} onCancel={() => undefined} />)
+
     await user.click(screen.getByRole('button', { name: 'Remove item 1' }))
     expect(screen.getByRole('alertdialog', { name: 'Delete the whole meal?' })).toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalledWith(`/api/meals/${meal.id}/items/2`, expect.anything())
-    expect(fetchMock).not.toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
+    expect(fetchMock).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Yes, delete the meal' }))
     expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })

@@ -19,7 +19,7 @@ const targets = { kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3 }
 const emptyDay = { date: '2026-12-19', totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }, meals: [] }
 const me = { email: 'a@example.com', timezone: 'Asia/Jakarta', targets }
 const base = {
-  'GET /api/me': { status: 200, body: me },
+  'GET /api/auth/session': { status: 200, body: { user: me } },
   'GET /api/today': { status: 200, body: emptyDay },
   'GET /api/weight': { status: 200, body: { date: '2026-12-19', weight_kg: null } },
 }

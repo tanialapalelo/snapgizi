@@ -58,6 +58,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/auth/signup", handleSignUp(d))
 	mux.HandleFunc("POST /api/auth/login", handleLogin(d))
 	mux.HandleFunc("POST /api/auth/logout", handleLogout(d))
+	mux.HandleFunc("GET /api/auth/session", handleSession(d))
 	mux.HandleFunc("GET /api/me", handleMe(d))
 	mux.HandleFunc("POST /api/targets/suggest", handleSuggestTargets(d))
 	mux.HandleFunc("PUT /api/profile", handleSaveProfile(d))

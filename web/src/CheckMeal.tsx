@@ -33,7 +33,7 @@ export function CheckMeal({ reply, onSaved, onBack }: Props) {
   }
 
   return (
-    <main className="shell">
+    <main className="shell check">
       <header className="page-head">
         <button type="button" className="button-text" onClick={onBack}>
           ← Photos

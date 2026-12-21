@@ -120,6 +120,7 @@ func ParseResponse(raw []byte) (Result, error) {
 	if err := json.Unmarshal(payload, &generic); err != nil {
 		return Result{}, fmt.Errorf("parse meal: %w", err)
 	}
+	capQuestions(generic)
 	if err := validateSchema(generic, scanSchema, "meal"); err != nil {
 		return Result{}, fmt.Errorf("meal does not match the schema: %w", err)
 	}
@@ -127,5 +128,20 @@ func ParseResponse(raw []byte) (Result, error) {
 	if err := json.Unmarshal(payload, &result); err != nil {
 		return Result{}, fmt.Errorf("parse meal: %w", err)
 	}
+	if len(result.Questions) > 2 {
+		result.Questions = result.Questions[:2]
+	}
 	return result, nil
+}
+
+// capQuestions keeps the first 2 questions of a reply that has more: the model
+// sometimes over-asks, and the user is better served by 2 than by a failure.
+func capQuestions(decoded any) {
+	obj, ok := decoded.(map[string]any)
+	if !ok {
+		return
+	}
+	if qs, ok := obj["questions"].([]any); ok && len(qs) > 2 {
+		obj["questions"] = qs[:2]
+	}
 }

@@ -139,6 +139,35 @@ func handleMe(d Deps) http.HandlerFunc {
 	}
 }
 
+// handleSession says who is logged in, or {"user": null}, always with 200:
+// the page asks on every load, and a 401 there shows up as a console error.
+// It sits under /api/auth/, so requireSession lets it through and it reads the
+// cookie itself.
+func handleSession(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"user": nil})
+			return
+		}
+		user, err := d.Auth.UserForToken(r.Context(), c.Value)
+		if errors.Is(err, auth.ErrNoSession) {
+			writeJSON(w, http.StatusOK, map[string]any{"user": nil})
+			return
+		}
+		if err == nil {
+			if resp, rerr := userWithTargets(r.Context(), d, user); rerr == nil {
+				writeJSON(w, http.StatusOK, map[string]any{"user": resp})
+				return
+			} else {
+				err = rerr
+			}
+		}
+		d.Logger.Error("session lookup failed", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+	}
+}
+
 type userKey struct{}
 
 func userFrom(ctx context.Context) auth.User {

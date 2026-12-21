@@ -48,6 +48,10 @@ type Nutrition struct {
 	ProteinTenths int
 	CarbsTenths   int
 	FatTenths     int
+	// KeepCarbs and KeepFat only matter when editing: the request left the
+	// value out, so the stored one stays instead of becoming 0.
+	KeepCarbs bool
+	KeepFat   bool
 }
 
 // Item is one food or drink of a scanned meal.

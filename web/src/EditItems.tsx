@@ -12,12 +12,14 @@ function draftOf(it: MealItem): Draft {
 }
 
 // Editing a meal with several items (any scanned meal): every item is listed,
-// only the changed ones are sent, and one item can be removed. Removing the
+// only the changed ones are sent, and items can be removed (nothing is deleted until Save meal). Removing the
 // last one asks to delete the whole meal, never leaves an empty meal.
 export function EditItems({ meal, onSaved, onCancel }: Props) {
   const [slot, setSlot] = useState<Slot>(meal.slot)
   const [drafts, setDrafts] = useState<Draft[]>(() => meal.items.map(draftOf))
-  const [original, setOriginal] = useState<Draft[]>(() => meal.items.map(draftOf))
+  // Items are only taken out of the form here; the server hears about it on Save meal.
+  const [original] = useState<Draft[]>(() => meal.items.map(draftOf))
+  const [removed, setRemoved] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [askDeleteMeal, setAskDeleteMeal] = useState(false)
@@ -28,7 +30,7 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const changed = drafts.filter((d, i) => JSON.stringify(d) !== JSON.stringify(original[i]))
+    const changed = drafts.filter((d) => JSON.stringify(d) !== JSON.stringify(original.find((o) => o.id === d.id)))
     const items = []
     for (const d of changed) {
       const k = parseAmount(d.kcal)
@@ -44,6 +46,10 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
     setBusy(true)
     setError('')
     try {
+      for (const id of removed) {
+        await removeMealItem(meal.id, id)
+        setRemoved((r) => r.filter((x) => x !== id)) // a retry after a failed save must not delete twice
+      }
       await updateMealItems(meal.id, slot, items)
       onSaved()
     } catch (err) {
@@ -52,17 +58,9 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
     }
   }
 
-  async function remove(id: number) {
-    setBusy(true)
-    setError('')
-    try {
-      await removeMealItem(meal.id, id)
-      setDrafts((ds) => ds.filter((d) => d.id !== id))
-      setOriginal((ds) => ds.filter((d) => d.id !== id))
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'The server is not reachable')
-    }
-    setBusy(false)
+  function remove(id: number) {
+    setDrafts((ds) => ds.filter((d) => d.id !== id))
+    setRemoved((r) => [...r, id])
   }
 
   async function removeMeal() {
@@ -118,7 +116,7 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
             type="button"
             className="button-text"
             disabled={busy}
-            onClick={() => (drafts.length === 1 ? setAskDeleteMeal(true) : void remove(d.id))}
+            onClick={() => (drafts.length === 1 ? setAskDeleteMeal(true) : remove(d.id))}
           >
             Remove item {i + 1}
           </button>
