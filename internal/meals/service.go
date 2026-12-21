@@ -80,6 +80,8 @@ type Day struct {
 	Date   string // YYYY-MM-DD in the user's timezone
 	Totals Nutrition
 	Meals  []Meal
+	// MealCount is how many meals the day has; History fills it without the meals.
+	MealCount int
 }
 
 // Service owns the meal rules.
