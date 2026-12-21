@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
@@ -22,6 +22,7 @@ const me = { email: 'a@example.com', timezone: 'Asia/Jakarta', targets }
 
 describe('App', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
@@ -84,6 +85,49 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Today' }))
 
     expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent(/^300\s*of 2040 kcal/)
+  })
+
+  it('shows four slot rows on an empty day, and a tap opens Add meal on that slot', async () => {
+    mockApi({ 'GET /api/me': { status: 200, body: me }, 'GET /api/today': { status: 200, body: emptyDay } })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Today' })
+    expect(screen.queryByText(/meals? today/)).not.toBeInTheDocument()
+    for (const name of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
+      expect(screen.getByRole('button', { name: new RegExp(name) })).toBeInTheDocument()
+    }
+    await user.click(screen.getByRole('button', { name: /Dinner/ }))
+    expect(screen.getByLabelText('Slot')).toHaveValue('dinner')
+  })
+
+  it('counts the meals in a pill and shows each under its slot with the slot kcal', async () => {
+    const meal = (id: string, slot: string, kcal: number) => ({ id, slot, name: id, kcal, protein_g: 1, carbs_g: 1, fat_g: 1, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, items: [] })
+    const day = { date: '2026-12-19', totals: { kcal: 900, protein_g: 3, carbs_g: 3, fat_g: 3 }, meals: [meal('a', 'breakfast', 300), meal('b', 'lunch', 400), meal('c', 'lunch', 200)] }
+    mockApi({ 'GET /api/me': { status: 200, body: me }, 'GET /api/today': { status: 200, body: day } })
+    render(<App />)
+    expect(await screen.findByText('3 meals today')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Breakfast' })).toHaveTextContent('300 kcal')
+    expect(screen.getByRole('region', { name: 'Lunch' })).toHaveTextContent('600 kcal')
+  })
+
+  it('marks today in the week strip and opens the tapped day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T05:00:00Z') }) // Sunday in Jakarta
+    const thursday = { date: '2026-12-17', totals: { kcal: 300, protein_g: 10, carbs_g: 40, fat_g: 8 }, meals: [] }
+    mockApi({
+      'GET /api/me': { status: 200, body: me },
+      'GET /api/today': { status: 200, body: { ...emptyDay, date: '2026-12-20' } },
+      'GET /api/history': { status: 200, body: { days: [{ date: '2026-12-17', meals: 1, totals: thursday.totals }] } },
+      'GET /api/days/2026-12-17': { status: 200, body: thursday },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Today' })
+    const strip = screen.getByRole('group', { name: 'This week' })
+    expect(within(strip).getAllByRole('button')).toHaveLength(7)
+    expect(within(strip).getByRole('button', { current: 'date' })).toHaveAccessibleName('Sunday 20 December, today')
+
+    await user.click(within(strip).getByRole('button', { name: 'Thursday 17 December' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Thursday 17 December' })).toBeInTheDocument()
   })
 
   it('has no nav on the Scan screen', async () => {

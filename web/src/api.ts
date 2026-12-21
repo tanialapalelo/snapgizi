@@ -148,7 +148,7 @@ export function thumbnailUrl(mealId: string): string {
   return `/api/meals/${mealId}/thumbnail`
 }
 
-export type DayTotals = { date: string; totals: Nutrition }
+export type DayTotals = { date: string; totals: Nutrition; meals: number }
 
 /** Past days that have meals, newest first, with totals. */
 export async function getHistory(signal?: AbortSignal): Promise<DayTotals[]> {

@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import type { Meal } from './api'
-import { groupBySlot, slotForHour } from './meals'
+import { bySlot, slotForHour } from './meals'
 
 const meal = (id: string, slot: Meal['slot']): Meal => ({
   id, slot, name: id, kcal: 1, protein_g: 1, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, items: [],
 })
 
-describe('groupBySlot', () => {
-  it('orders slots by the day, keeps meal order and drops empty slots', () => {
-    const groups = groupBySlot([meal('a', 'snack'), meal('b', 'breakfast'), meal('c', 'snack')])
+describe('bySlot', () => {
+  it('always lists the four slots in the order of the day, keeping meal order', () => {
+    const groups = bySlot([meal('a', 'snack'), meal('b', 'breakfast'), meal('c', 'snack')])
     expect(groups.map((g) => [g.label, g.meals.map((m) => m.id)])).toEqual([
       ['Breakfast', ['b']],
+      ['Lunch', []],
+      ['Dinner', []],
       ['Snack', ['a', 'c']],
     ])
+  })
+
+  it('adds up to the day total: the slots kcal sum to every meal kcal', () => {
+    const at = (id: string, slot: Meal['slot'], kcal: number): Meal => ({ ...meal(id, slot), kcal })
+    const groups = bySlot([at('a', 'breakfast', 350), at('b', 'lunch', 620), at('c', 'lunch', 180), at('d', 'snack', 95)])
+    expect(groups.map((g) => g.kcal)).toEqual([350, 800, 0, 95])
+    expect(groups.reduce((sum, g) => sum + g.kcal, 0)).toBe(1245)
   })
 })
 

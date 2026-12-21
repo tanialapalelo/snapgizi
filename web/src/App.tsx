@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
 import { AuthForm } from './AuthForm'
-import { formatDay } from './day'
+import { Cookie } from 'lucide-react'
+import { formatDay, localDate, weekOf } from './day'
 import { KcalRing } from './KcalRing'
 import { MacroCard } from './MacroCard'
-import { MealMacros, MealThumb } from './MealFacts'
 import { Nav, type Place } from './Nav'
 import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { Settings } from './Settings'
 import { WeightChip } from './WeightChip'
-import { PlateArt } from './PlateArt'
-import { getMe, getToday, logOut, type Targets, type Today as TodayData, type User } from './api'
-import { groupBySlot } from './meals'
+import { SlotSections } from './SlotSections'
+import { WeekStrip } from './WeekStrip'
+import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
 
@@ -77,9 +77,13 @@ type TodayProps = {
 function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [day, setDay] = useState<TodayData | null>(null)
   const [failed, setFailed] = useState(false)
-  const [adding, setAdding] = useState(false)
+  // adding a meal by hand; `slot` is the slot row that was tapped, if any
+  const [adding, setAdding] = useState<{ slot?: Slot } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [history, setHistory] = useState(false)
+  // a day the week strip opened straight into History
+  const [openDate, setOpenDate] = useState<string | undefined>(undefined)
+  const [past, setPast] = useState<DayTotals[]>([])
   const [settings, setSettings] = useState(false)
   const [editingMeal, setEditingMeal] = useState(false)
 
@@ -93,7 +97,8 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     setScanning(place === 'scan')
     setHistory(place === 'history')
     setSettings(place === 'settings')
-    setAdding(place === 'manual')
+    setAdding(place === 'manual' ? {} : null)
+    setOpenDate(undefined)
     if (place === 'today') reload()
   }
   const current: Place = settings ? 'settings' : history ? 'history' : 'today'
@@ -109,9 +114,17 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     return () => ctrl.abort()
   }, [])
 
+  // The week strip's rings come from the days with meals; they follow Today.
+  useEffect(() => {
+    if (!day) return
+    const ctrl = new AbortController()
+    getHistory(ctrl.signal).then(setPast).catch(() => undefined) // without them the rings are just empty
+    return () => ctrl.abort()
+  }, [day])
+
   // The saved meal is already counted by the server, so reload the day.
   function saved() {
-    setAdding(false)
+    setAdding(null)
     setScanning(false)
     reload()
   }
@@ -145,6 +158,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
         <History
           timezone={user.timezone}
           targets={targets}
+          openDate={openDate}
           onBack={() => { setHistory(false); saved() }}
           onEditing={setEditingMeal}
         />
@@ -153,14 +167,36 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     )
   }
   const totals = day?.totals ?? noMeals
-  const groups = groupBySlot(day?.meals ?? [])
+  const meals = day?.meals ?? []
+  const now = new Date()
+  const eaten = Object.fromEntries(past.map((d) => [d.date, d.totals.kcal]))
+  const todayDate = localDate(now, user.timezone)
+  eaten[todayDate] = totals.kcal
   return (
     <>
       <main className="shell shell-wide">
         <header className="page-head">
-          <p className="eyebrow">{formatDay(new Date(), user.timezone)}</p>
-          <h1>Today</h1>
+          <p className="eyebrow">{formatDay(now, user.timezone)}</p>
+          <div className="title-row">
+            <h1>Today</h1>
+            {meals.length > 0 && (
+              <p className="count-pill">
+                <Cookie size={18} strokeWidth={2} aria-hidden="true" />
+                {meals.length === 1 ? '1 meal today' : `${meals.length} meals today`}
+              </p>
+            )}
+          </div>
         </header>
+        <WeekStrip
+          week={weekOf(now, user.timezone)}
+          eaten={eaten}
+          target={targets.kcal}
+          today={todayDate}
+          onOpen={(date) => {
+            setOpenDate(date)
+            setHistory(true)
+          }}
+        />
         <div className="today-grid">
           <div className="today-side">
             <KcalRing eaten={totals.kcal} target={targets.kcal} />
@@ -182,35 +218,13 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
             <div className="section-head">
               <h2 id="meals-title">Meals</h2>
               {!adding && (
-                <button type="button" className="button-text" onClick={() => setAdding(true)}>
+                <button type="button" className="button-text" onClick={() => setAdding({})}>
                   + Add manually
                 </button>
               )}
             </div>
-            {adding && <AddMeal onSaved={saved} onCancel={() => setAdding(false)} />}
-            {day && groups.length === 0 && !adding && (
-              <p className="empty">
-                <PlateArt />
-                Nothing logged yet
-              </p>
-            )}
-            {groups.map((g) => (
-              <section key={g.slot} aria-label={g.label} className="slot">
-                <h3>{g.label}</h3>
-                <ul>
-                  {g.meals.map((m) => (
-                    <li key={m.id} className="meal-row">
-                      <MealThumb meal={m} />
-                      <span className="meal-main">
-                        <span>{m.name}</span>
-                        <MealMacros meal={m} />
-                      </span>
-                      <span className="meal-kcal">{m.kcal} kcal</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+            {adding && <AddMeal key={adding.slot ?? "any"} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
+            <SlotSections meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })} />
           </section>
         </div>
         <footer className="account">

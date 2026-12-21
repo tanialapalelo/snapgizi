@@ -204,6 +204,7 @@ func handleToday(d Deps) http.HandlerFunc {
 type dayTotalsResponse struct {
 	Date   string            `json:"date"`
 	Totals nutritionResponse `json:"totals"`
+	Meals  int               `json:"meals"`
 }
 
 func handleHistory(d Deps) http.HandlerFunc {
@@ -216,7 +217,7 @@ func handleHistory(d Deps) http.HandlerFunc {
 		}
 		resp := make([]dayTotalsResponse, 0, len(days))
 		for _, day := range days {
-			resp = append(resp, dayTotalsResponse{Date: day.Date, Totals: newNutritionResponse(day.Totals)})
+			resp = append(resp, dayTotalsResponse{Date: day.Date, Totals: newNutritionResponse(day.Totals), Meals: day.MealCount})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"days": resp})
 	}

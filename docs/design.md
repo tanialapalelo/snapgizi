@@ -89,11 +89,11 @@ Weights: `--weight-regular` 400 for text, `--weight-bold` 700 for labels, button
 | `--nav-height` / `--nav-scan` | 64 / 68 | the floating nav pill / the round Scan button that rises above it |
 | `--rail` | 96 | the nav as a left rail from 960px up |
 | `--thumb` | 56 | the round meal thumbnail in a meal row |
-| `--week-ring` | 36 | a day's mini ring in the week strip (48 in History) |
+| `--week-ring` / `--day-ring` | 36 / 48 | a day's mini ring in the week strip / in History |
 
 ### Motion
 
-One curve, `--ease`. `--dur-fast` 120ms for feedback (the candy squash, border colours), `--dur-enter` 360ms for the page's one entrance (a short fade and rise). Reduced motion turns the entrance off.
+One curve, `--ease`. `--dur-fast` 120ms for feedback (the candy squash, border colours), `--dur-enter` 360ms for the page's one entrance (a short fade and rise), `--dur-ring` 900ms for the kcal ring drawing itself in once. Reduced motion turns both off.
 
 ## 3. Building blocks
 

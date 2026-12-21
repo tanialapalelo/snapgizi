@@ -94,7 +94,7 @@ func scanMeal(row pgx.Row) (Meal, error) {
 // history sums each local day that has meals, newest first.
 func (r repository) history(ctx context.Context, userID int64, timezone string, limit int) ([]Day, error) {
 	rows, err := r.db.Query(ctx,
-		`SELECT to_char(m.eaten_at AT TIME ZONE $2, 'YYYY-MM-DD') AS d,
+		`SELECT to_char(m.eaten_at AT TIME ZONE $2, 'YYYY-MM-DD') AS d, count(DISTINCT m.id)::int,
 		        sum(i.kcal)::int, (sum(i.protein_g) * 10)::int, (sum(i.carbs_g) * 10)::int, (sum(i.fat_g) * 10)::int
 		   FROM meals m JOIN meal_items i ON i.meal_id = m.id
 		  WHERE m.user_id = $1 GROUP BY d ORDER BY d DESC LIMIT $3`, userID, timezone, limit)
@@ -103,7 +103,7 @@ func (r repository) history(ctx context.Context, userID int64, timezone string, 
 	}
 	days, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Day, error) {
 		var d Day
-		err := row.Scan(&d.Date, &d.Totals.Kcal, &d.Totals.ProteinTenths, &d.Totals.CarbsTenths, &d.Totals.FatTenths)
+		err := row.Scan(&d.Date, &d.MealCount, &d.Totals.Kcal, &d.Totals.ProteinTenths, &d.Totals.CarbsTenths, &d.Totals.FatTenths)
 		return d, err
 	})
 	if err != nil {

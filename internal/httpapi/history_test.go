@@ -131,3 +131,19 @@ func TestMeals_EditAndDeleteOnlyYourOwn(t *testing.T) {
 		t.Errorf("meal count = %d, want it untouched", n)
 	}
 }
+
+func TestHistory_CountsMealsAndSplitsDaysAtLocalMidnight(t *testing.T) {
+	a, c := loggedIn(t)                         // Jakarta is UTC+7
+	a.clk.advance(8*time.Hour + 30*time.Minute) // 16:30 UTC = 23:30 on 19 Dec in Jakarta
+	c.do("POST", "/api/meals", manualMeal(mealA, "Late snack", "snack", 100, 1))
+	a.clk.advance(time.Hour) // 17:30 UTC = 00:30 on 20 Dec in Jakarta, still 19 Dec in UTC
+	c.do("POST", "/api/meals", manualMeal(mealB, "Early breakfast", "breakfast", 200, 2))
+	c.do("POST", "/api/meals", manualMeal(mealC, "Second", "breakfast", 50, 1))
+
+	_, body := c.do("GET", "/api/history", nil)
+	next := strings.Index(body, `"date":"2026-12-20","totals":{"kcal":250,"protein_g":3,"carbs_g":0,"fat_g":0},"meals":2}`)
+	prev := strings.Index(body, `"date":"2026-12-19","totals":{"kcal":100,"protein_g":1,"carbs_g":0,"fat_g":0},"meals":1}`)
+	if next < 0 || prev < 0 {
+		t.Errorf("history = %s, want 19 December with 1 meal (100 kcal) and 20 December with 2 meals (250 kcal)", body)
+	}
+}

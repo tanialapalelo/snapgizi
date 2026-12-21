@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { History } from './History'
 
 const targets = { kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3 }
@@ -10,7 +10,7 @@ const dayBody = { date: '2026-12-19', totals: { kcal: 300, protein_g: 12, carbs_
 function mockApi() {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${path}`
-    if (key === 'GET /api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', totals: dayBody.totals }] }))
+    if (key === 'GET /api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', meals: 1, totals: dayBody.totals }] }))
     if (key === 'GET /api/days/2026-12-19') return new Response(JSON.stringify(dayBody))
     if (key === `PUT /api/meals/${meal.id}`) return new Response(JSON.stringify({ ...meal, name: 'Soto ayam' }))
     if (key === `DELETE /api/meals/${meal.id}`) return new Response(null, { status: 204 })
@@ -23,18 +23,73 @@ function mockApi() {
 async function openDay() {
   const user = userEvent.setup()
   render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
-  await user.click(await screen.findByRole('button', { name: '2026-12-19' }))
+  await user.click(await screen.findByRole('button', { name: 'Saturday 19 December' }))
   await screen.findByText('Soto')
   return user
 }
 
 describe('History', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  // Sunday 20 December 2026, noon in Jakarta: only Date is faked, timers stay real.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T05:00:00Z') }))
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
-  it('lists days with totals against the target', async () => {
+  it('shows a day as a row: weekday, meals, kcal and the target', async () => {
     mockApi()
     render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
-    expect(await screen.findByText('300 of 2040 kcal')).toBeInTheDocument()
+    const row = await screen.findByRole('button', { name: 'Saturday 19 December' })
+    expect(row).toHaveTextContent('Saturday')
+    expect(row).toHaveTextContent('1 meal')
+    expect(row).toHaveTextContent('300 kcal')
+    expect(row).toHaveTextContent('of 2040 kcal')
+    expect(row).not.toHaveTextContent('over')
+  })
+
+  it('shows the average a day against the target, and filters by period', async () => {
+    const days = [
+      { date: '2026-12-19', meals: 2, totals: dayBody.totals },
+      { date: '2026-12-18', meals: 1, totals: { ...dayBody.totals, kcal: 2500 } },
+      { date: '2026-12-10', meals: 1, totals: { ...dayBody.totals, kcal: 1000 } },
+    ]
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ days }))))
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
+
+    // This week: 300 and 2500 kcal, so 1400 a day, 69% of 2040. Over target stays neutral.
+    expect(await screen.findByText('1400 kcal a day')).toBeInTheDocument()
+    expect(screen.getByText('average this week, 69% of target')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Friday 18 December' })).toHaveTextContent('of 2040 kcal, over')
+    expect(screen.queryByRole('button', { name: 'Thursday 10 December' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Last week' }))
+    expect(screen.getByText('1000 kcal a day')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Last week' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'This month' }))
+    expect(screen.getByText('1267 kcal a day')).toBeInTheDocument()
+  })
+
+  it('counts a meal by its local day: just after midnight in Jakarta is the next week', async () => {
+    // Sunday 20 Dec 17:30 UTC is Monday 21 Dec 00:30 in Jakarta, so "this week" is already the new one.
+    vi.setSystemTime(new Date('2026-12-20T17:30:00Z'))
+    mockApi()
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
+    expect(await screen.findByText('No meals this week')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Last week' }))
+    expect(screen.getByRole('button', { name: 'Saturday 19 December' })).toBeInTheDocument()
+  })
+
+  it('opens a day straight away when asked, under its readable date', async () => {
+    mockApi()
+    render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} />)
+    expect(await screen.findByRole('heading', { name: 'Saturday 19 December' })).toBeInTheDocument()
+    expect(await screen.findByText('Soto')).toBeInTheDocument()
+    // all four slots, the three without meals as dashed rows
+    expect(screen.getByRole('region', { name: 'Dinner' })).toHaveTextContent('Nothing logged')
   })
 
   it('asks before deleting, and deletes only after the yes', async () => {
@@ -70,7 +125,7 @@ describe('History', () => {
     const onEditing = vi.fn()
     const user = userEvent.setup()
     render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} onEditing={onEditing} />)
-    await user.click(await screen.findByRole('button', { name: '2026-12-19' }))
+    await user.click(await screen.findByRole('button', { name: 'Saturday 19 December' }))
     await screen.findByText('Soto')
     expect(onEditing).toHaveBeenLastCalledWith(false)
     await user.click(screen.getByRole('button', { name: 'Edit' }))
@@ -83,7 +138,7 @@ describe('History', () => {
     mockApi()
     const withThumb = { ...meal, has_thumbnail: true }
     vi.stubGlobal('fetch', vi.fn(async (path: string) => {
-      if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', totals: dayBody.totals }] }))
+      if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', meals: 1, totals: dayBody.totals }] }))
       return new Response(JSON.stringify({ ...dayBody, meals: [withThumb] }))
     }))
     const user = await openDay()
