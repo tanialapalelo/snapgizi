@@ -101,6 +101,7 @@
   --dur-fast: 120ms;
   --dur-enter: 360ms;
   --dur-sheet: 500ms; /* the Check meal sheet sliding up */
+  --shadow-sheet: 0 -8px 24px rgb(51 24 74 / 0.18); /* the Check meal sheet lifting off the photo */
   --dur-ring: 900ms; /* the kcal ring drawing itself in, once */
 
   font-family: var(--font-ui);
@@ -1231,7 +1232,7 @@ main.check {
   padding: var(--space-5) var(--space-5) var(--space-6);
   background: var(--color-bg);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  box-shadow: 0 -8px 24px rgb(51 24 74 / 0.18);
+  box-shadow: var(--shadow-sheet);
   animation: sheet-up var(--dur-sheet) var(--ease) both;
 }
 
