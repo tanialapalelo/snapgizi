@@ -74,6 +74,8 @@ type Meal struct {
 	// Items and Thumbnail are only set when saving a scanned meal.
 	Items     []Item
 	Thumbnail []byte
+	// RemoveItems lists item ids to delete when the meal is edited.
+	RemoveItems []int64
 	// HasThumbnail is set on meals read back: the bytes stay in the database
 	// until GET /api/meals/{id}/thumbnail asks for them.
 	HasThumbnail bool
@@ -224,13 +226,14 @@ func (s *Service) History(ctx context.Context, userID int64, timezone string) ([
 var ErrLastItem = errors.New("last item of the meal")
 
 // Edit changes a meal's slot and the items listed in m.Items (by id); other
-// items stay as they are. With no items listed it edits the meal's only item
+// items stay as they are. Items in m.RemoveItems are deleted in the same
+// transaction (ErrLastItem if none would be left). With neither it edits the meal's only item
 // from m's name and numbers. The id, eaten time and thumbnail never change.
 func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
 	if len(m.Items) > maxItems {
 		return Meal{}, &InvalidError{"a meal needs 1 to 20 items"}
 	}
-	if len(m.Items) == 0 {
+	if len(m.Items) == 0 && len(m.RemoveItems) == 0 {
 		if err := validate(m); err != nil {
 			return Meal{}, err
 		}
@@ -243,7 +246,7 @@ func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) 
 			return Meal{}, err
 		}
 	}
-	if len(m.Items) > 0 {
+	if len(m.Items) > 0 || len(m.RemoveItems) > 0 {
 		if err := validate(Meal{ID: m.ID, Name: "x", Slot: m.Slot}); err != nil {
 			return Meal{}, err
 		}
