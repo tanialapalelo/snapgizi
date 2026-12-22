@@ -168,6 +168,15 @@ describe('Scan', () => {
       expect(sentForm(fetchMock).has('origin')).toBe(false)
     })
 
+    it('is a multi-line box of at least 3 rows and keeps the note on one line', async () => {
+      await withPhoto()
+      const note = screen.getByPlaceholderText('e.g. only half the rice')
+      expect(note.tagName).toBe('TEXTAREA')
+      expect(note).toHaveAttribute('rows', '3')
+      await userEvent.type(note, 'half{Enter}rice')
+      expect(note).toHaveValue('half rice')
+    })
+
     it('blocks the 201st character and shows a quiet counter near the limit', async () => {
       await withPhoto()
       const note = screen.getByPlaceholderText('e.g. only half the rice')
