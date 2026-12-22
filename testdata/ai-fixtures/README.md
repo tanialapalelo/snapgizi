@@ -13,3 +13,15 @@ Recorded 2026-12-20 with `claude-sonnet-5-5` by `scripts/model-test` (T1, the mo
 **Not recorded yet:** an unreadable-label photo, and the failure path (non-food photo, API error). Record them with the model-test script and add them here after review.
 
 To add one: run the script on the photo, read `scripts/model-test/results/raw/<model>/<meal>-runN.json`, check it holds no personal data, copy it here with a descriptive name and add a row above.
+
+## Workout estimates
+
+Recorded 2026-12-22 with `claude-sonnet-5-5` by `scripts/workout-test` (each reply's tool call is `report_workout`).
+
+| File | Input | What it covers |
+|---|---|---|
+| `workout-video-oembed.json` | YouTube oEmbed reply for a public 30 minute calisthenics video | the faked title lookup |
+| `workout-video-claude.json` | that video's title and channel | "Calisthenics workout", MET 8.0 |
+| `workout-swimming-claude.json` | `swimming` | "Swimming", MET 6.0 |
+| `workout-indonesian-claude.json` | `lari pagi 5 km` | "Lari pagi", MET 9.8: an Indonesian name stays Indonesian |
+| `workout-not-exercise-claude.json` | the literal text `YOUTUBE_LINK` | the fallback for text that is not exercise: "Activity", MET 3.0 |
