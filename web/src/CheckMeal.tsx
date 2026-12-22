@@ -5,6 +5,8 @@ import { addScannedMeal, ApiError, type Origin, type Slot } from './api'
 import { slots, slotForHour, originLabel } from './meals'
 import { formatAmount, leftOrOver, parseAmount } from './nutrients'
 import { applyAnswers, mealTotals, type ScanReply } from './scanReply'
+import { ThumbCrop } from './ThumbCrop'
+import { cropThumbnail, defaultCrop, isDefaultCrop, type Crop } from './thumbCrop'
 
 type Props = {
   reply: ScanReply
@@ -31,6 +33,7 @@ export function CheckMeal({ reply, photoUrl, today, origin, onSaved, onBack }: P
   const [ticked, setTicked] = useState<boolean[]>(() => reply.items.map(() => true))
   const [editing, setEditing] = useState(false)
   const [edits, setEdits] = useState<Record<number, Edit>>({})
+  const [crop, setCrop] = useState<Crop>(defaultCrop)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -66,7 +69,9 @@ export function CheckMeal({ reply, photoUrl, today, origin, onSaved, onBack }: P
     setBusy(true)
     setError('')
     try {
-      await addScannedMeal({ id, slot, items: chosen, thumbnail: reply.thumbnail, ...(origin && { origin }) })
+      // Untouched, the thumbnail the scan made is kept; moved or zoomed, it is cut again from the photo in memory.
+      const thumbnail = photoUrl && !isDefaultCrop(crop) ? await cropThumbnail(photoUrl, crop) : reply.thumbnail
+      await addScannedMeal({ id, slot, items: chosen, thumbnail, ...(origin && { origin }) })
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
@@ -146,6 +151,12 @@ export function CheckMeal({ reply, photoUrl, today, origin, onSaved, onBack }: P
                 </div>
               </fieldset>
             ))}
+            {photoUrl && (
+              <fieldset className="question">
+                <legend>Thumbnail</legend>
+                <ThumbCrop photoUrl={photoUrl} crop={crop} onChange={setCrop} />
+              </fieldset>
+            )}
             <fieldset className="question">
               <legend>Meal</legend>
               <div className="chips">
