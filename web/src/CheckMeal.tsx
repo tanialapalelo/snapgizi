@@ -5,7 +5,7 @@ import { addScannedMeal, ApiError, type Origin, type Slot } from './api'
 import { slots, slotForHour, originLabel } from './meals'
 import { formatAmount, leftOrOver, parseAmount } from './nutrients'
 import { applyAnswers, mealTotals, type ScanReply } from './scanReply'
-import { ThumbCrop } from './ThumbCrop'
+import { ThumbCrop } from './ThumbCropper'
 import { cropThumbnail, defaultCrop, isDefaultCrop, type Crop } from './thumbCrop'
 
 type Props = {
