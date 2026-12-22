@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AddMeal } from './AddMeal'
@@ -62,5 +62,35 @@ describe('AddMeal origin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(sent(fetchMock).origin).toBe('packaged')
+  })
+})
+
+describe('AddMeal delete', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('offers Delete meal only when editing, and asks first', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })))
+    vi.stubGlobal('fetch', fetchMock)
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    const { unmount } = render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    expect(screen.queryByRole('button', { name: 'Delete meal' })).not.toBeInTheDocument()
+    unmount()
+
+    render(<AddMeal meal={meal} onSaved={onSaved} onCancel={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+  })
+
+  it('shows a failed delete next to the confirm buttons', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('network'))))
+    const user = userEvent.setup()
+    render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent('The server is not reachable')
   })
 })

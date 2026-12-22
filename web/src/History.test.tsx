@@ -122,6 +122,28 @@ describe('History', () => {
     expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
   })
 
+  it('hides the nav while a delete is confirmed, and shows a failed delete by the buttons', async () => {
+    const fetchMock = mockApi()
+    const onEditing = vi.fn()
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} onEditing={onEditing} />)
+    await user.click(await screen.findByRole('button', { name: 'Saturday 19 December' }))
+    await screen.findByText('Soto')
+    expect(onEditing).toHaveBeenLastCalledWith(false)
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(onEditing).toHaveBeenLastCalledWith(true)
+
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('network')
+    })
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent('The server is not reachable')
+
+    await user.click(screen.getByRole('button', { name: 'Keep it' }))
+    expect(onEditing).toHaveBeenLastCalledWith(false)
+  })
+
   it('edits a meal under the same id', async () => {
     const fetchMock = mockApi()
     const user = await openDay()

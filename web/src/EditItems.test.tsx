@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EditItems } from './EditItems'
@@ -112,6 +112,34 @@ describe('EditItems', () => {
     expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
     expect(onSaved).toHaveBeenCalled()
   })
+  it('deletes the whole meal from Delete meal after a confirm', async () => {
+    const fetchMock = mockApi()
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    render(<EditItems meal={meal} onSaved={onSaved} onCancel={() => undefined} />)
+
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Keep it' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
+    expect(onSaved).toHaveBeenCalled()
+  })
+
+  it('shows a failed delete next to the confirm buttons', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('network'))))
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    render(<EditItems meal={meal} onSaved={onSaved} onCancel={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(within(screen.getByRole('alertdialog')).getByRole('alert')).toHaveTextContent('The server is not reachable')
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
   it('sets and clears the origin of a multi-item meal', async () => {
     const fetchMock = mockApi()
     const user = userEvent.setup()

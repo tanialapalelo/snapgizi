@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DayRing } from './DayRing'
-import { deleteMeal, getDay, getHistory, type DayTotals, type Targets, type Today } from './api'
+import { ApiError, deleteMeal, getDay, getHistory, type DayTotals, type Targets, type Today } from './api'
 import { dayNumber, formatDate, weekdayName } from './day'
 import { filters, rangeFor, summarize, type HistoryFilter } from './historyView'
 import { MealRow } from './MealRow'
@@ -105,12 +105,14 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
   const [day, setDay] = useState<Today | null>(null)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+  // while a delete is being confirmed the nav is hidden, so it cannot cover the buttons
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
-    onEditing?.(editing !== null)
+    onEditing?.(editing !== null || confirming !== null)
     return () => onEditing?.(false)
-  }, [editing, onEditing])
-  const [confirming, setConfirming] = useState<string | null>(null)
+  }, [editing, confirming, onEditing])
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
@@ -125,12 +127,13 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
   }, [date, version])
 
   async function remove(id: string) {
+    setDeleteError('')
     try {
       await deleteMeal(id)
       setConfirming(null)
       setVersion((v) => v + 1)
-    } catch {
-      setFailed(true)
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : 'The server is not reachable')
     }
   }
 
@@ -165,7 +168,8 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
               setVersion((v) => v + 1)
             }}
             onCancelEdit={() => setEditing(null)}
-            onAskDelete={() => setConfirming(m.id)}
+            deleteError={confirming === m.id ? deleteError : ''}
+            onAskDelete={() => { setDeleteError(''); setConfirming(m.id) }}
             onCancelDelete={() => setConfirming(null)}
             onDelete={() => void remove(m.id)}
           />
