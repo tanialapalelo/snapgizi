@@ -36,10 +36,18 @@ describe('Scan', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('offers the camera and the gallery, and the gallery input has no capture', () => {
+    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    expect(screen.getByRole('button', { name: 'Take photo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose from gallery' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Meal photo from camera')).toHaveAttribute('capture', 'environment')
+    expect(screen.getByLabelText('Meal photo from gallery')).not.toHaveAttribute('capture')
+  })
+
   it('takes up to three photos and refuses a fourth', async () => {
     mockFetch(() => new Response(null, { status: 500 }))
     render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
-    const input = screen.getByLabelText('Meal photo')
+    const input = screen.getByLabelText('Meal photo from camera')
 
     await userEvent.upload(input, jpeg('front.jpg'))
     await userEvent.upload(input, jpeg('label.jpg'))
@@ -57,7 +65,7 @@ describe('Scan', () => {
     )
     const onSaved = vi.fn()
     render(<Scan onSaved={onSaved} onCancel={() => undefined} />)
-    const input = screen.getByLabelText('Meal photo')
+    const input = screen.getByLabelText('Meal photo from camera')
     await userEvent.upload(input, jpeg('front.jpg'))
     await userEvent.upload(input, jpeg('label.jpg'))
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
@@ -85,7 +93,7 @@ describe('Scan', () => {
   it('shows the manual entry card when the scan fails', async () => {
     mockFetch(() => Response.json({ error: 'scan_failed', message: 'The photos could not be read. Add the meal manually.' }, { status: 502 }))
     render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
-    await userEvent.upload(screen.getByLabelText('Meal photo'), jpeg('a.jpg'))
+    await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Add the meal manually')
@@ -95,7 +103,7 @@ describe('Scan', () => {
   it('marks uncertain items as estimates', async () => {
     mockFetch(() => Response.json({ ...reply, items: [{ ...reply.items[0], uncertain: true }] }))
     render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
-    await userEvent.upload(screen.getByLabelText('Meal photo'), jpeg('a.jpg'))
+    await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByText('estimate')).toBeInTheDocument()
   })

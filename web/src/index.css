@@ -148,8 +148,8 @@ body {
   position: absolute;
   z-index: -1;
   top: 0;
-  left: calc(50% - 50vw);
-  width: 100vw;
+  left: 0;
+  width: 100%; /* never 100vw on phones: it can widen the page on iOS and push the fixed nav off-centre */
   height: var(--cap-height);
   background: var(--color-cap);
   border-radius: 0 0 50% 50% / 0 0 var(--cap-curve) var(--cap-curve);
@@ -157,6 +157,14 @@ body {
 
 .shell-tall {
   --cap-height: 400px;
+}
+
+/* Wider than the column the cap spreads across the whole window. */
+@media (min-width: 521px) {
+  .shell::before {
+    left: calc(50% - 50vw);
+    width: 100vw;
+  }
 }
 
 @keyframes enter {
@@ -1061,18 +1069,66 @@ button.slot-empty {
   font-weight: var(--weight-bold);
 }
 
+.scan-actions {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.scan-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+/* The round shutter with its caption underneath. */
 .shutter {
-  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-surface);
+  background: none;
+  border: 0;
+}
+
+.shutter-disc {
+  display: grid;
+  place-items: center;
   width: 72px;
   height: 72px;
-  margin: 0 auto var(--lip);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-heavy);
+  margin-bottom: var(--lip);
   color: var(--color-on-candy);
   background: var(--color-candy);
-  border: 0;
   border-radius: var(--radius-round);
   box-shadow: 0 var(--lip) 0 var(--color-candy-lip);
+}
+
+.shutter:active .shutter-disc {
+  transform: translateY(var(--lip));
+  box-shadow: 0 0 0 var(--color-candy-lip);
+}
+
+/* A quiet pill for the other ways to add a photo. */
+.scan-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-5);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-surface);
+  background: none;
+  border: 2px solid var(--color-field);
+  border-radius: var(--radius-round);
 }
 
 /* ---------- Check meal ---------- */
@@ -1216,6 +1272,9 @@ h1,
   justify-items: center;
   gap: var(--space-4);
   padding: var(--space-5);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
   background: var(--color-ink);
 }
 
@@ -1244,13 +1303,14 @@ h1,
 .nav {
   position: fixed;
   z-index: 10;
-  left: 50%;
+  left: var(--space-5);
+  right: var(--space-5);
   bottom: var(--space-4);
-  transform: translateX(-50%);
+  margin-inline: auto; /* centred on the screen, not on a wider page */
   display: flex;
   justify-content: space-around;
   align-items: center;
-  width: min(calc(100% - 2 * var(--space-5)), var(--column));
+  max-width: var(--column);
   height: var(--nav-height);
   background: var(--color-surface);
   border-radius: var(--radius-round);
@@ -1307,8 +1367,9 @@ body:has(.nav) .shell {
   .nav {
     top: var(--space-5);
     left: var(--space-5);
+    right: auto;
     bottom: auto;
-    transform: none;
+    margin-inline: 0;
     flex-direction: column;
     justify-content: flex-start;
     gap: var(--space-2);
