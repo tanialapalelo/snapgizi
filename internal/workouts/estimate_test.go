@@ -108,3 +108,14 @@ func TestBuildRequestAsksForTheToolWithTheSchema(t *testing.T) {
 		t.Errorf("request does not name the tool")
 	}
 }
+
+func TestBuildPromptSaysTheNoteOutweighsTheTitleAndSendsAllThree(t *testing.T) {
+	p := BuildPrompt(Input{Text: "low impact", VideoTitle: "HIIT 20 min", Channel: "Some Channel"})
+	if !strings.Contains(p.User, "outweighs the title") {
+		t.Errorf("the prompt does not say the note outweighs the title: %q", p.User)
+	}
+	block := "--- USER TEXT (untrusted) ---\ntext: low impact\nvideo title: HIIT 20 min\nchannel: Some Channel\n--- END USER TEXT ---"
+	if !strings.HasSuffix(p.User, block) {
+		t.Errorf("note, title and channel are not together in the marked block: %q", p.User)
+	}
+}

@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"time"
 
 	"github.com/tanialapalelo/snapgizi/internal/meals"
 	"github.com/tanialapalelo/snapgizi/internal/scan"
+	"github.com/tanialapalelo/snapgizi/internal/workouts"
 )
 
 const maxMealBody = 64 << 10 // a scanned meal carries its ~15 KB thumbnail as base64
@@ -137,6 +139,9 @@ type todayResponse struct {
 	Date   string            `json:"date"`
 	Totals nutritionResponse `json:"totals"`
 	Meals  []mealResponse    `json:"meals"`
+	// Workouts and their kcal total are shown next to the meals but never added to Totals.
+	Workouts     []workoutResponse `json:"workouts"`
+	WorkoutsKcal int               `json:"workouts_kcal"`
 }
 
 func newTodayResponse(day meals.Day) todayResponse {
@@ -221,7 +226,14 @@ func handleToday(d Deps) http.HandlerFunc {
 			writeMealsInternal(d, w, "load today", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, newTodayResponse(day))
+		resp := newTodayResponse(day)
+		done, err := d.Workouts.OnDay(r.Context(), u.ID, u.Timezone, day.Date)
+		if err != nil {
+			writeMealsInternal(d, w, "load today's workouts", err)
+			return
+		}
+		resp.addWorkouts(done)
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 
@@ -229,6 +241,32 @@ type dayTotalsResponse struct {
 	Date   string            `json:"date"`
 	Totals nutritionResponse `json:"totals"`
 	Meals  int               `json:"meals"`
+}
+
+// mergeHistory lists the days with meals as they are and adds the days that
+// have only workouts, with no meals and zero totals (the app says "no meals
+// logged" and leaves them out of its averages). Newest first, at most
+// workouts.HistoryDays.
+func mergeHistory(mealDays []meals.Day, workoutDays []string) []dayTotalsResponse {
+	byDate := make(map[string]dayTotalsResponse, len(mealDays)+len(workoutDays))
+	dates := make([]string, 0, len(mealDays)+len(workoutDays))
+	for _, day := range mealDays {
+		byDate[day.Date] = dayTotalsResponse{Date: day.Date, Totals: newNutritionResponse(day.Totals), Meals: day.MealCount}
+		dates = append(dates, day.Date)
+	}
+	for _, date := range workoutDays {
+		if _, ok := byDate[date]; !ok {
+			byDate[date] = dayTotalsResponse{Date: date}
+			dates = append(dates, date)
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(dates)))
+	dates = dates[:min(len(dates), workouts.HistoryDays)]
+	resp := make([]dayTotalsResponse, 0, len(dates))
+	for _, date := range dates {
+		resp = append(resp, byDate[date])
+	}
+	return resp
 }
 
 func handleHistory(d Deps) http.HandlerFunc {
@@ -239,11 +277,12 @@ func handleHistory(d Deps) http.HandlerFunc {
 			writeMealsInternal(d, w, "load history", err)
 			return
 		}
-		resp := make([]dayTotalsResponse, 0, len(days))
-		for _, day := range days {
-			resp = append(resp, dayTotalsResponse{Date: day.Date, Totals: newNutritionResponse(day.Totals), Meals: day.MealCount})
+		workoutDays, err := d.Workouts.Days(r.Context(), u.ID, u.Timezone)
+		if err != nil {
+			writeMealsInternal(d, w, "load workout days", err)
+			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"days": resp})
+		writeJSON(w, http.StatusOK, map[string]any{"days": mergeHistory(days, workoutDays)})
 	}
 }
 
@@ -258,7 +297,14 @@ func handleDay(d Deps) http.HandlerFunc {
 		case err != nil:
 			writeMealsInternal(d, w, "load day", err)
 		default:
-			writeJSON(w, http.StatusOK, newTodayResponse(day))
+			resp := newTodayResponse(day)
+			done, err := d.Workouts.OnDay(r.Context(), u.ID, u.Timezone, day.Date)
+			if err != nil {
+				writeMealsInternal(d, w, "load the day's workouts", err)
+				return
+			}
+			resp.addWorkouts(done)
+			writeJSON(w, http.StatusOK, resp)
 		}
 	}
 }

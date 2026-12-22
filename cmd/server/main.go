@@ -26,6 +26,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/profile"
 	"github.com/tanialapalelo/snapgizi/internal/scan"
 	"github.com/tanialapalelo/snapgizi/internal/weight"
+	"github.com/tanialapalelo/snapgizi/internal/workouts"
 	"github.com/tanialapalelo/snapgizi/web"
 )
 
@@ -73,18 +74,25 @@ func run(logger *slog.Logger) error {
 	}
 
 	var ai scan.Analyzer
+	var workoutAI workouts.Analyzer
+	var titles workouts.Lookup
 	switch {
 	case cfg.AIFixturesDir != "":
 		ai = scan.FixtureAnalyzer{Dir: cfg.AIFixturesDir}
+		workoutAI = workouts.FixtureAnalyzer{Dir: cfg.AIFixturesDir}
+		titles = workouts.FixtureLookup{Dir: cfg.AIFixturesDir}
 	case cfg.AnthropicKey != "":
 		ai = scan.NewClaude(cfg.AnthropicKey, cfg.AIModel, &http.Client{Timeout: 45 * time.Second})
+		workoutAI = workouts.NewClaude(cfg.AnthropicKey, cfg.AIModel, &http.Client{Timeout: 45 * time.Second})
+		titles = workouts.NewOEmbed(&http.Client{Timeout: 10 * time.Second})
 	}
 
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.New(httpapi.Deps{
-			DB: pool, Auth: accounts, Profile: profile.New(pool), Weight: weight.New(pool, time.Now), Meals: meals.New(pool, time.Now), Scan: scan.New(pool, ai, time.Now), TrustProxy: cfg.TrustProxy,
-			Static: web.Dist(), Logger: logger, Version: version,
+			DB: pool, Auth: accounts, Profile: profile.New(pool), Weight: weight.New(pool, time.Now), Meals: meals.New(pool, time.Now), Scan: scan.New(pool, ai, time.Now), Workouts: workouts.New(pool, workoutAI, titles, time.Now),
+			TrustProxy: cfg.TrustProxy,
+			Static:     web.Dist(), Logger: logger, Version: version,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
