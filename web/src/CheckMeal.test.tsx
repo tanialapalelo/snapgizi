@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CheckMeal } from './CheckMeal'
 import type { ScanReply } from './scanReply'
+import * as thumbCrop from './thumbCrop'
 
 const item = (name: string, kcal: number, uncertain = false) => ({ name, portion: '1 portion', kcal, protein_g: 10, carbs_g: 20, fat_g: 5, uncertain })
 const reply: ScanReply = {
@@ -21,7 +22,50 @@ function mockSave() {
 const props = { reply, photoUrl: 'blob:photo-1', today: { eaten: 1000, target: 1410 }, onSaved: () => undefined, onBack: () => undefined }
 
 describe('CheckMeal', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('saves the scan thumbnail untouched, and a re-cut one after zooming; Reset goes back', async () => {
+    const fetchMock = mockSave()
+    const cut = vi.spyOn(thumbCrop, 'cropThumbnail').mockResolvedValue('Y3V0')
+    const sent = () => (JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body)) as { thumbnail: string }).thumbnail
+
+    const { unmount } = render(<CheckMeal {...props} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Add to / }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sent()).toBe('dGh1bWI=')
+    expect(cut).not.toHaveBeenCalled()
+    unmount()
+
+    render(<CheckMeal {...props} />)
+    const preview = screen.getByRole('img', { name: 'Thumbnail preview' })
+    Object.defineProperty(preview, 'naturalWidth', { value: 1600 })
+    Object.defineProperty(preview, 'naturalHeight', { value: 1200 })
+    fireEvent.load(preview)
+    fireEvent.change(screen.getByRole('slider', { name: 'Zoom' }), { target: { value: '2' } })
+    expect(parseFloat(preview.style.width)).toBeCloseTo(426.67, 1) // the 600 px square fills the 160 px window
+    await userEvent.click(screen.getByRole('button', { name: /^Add to / }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(sent()).toBe('Y3V0')
+    expect(cut).toHaveBeenCalledWith('blob:photo-1', { zoom: 2, cx: 0.5, cy: 0.5 })
+  })
+
+  it('Reset puts the default crop back', async () => {
+    render(<CheckMeal {...props} />)
+    const preview = screen.getByRole('img', { name: 'Thumbnail preview' })
+    Object.defineProperty(preview, 'naturalWidth', { value: 1600 })
+    Object.defineProperty(preview, 'naturalHeight', { value: 1200 })
+    fireEvent.load(preview)
+    const reset = screen.getByRole('button', { name: 'Reset' })
+    expect(reset).toBeDisabled()
+    fireEvent.change(screen.getByRole('slider', { name: 'Zoom' }), { target: { value: '3' } })
+    expect(reset).toBeEnabled()
+    await userEvent.click(reset)
+    expect(reset).toBeDisabled()
+    expect(screen.getByRole('slider', { name: 'Zoom' })).toHaveValue('1')
+  })
 
   it('counts only ticked items in the total and the button, and Save sends only those', async () => {
     const fetchMock = mockSave()

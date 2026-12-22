@@ -93,6 +93,7 @@
   --dialog-max-height: 70dvh; /* the thumbnail dialog's image height */
   --rail: 96px; /* the nav as a left rail from 960px up */
   --thumb: 56px; /* the round meal thumbnail in a meal row */
+  --thumb-crop: 160px; /* the square window for moving and zooming the thumbnail on Check meal */
   --week-ring: 36px; /* a day's mini ring in the week strip */
   --day-ring: 48px; /* a day's mini ring in History */
 
@@ -1662,4 +1663,42 @@ body:has(.nav) .shell {
   justify-self: end;
   opacity: 0.7;
   font-size: var(--text-xs);
+}
+
+/* ---------- Check meal: move and zoom the thumbnail ---------- */
+.thumb-crop-block {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.thumb-crop {
+  flex: none;
+  width: var(--thumb-crop);
+  height: var(--thumb-crop);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  touch-action: none; /* the finger moves the photo, the page does not scroll */
+  cursor: grab;
+}
+
+.thumb-crop img {
+  display: block;
+  max-width: none;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.thumb-crop-controls {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.thumb-crop-controls label {
+  display: grid;
+  gap: var(--space-1);
 }
