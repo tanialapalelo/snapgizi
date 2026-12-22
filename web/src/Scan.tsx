@@ -1,3 +1,4 @@
+import { Camera, Images } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { AddMeal } from './AddMeal'
 import { ApiError, scanPhotos } from './api'
@@ -117,26 +118,32 @@ export function Scan({ onSaved, onCancel }: Props) {
             </p>
           )}
           {photos.length === 0 && (
-            <>
+            <div className="scan-actions">
               <button type="button" className="shutter" onClick={() => camera.current?.click()}>
+                <span className="shutter-disc">
+                  <Camera size={32} strokeWidth={2} aria-hidden="true" />
+                </span>
                 Take photo
               </button>
-              <button type="button" className="button-text" onClick={() => gallery.current?.click()}>
+              <button type="button" className="scan-secondary" onClick={() => gallery.current?.click()}>
+                <Images size={18} strokeWidth={2} aria-hidden="true" />
                 Choose from gallery
               </button>
-            </>
+            </div>
           )}
           {photos.length > 0 && (
             <>
               {photos.length < MAX_PHOTOS ? (
-                <>
-                  <button type="button" className="button-text" onClick={() => camera.current?.click()}>
+                <div className="scan-actions scan-actions-row">
+                  <button type="button" className="scan-secondary" onClick={() => camera.current?.click()}>
+                    <Camera size={18} strokeWidth={2} aria-hidden="true" />
                     Add photo
                   </button>
-                  <button type="button" className="button-text" onClick={() => gallery.current?.click()}>
+                  <button type="button" className="scan-secondary" onClick={() => gallery.current?.click()}>
+                    <Images size={18} strokeWidth={2} aria-hidden="true" />
                     Choose from gallery
                   </button>
-                </>
+                </div>
               ) : (
                 <p className="scan-full">3 of 3 photos</p>
               )}
