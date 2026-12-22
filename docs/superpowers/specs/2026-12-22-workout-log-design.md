@@ -1,6 +1,6 @@
 # Workout log: design
 
-Status: approved 2026-12-22. `docs/spec-v1.md` is the spec; this file records why it looks that way.
+Status: approved 2026-12-22; "a link plus an optional note" was added the same day and is described in the spec. `docs/spec-v1.md` is the spec; this file records why it looks that way.
 
 ## Why
 The maintainer works out (YouTube videos, swimming, other things), sometimes a whole video and sometimes a few minutes. They want a record of it and a rough idea of the calories burned.
