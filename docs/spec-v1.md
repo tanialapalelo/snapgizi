@@ -6,7 +6,7 @@
 
 **The problem.** People trying to lose fat and build muscle often misjudge what they eat, so their days don't add up to progress. Typing every food into an app is too slow to keep doing.
 
-**The product.** A phone app (an installable PWA on Android): snap a meal (1–3 photos, for example a packaged food's front and its nutrition label), the AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and you save it. The home screen shows today's calories and protein against your targets.
+**The product.** A phone app (an installable PWA on Android): snap a meal (1–3 photos, for example a packaged food's front and its nutrition label), the AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and you save it. Before the AI looks, you can optionally say what the meal is (home-cooked, restaurant, packaged) and add one line about what the photo cannot show ("only half the rice"); skipping it is one tap. The home screen shows today's calories and protein against your targets.
 
 **How it's built.** By a small **software factory**: Developer, QA and Reviewer agents on GitHub Actions write, test and review the code; a human maintainer starts every ticket and makes every merge and deploy.
 
@@ -24,7 +24,7 @@
 **Non-goals (v1)**: dashboards and charts, calibrating targets from the weight trend, data export, storing full meal photos (only a small thumbnail is kept, see section 5), streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
 
 **Anti-goals: failure even if it technically works**
-- Logging feels like a chore (more than 2 questions, or typing needed in the normal case).
+- Logging feels like a chore (more than 2 questions, or typing needed in the normal case). The optional context step must never be required: Analyze works with it empty, and "Skip" is always one tap.
 - It shames the user (red warnings, "you failed" wording). Over-target days are shown neutrally.
 - Meal photos or health data leave the server, except the single AI call per meal. (The kept thumbnail is served only to its owner.)
 - A surprise API bill.
@@ -70,9 +70,10 @@ User enters sex, age, height, weight, activity level and goal (lose fat / mainta
 
 ### Meal logging (the core loop)
 ```
-Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3) ─► [Analyze]
+Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
+      ─► optional: pick Home-cooked / Restaurant / Packaged, type one line ─► [Analyze] (or Skip)
       ─► resize each in browser (~1600 px long side, JPEG)
-      ─► POST /api/scan (1–3 photos in memory only; a thumbnail comes back)
+      ─► POST /api/scan (1–3 photos in memory only, plus the optional origin and note; a thumbnail comes back)
       ─► Claude vision: one call, structured output
       ─► Check meal screen: items + totals + ≤2 tap questions
       ─► tap answers (totals update instantly, no 2nd AI call)
@@ -82,6 +83,10 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3) ─► [Anal
   - `items[]`: name, portion description, kcal, protein_g, carbs_g, fat_g, `uncertain: bool`
   - `questions[]`: **at most 2**, each with 2–4 tap options; **every option carries its own adjustments** (to items or totals), so answering updates the numbers on the client with no second call. Questions only ask about things that change the total a lot (cooking oil, santan, portion size, number of pieces, sauce or sambal).
   - a short `note` if the photos aren't food or are unreadable.
+- **Context before analysis (optional):** with the photos the client may send two more multipart fields:
+  - `origin`: one of `home_cooked`, `restaurant`, `packaged`. Absent means unknown.
+  - `note`: free text, trimmed, at most **200 characters**, for what a photo cannot show ("only half the rice", "no sugar in the tea", "cooked with 1 tbsp oil").
+  The server passes both to the same single AI call, in a clearly marked block of **untrusted user text**: the note may change portions and items, and the AI says so in the item's portion text (for example "½ cup, from your note"); it can never change the answer format, other users' data or the rules above. Home-cooked means the AI should assume home portions and typical home recipes (less oil and sugar than a restaurant, no hidden restaurant sauces); restaurant means larger portions and richer cooking; packaged means look for a label. A question the note already answers is not asked again. A note longer than 200 characters is rejected with a 400 and a plain message; an unknown `origin` is a 400. **The note is never logged.** The note is **not stored** (it only shapes this scan's numbers); the `origin` **is stored** on the meal (see Data), so lists can show it. Manual meals can set the origin too, with no AI call. No extra AI call and no extra scan against the daily cap.
 - **Printed label wins:** when a nutrition facts label is readable in any photo, the AI uses its printed numbers (per serving or per 100 g) instead of estimating, and marks those items not uncertain. Its question is then about the amount eaten (for example 1 serving / half pack / whole pack), with options that scale the numbers.
 - The full photos are **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
 - **Thumbnail:** the server makes it from the **first** photo in memory: about 200 px on the long side, JPEG, about 15 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
@@ -93,7 +98,7 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3) ─► [Anal
 ### Data (minimum)
 - `users` (email, password hash, timezone, sex, birth year or age, height_cm, activity, goal, target_kcal, target_protein_g, target_carbs_g, target_fat_g)
 - `sessions`
-- `meals` (id = client UUID, user, eaten_at, slot: breakfast/lunch/dinner/snack, source: scan/manual, thumbnail: small JPEG bytes or null)
+- `meals` (id = client UUID, user, eaten_at, slot: breakfast/lunch/dinner/snack, source: scan/manual, origin: home_cooked/restaurant/packaged or null, thumbnail: small JPEG bytes or null)
 - `meal_items` (meal, name, portion, kcal, protein_g, carbs_g, fat_g, uncertain)
 - `weights` (user, date, kg; one per day, re-entry overwrites)
 - `scan_usage` (user, local date, count), or the count can be derived; builder's call
@@ -103,7 +108,7 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3) ─► [Anal
 1. **Sign up / Log in**
 2. **Onboarding** (stats → suggested targets → edit → done)
 3. **Today:** calories, protein, carbs and fat against target (bars), meals grouped by slot, big "Snap meal" button, small "+ manual", weight chip ("Log weight").
-4. **Check meal:** items with numbers, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
+4. **Check meal:** items with numbers, the origin as a small chip when set, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
 5. **History:** list of past days with totals; tap a day to see its meals; edit or delete a meal or item.
 6. **Settings:** targets (edit, or re-run the suggestion), timezone, log out.
 No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a centred column). Over-target is shown neutrally, never in red.
@@ -164,6 +169,13 @@ No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a
 - **Fixtures:** only 3–5 recorded responses that were checked by hand get committed, as the QA/test fixtures. They hold meal names and numbers only, no photos.
 - **Offline:** v1 is online-only. If a save fails, the entry stays on the Check meal screen with a "Retry" button; the client UUID makes retrying safe. A queued "save later" is v2.
 - **Ticket budget:** tickets 0 and 1 are outside the ~8 factory tickets. Fallback start trigger: a `/develop` comment, which only users with write access can use.
+
+## 7c. Decisions after the maintainer's phone test (2026-12-22)
+
+- **Context step:** optional, on the Scan screen after the first photo (not a separate page), with "Skip" one tap away. Chosen because on her phone there was no way to say "only half the rice" or that a meal was home-cooked, and a photo cannot show either.
+- **Origin is stored, the note is not.** Origin is a small fact worth showing later; the note is only useful for the scan it was written for. Storing notes (and showing them on a meal) can be a later ticket.
+- **Pick from gallery as well as camera:** Scan offers "Take photo" and "Choose from gallery" (decided and built in #50).
+- **Costs:** a 200-character note adds a few tokens to the prompt: negligible against a scan's cost, but the maintainer compares a few real scans on her phone after this ships, because the recorded fixtures cannot show whether the AI uses the note well.
 
 ## 8. Left to the builder
 Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, CSS approach, loopback port number (must not clash with other services on the server), workflow file structure, how the fix-round count is tracked, the PWA icon.
