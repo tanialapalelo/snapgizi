@@ -42,7 +42,7 @@ The Reviewer agent checks every PR against this file (axis 1: "does it follow th
 ## 5. Testing
 - **Tests first**, at these seams:
   - Backend: through HTTP (`httptest.NewServer(httpapi.New(...))`) against **real Postgres** via `testdb.New(t)`. Do not mock the database or repositories.
-  - The Claude client is the only fake, and it replays **recorded real responses** from `testdata/ai-fixtures/`.
+  - The only fakes are the Claude client and the YouTube title lookup, and they replay **recorded real responses** (Claude's from `testdata/ai-fixtures/`).
   - Table-driven tests for calculations (targets, adjustments), with worked examples written as literal numbers, not the formula recomputed in the test.
   - Frontend: Vitest + Testing Library for logic and key screens.
 - A bug fix starts with a failing test that shows the bug.
