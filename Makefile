@@ -1,7 +1,10 @@
 # Run `make check` before every commit: it is what CI runs.
-.PHONY: check go-check web-check web db test lint run up qa-up down
+.PHONY: check case-check go-check web-check web db test lint run up qa-up down
 
-check: go-check web-check
+check: case-check go-check web-check
+
+case-check:
+	./scripts/check-case-clash.sh
 
 go-check: lint test
 	go vet ./...
