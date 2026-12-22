@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { addMeal, ApiError, updateMeal, type Meal, type Origin, type Slot } from './api'
+import { addMeal, ApiError, deleteMeal, updateMeal, type Meal, type Origin, type Slot } from './api'
+import { DeleteConfirm } from './DeleteConfirm'
 import { OriginChips } from './OriginChips'
 import { slots, slotForHour } from './meals'
 import { parseAmount } from './nutrients'
@@ -20,6 +21,21 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
   const [origin, setOrigin] = useState<Origin | null>(meal?.origin ?? null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [askDelete, setAskDelete] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  async function remove() {
+    if (!meal) return
+    setBusy(true)
+    setDeleteError('')
+    try {
+      await deleteMeal(meal.id)
+      onSaved()
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : 'The server is not reachable')
+      setBusy(false)
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -80,6 +96,9 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
           <input inputMode="decimal" value={fat} onChange={(e) => setFat(e.target.value)} />
         </label>
       </div>
+      {meal && askDelete && (
+        <DeleteConfirm name={meal.name} busy={busy} error={deleteError} onYes={() => void remove()} onKeep={() => setAskDelete(false)} />
+      )}
       {error && (
         <p role="alert" className="alert">
           {error}
@@ -91,6 +110,11 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
       <button type="button" className="button-text" onClick={onCancel}>
         Cancel
       </button>
+      {meal && !askDelete && (
+        <button type="button" className="button-text" disabled={busy} onClick={() => { setDeleteError(''); setAskDelete(true) }}>
+          Delete meal
+        </button>
+      )}
     </form>
   )
 }

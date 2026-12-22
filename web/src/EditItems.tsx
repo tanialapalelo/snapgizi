@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, deleteMeal, updateMealItems, type Meal, type MealItem, type Origin, type Slot } from './api'
+import { DeleteConfirm } from './DeleteConfirm'
 import { OriginChips } from './OriginChips'
 import { slots } from './meals'
 import { parseAmount } from './nutrients'
@@ -25,7 +26,9 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
   const [removed, setRemoved] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [askDeleteMeal, setAskDeleteMeal] = useState(false)
+  // null: not asking; 'last': the last item was removed; 'meal': Delete meal was tapped
+  const [askDeleteMeal, setAskDeleteMeal] = useState<'last' | 'meal' | null>(null)
+  const [deleteError, setDeleteError] = useState('')
 
   function change(id: number, patch: Partial<Draft>) {
     setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...patch } : d)))
@@ -65,11 +68,12 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
 
   async function removeMeal() {
     setBusy(true)
+    setDeleteError('')
     try {
       await deleteMeal(meal.id)
       onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'The server is not reachable')
+      setDeleteError(err instanceof ApiError ? err.message : 'The server is not reachable')
       setBusy(false)
     }
   }
@@ -117,22 +121,25 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
             type="button"
             className="button-text"
             disabled={busy}
-            onClick={() => (drafts.length === 1 ? setAskDeleteMeal(true) : remove(d.id))}
+            onClick={() => (drafts.length === 1 ? setAskDeleteMeal('last') : remove(d.id))}
           >
             Remove item {i + 1}
           </button>
         </fieldset>
       ))}
-      {askDeleteMeal && (
-        <div role="alertdialog" aria-label="Delete the whole meal?">
-          <p>This is the last item. Delete the whole meal instead?</p>
-          <button type="button" className="button-text" disabled={busy} onClick={() => void removeMeal()}>
-            Yes, delete the meal
-          </button>
-          <button type="button" className="button-text" onClick={() => setAskDeleteMeal(false)}>
-            Keep it
-          </button>
-        </div>
+      {askDeleteMeal === 'last' && (
+        <DeleteConfirm
+          name={meal.name}
+          question="Delete the whole meal?"
+          yesLabel="Yes, delete the meal"
+          busy={busy}
+          error={deleteError}
+          onYes={() => void removeMeal()}
+          onKeep={() => setAskDeleteMeal(null)}
+        />
+      )}
+      {askDeleteMeal === 'meal' && (
+        <DeleteConfirm name={meal.name} busy={busy} error={deleteError} onYes={() => void removeMeal()} onKeep={() => setAskDeleteMeal(null)} />
       )}
       {error && (
         <p role="alert" className="alert">
@@ -145,6 +152,11 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
       <button type="button" className="button-text" onClick={onCancel}>
         Cancel
       </button>
+      {askDeleteMeal === null && (
+        <button type="button" className="button-text" disabled={busy} onClick={() => { setDeleteError(''); setAskDeleteMeal('meal') }}>
+          Delete meal
+        </button>
+      )}
     </form>
   )
 }

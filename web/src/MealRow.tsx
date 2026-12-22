@@ -1,6 +1,7 @@
 import { AddMeal } from './AddMeal'
 import { EditItems } from './EditItems'
 import type { Meal } from './api'
+import { DeleteConfirm } from './DeleteConfirm'
 import { MealRowBody } from './MealFacts'
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
   onAskDelete?: () => void
   onCancelDelete?: () => void
   onDelete?: () => void
+  deleteError?: string
 }
 
 // A meal's `<li>`: tap the row to edit it in place. Where deleting is offered,
@@ -37,15 +39,7 @@ export function MealRow(p: Props) {
       <MealRowBody meal={m} timezone={p.timezone} onEdit={p.onEdit} />
       {p.onAskDelete &&
         (p.confirming ? (
-          <span role="alertdialog" aria-label={`Delete ${m.name}?`} className="row-actions">
-            <span>Delete {m.name}?</span>
-            <button type="button" className="button-text" onClick={p.onDelete}>
-              Yes, delete
-            </button>
-            <button type="button" className="button-text" onClick={p.onCancelDelete}>
-              Keep it
-            </button>
-          </span>
+          <DeleteConfirm name={m.name} error={p.deleteError} onYes={() => p.onDelete?.()} onKeep={() => p.onCancelDelete?.()} />
         ) : (
           <span className="row-actions">
             <button type="button" className="button-text" onClick={p.onAskDelete}>

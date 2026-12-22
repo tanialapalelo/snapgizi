@@ -1702,3 +1702,17 @@ body:has(.nav) .shell {
   display: grid;
   gap: var(--space-1);
 }
+
+/* The delete question: a long meal name is cut short, never takes over the screen. */
+.delete-confirm {
+  scroll-margin-block: var(--space-6);
+}
+
+.delete-question {
+  flex-basis: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
