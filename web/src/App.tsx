@@ -11,6 +11,7 @@ import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { Settings } from './Settings'
 import { WeightChip } from './WeightChip'
+import { MealRow } from './MealRow'
 import { SlotSections } from './SlotSections'
 import { WeekStrip } from './WeekStrip'
 import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
@@ -86,6 +87,8 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [past, setPast] = useState<DayTotals[]>([])
   const [settings, setSettings] = useState(false)
   const [editingMeal, setEditingMeal] = useState(false)
+  // a meal on Today being edited in place, by id
+  const [editingId, setEditingId] = useState<string | null>(null)
   // Bumped when History is left: only then can the past days have changed.
   const [pastVersion, setPastVersion] = useState(0)
 
@@ -228,7 +231,20 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
               )}
             </div>
             {adding && <AddMeal key={adding.slot ?? "any"} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
-            <SlotSections loading={day === null && !failed} meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })} />
+            <SlotSections loading={day === null && !failed} meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })}
+              renderMeal={(m) => (
+                <MealRow
+                  key={m.id}
+                  meal={m}
+                  timezone={user.timezone}
+                  editing={editingId === m.id}
+                  onEdit={() => setEditingId(m.id)}
+                  // saving changes the totals, so Today loads again
+                  onEdited={() => { setEditingId(null); reload() }}
+                  onCancelEdit={() => setEditingId(null)}
+                />
+              )}
+            />
           </section>
         </div>
         <footer className="account">
@@ -240,7 +256,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           </button>
         </footer>
       </main>
-      {!adding && <Nav current={current} onGo={go} />}
+      {!adding && editingId === null && <Nav current={current} onGo={go} />}
     </>
   )
 }

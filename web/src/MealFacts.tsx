@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Cookie, X } from 'lucide-react'
+import { Cookie, Pencil, X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
 import { formatTime } from './day'
 import { slots } from './meals'
@@ -99,12 +99,12 @@ export function MealMacros({ meal }: { meal: Meal }) {
 }
 
 // The inside of a meal row: thumbnail, "Slot · time" over the name and P/C/F,
-// and the kcal on the right.
-export function MealRowBody({ meal, timezone }: { meal: Meal; timezone: string }) {
+// and the kcal on the right. With `onEdit`, everything but the thumbnail is one
+// button (at least --tap high) with a pencil at its right.
+export function MealRowBody({ meal, timezone, onEdit }: { meal: Meal; timezone: string; onEdit?: () => void }) {
   const slot = slots.find((s) => s.slot === meal.slot)?.label ?? meal.slot
-  return (
+  const text = (
     <>
-      <MealThumb meal={meal} />
       <span className="meal-main">
         <span className="meal-when">
           {slot} · {formatTime(meal.eaten_at, timezone)}
@@ -113,6 +113,19 @@ export function MealRowBody({ meal, timezone }: { meal: Meal; timezone: string }
         <MealMacros meal={meal} />
       </span>
       <span className="meal-kcal">{meal.kcal} kcal</span>
+    </>
+  )
+  return (
+    <>
+      <MealThumb meal={meal} />
+      {onEdit ? (
+        <button type="button" className="meal-tap" aria-label={`Edit ${meal.name}`} onClick={onEdit}>
+          {text}
+          <Pencil size={18} strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : (
+        text
+      )}
     </>
   )
 }
