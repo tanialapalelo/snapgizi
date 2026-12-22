@@ -97,6 +97,9 @@ export async function saveProfile(stats: Stats, targets: Targets): Promise<Targe
 
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 
+/** Where a meal came from; left out when unknown. */
+export type Origin = 'home_cooked' | 'restaurant' | 'packaged'
+
 export type Nutrition = { kcal: number; protein_g: number; carbs_g: number; fat_g: number }
 
 /** One food or drink of a meal; `id` names it in an edit. */
@@ -108,15 +111,16 @@ export type Meal = Nutrition & {
   name: string
   eaten_at: string
   has_thumbnail: boolean
+  origin: Origin | null
   items: MealItem[]
 }
 
 export type Today = { date: string; totals: Nutrition; meals: Meal[] }
 
-export type NewMeal = { id: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number }
+export type NewMeal = { id: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number; origin?: Origin | null }
 
 /** A checked scan: its items with the answers applied, and the thumbnail the scan returned. */
-export type ScannedMeal = { id: string; slot: Slot; items: ScanItem[]; thumbnail: string }
+export type ScannedMeal = { id: string; slot: Slot; items: ScanItem[]; thumbnail: string; origin?: Origin }
 
 /** Today's meals and totals, counted by the user's local day. */
 export async function getToday(signal?: AbortSignal): Promise<Today> {
@@ -134,9 +138,12 @@ export async function addScannedMeal(meal: ScannedMeal): Promise<Meal> {
 }
 
 /** One AI call for 1 to 3 photos (already resized JPEGs). Counts as one scan toward the daily cap. */
-export async function scanPhotos(photos: Blob[]): Promise<ScanReply> {
+export async function scanPhotos(photos: Blob[], context: { origin?: Origin; note?: string } = {}): Promise<ScanReply> {
   const form = new FormData()
   for (const p of photos) form.append('photos', p, 'meal.jpg')
+  // Context goes along only when the user gave it.
+  if (context.origin) form.append('origin', context.origin)
+  if (context.note) form.append('note', context.note)
   return (await (await request('/api/scan', { method: 'POST', body: form })).json()) as ScanReply
 }
 
@@ -180,11 +187,13 @@ export async function updateMealItems(
   slot: Slot,
   items: (Nutrition & { id: number; name: string })[],
   removeItems: number[] = [],
+  /** leave out to keep the meal's origin; null clears it */
+  origin?: Origin | null,
 ): Promise<Meal> {
   const res = await request(`/api/meals/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(removeItems.length > 0 ? { slot, items, remove_items: removeItems } : { slot, items }),
+    body: JSON.stringify({ slot, items, ...(origin !== undefined && { origin }), ...(removeItems.length > 0 && { remove_items: removeItems }) }),
   })
   return (await res.json()) as Meal
 }

@@ -1,7 +1,8 @@
 import { Camera, Images } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { AddMeal } from './AddMeal'
-import { ApiError, scanPhotos } from './api'
+import { ApiError, scanPhotos, type Origin } from './api'
+import { OriginChips } from './OriginChips'
 import { CheckMeal } from './CheckMeal'
 import { resizePhoto } from './photo'
 import type { ScanReply } from './scanReply'
@@ -9,13 +10,14 @@ import type { ScanReply } from './scanReply'
 type Props = { onSaved: () => void; onCancel: () => void; today?: { eaten: number; target: number } }
 
 const MAX_PHOTOS = 3
+const NOTE_MAX = 200
 
 type Photo = { blob: Blob; url: string }
 
 type Stage =
   | { kind: 'pick' }
   | { kind: 'reading' }
-  | { kind: 'check'; reply: ScanReply }
+  | { kind: 'check'; reply: ScanReply; origin?: Origin }
   // The scan failed or found no food: a manual entry card never blocks the user.
   | { kind: 'manual'; why: string }
 
@@ -25,6 +27,8 @@ export function Scan({ onSaved, onCancel, today }: Props) {
   const [photos, setPhotos] = useState<Photo[]>([])
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const [error, setError] = useState('')
+  const [origin, setOrigin] = useState<Origin | null>(null)
+  const [note, setNote] = useState('')
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const urls = useRef<string[]>([])
@@ -51,22 +55,31 @@ export function Scan({ onSaved, onCancel, today }: Props) {
     }
   }
 
-  async function analyze() {
+  // `skip` sends the photos alone, whatever the sheet holds.
+  async function analyze(skip = false) {
+    const sent = skip ? { origin: undefined, note: '' } : { origin: origin ?? undefined, note: note.trim() }
+    if (skip) {
+      setOrigin(null)
+      setNote('')
+    }
     setStage({ kind: 'reading' })
     try {
-      const reply = await scanPhotos(photos.map((p) => p.blob))
+      const reply = await scanPhotos(
+        photos.map((p) => p.blob),
+        { origin: sent.origin, note: sent.note },
+      )
       if (reply.items.length === 0) {
         setStage({ kind: 'manual', why: reply.note || 'No food found in the photos. Add the meal by hand' })
         return
       }
-      setStage({ kind: 'check', reply })
+      setStage({ kind: 'check', reply, origin: sent.origin })
     } catch (err) {
       setStage({ kind: 'manual', why: err instanceof ApiError ? err.message : 'The server is not reachable. Add the meal by hand' })
     }
   }
 
   if (stage.kind === 'check') {
-    return <CheckMeal reply={stage.reply} photoUrl={photos[0]?.url} today={today} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
+    return <CheckMeal reply={stage.reply} photoUrl={photos[0]?.url} today={today} origin={stage.origin} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
   }
   if (stage.kind === 'manual') {
     return (
@@ -147,8 +160,29 @@ export function Scan({ onSaved, onCancel, today }: Props) {
               ) : (
                 <p className="scan-full">3 of 3 photos</p>
               )}
+              <fieldset className="scan-context">
+                <legend>Anything to tell me?</legend>
+                <OriginChips value={origin} onChange={setOrigin} bare />
+                <label className="field">
+                  <span className="visually-hidden">Note</span>
+                  <input
+                    value={note}
+                    maxLength={NOTE_MAX}
+                    placeholder="e.g. only half the rice"
+                    onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
+                  />
+                </label>
+                {note.length >= NOTE_MAX - 40 && (
+                  <small className="scan-counter" aria-live="polite">
+                    {note.length} / {NOTE_MAX}
+                  </small>
+                )}
+              </fieldset>
               <button type="button" className="button-primary" onClick={() => void analyze()}>
                 Analyze
+              </button>
+              <button type="button" className="button-text" onClick={() => void analyze(true)}>
+                Skip, just analyze
               </button>
             </>
           )}

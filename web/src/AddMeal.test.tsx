@@ -1,0 +1,66 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AddMeal } from './AddMeal'
+import type { Meal } from './api'
+
+const meal: Meal = {
+  id: '11111111-1111-4111-8111-111111111111', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0,
+  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, origin: 'restaurant', items: [],
+}
+
+function mockApi() {
+  const fetchMock = vi.fn(() => Promise.resolve(Response.json({ id: 'x' }, { status: 201 })))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+const sent = (f: ReturnType<typeof mockApi>) => JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as Record<string, unknown>
+
+describe('AddMeal origin', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function fill() {
+    await userEvent.type(screen.getByLabelText('Meal'), 'Toast')
+    await userEvent.type(screen.getByLabelText('Energy (kcal)'), '100')
+    await userEvent.type(screen.getByLabelText('Protein (g)'), '3')
+  }
+
+  it('sets an origin on a new meal', async () => {
+    const fetchMock = mockApi()
+    render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    await fill()
+    await userEvent.click(screen.getByRole('button', { name: 'Home-cooked' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sent(fetchMock).origin).toBe('home_cooked')
+  })
+
+  it('sends no origin for a new meal that has none', async () => {
+    const fetchMock = mockApi()
+    render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    await fill()
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect('origin' in sent(fetchMock)).toBe(false)
+  })
+
+  it('shows the saved origin on edit and clears it with a second tap', async () => {
+    const fetchMock = mockApi()
+    render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
+    const chip = screen.getByRole('button', { name: 'Restaurant' })
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(chip)
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sent(fetchMock).origin).toBeNull()
+  })
+
+  it('changes the origin on edit', async () => {
+    const fetchMock = mockApi()
+    render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sent(fetchMock).origin).toBe('packaged')
+  })
+})

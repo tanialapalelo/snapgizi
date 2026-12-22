@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { addMeal, ApiError, updateMeal, type Meal, type Slot } from './api'
+import { addMeal, ApiError, updateMeal, type Meal, type Origin, type Slot } from './api'
+import { OriginChips } from './OriginChips'
 import { slots, slotForHour } from './meals'
 import { parseAmount } from './nutrients'
 
@@ -16,6 +17,7 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
   const [protein, setProtein] = useState(meal ? String(meal.protein_g) : '')
   const [carbs, setCarbs] = useState(meal ? String(meal.carbs_g) : '')
   const [fat, setFat] = useState(meal ? String(meal.fat_g) : '')
+  const [origin, setOrigin] = useState<Origin | null>(meal?.origin ?? null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -32,7 +34,7 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
     setBusy(true)
     setError('')
     try {
-      const body = { id, name, slot, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f }
+      const body = { id, name, slot, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f, ...(meal ? { origin } : origin && { origin }) }
       await (meal ? updateMeal(body) : addMeal(body))
       onSaved()
     } catch (err) {
@@ -57,6 +59,7 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
           ))}
         </select>
       </label>
+      <OriginChips value={origin} onChange={setOrigin} />
       <div className="field-row">
         <label className="field">
           Energy (kcal)

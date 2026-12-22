@@ -87,4 +87,23 @@ describe('CheckMeal', () => {
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { items: { kcal: number }[] }
     expect(body.items[0]?.kcal).toBe(300)
   })
+  it('shows the origin as a chip and saves it with the meal', async () => {
+    const fetchMock = mockSave()
+    const onSaved = vi.fn()
+    render(<CheckMeal {...props} origin="packaged" onSaved={onSaved} />)
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Packaged')
+    await userEvent.click(screen.getByRole('button', { name: /^Add to / }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { origin?: string }
+    expect(body.origin).toBe('packaged')
+  })
+
+  it('shows no chip and sends no origin when none was given', async () => {
+    const fetchMock = mockSave()
+    render(<CheckMeal {...props} />)
+    expect(screen.getByRole('region', { name: 'Result' })).not.toHaveTextContent(/Home-cooked|Restaurant|Packaged/)
+    await userEvent.click(screen.getByRole('button', { name: /^Add to / }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).not.toContain('origin')
+  })
 })

@@ -1,4 +1,4 @@
-import type { Meal, Slot } from './api'
+import type { Meal, Origin, Slot } from './api'
 
 export const slots: { slot: Slot; label: string }[] = [
   { slot: 'breakfast', label: 'Breakfast' },
@@ -21,4 +21,15 @@ export function slotForHour(hour: number): Slot {
   if (hour >= 10 && hour < 15) return 'lunch'
   if (hour >= 17 && hour < 22) return 'dinner'
   return 'snack'
+}
+
+export const origins: { origin: Origin; label: string }[] = [
+  { origin: 'home_cooked', label: 'Home-cooked' },
+  { origin: 'restaurant', label: 'Restaurant' },
+  { origin: 'packaged', label: 'Packaged' },
+]
+
+/** The plain-words label of an origin. */
+export function originLabel(origin: Origin): string {
+  return origins.find((o) => o.origin === origin)?.label ?? origin
 }
