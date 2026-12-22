@@ -1,30 +1,70 @@
+import { X } from 'lucide-react'
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { addScannedMeal, ApiError, type Slot } from './api'
 import { slots, slotForHour } from './meals'
-import { formatAmount } from './nutrients'
+import { formatAmount, leftOrOver, parseAmount } from './nutrients'
 import { applyAnswers, mealTotals, type ScanReply } from './scanReply'
 
-type Props = { reply: ScanReply; onSaved: () => void; onBack: () => void }
+type Props = {
+  reply: ScanReply
+  /** The user's own photo as an object URL: held in memory only, never stored. */
+  photoUrl?: string
+  /** Today's kcal so far and the target, for the "Today after this" line. */
+  today?: { eaten: number; target: number }
+  onSaved: () => void
+  onBack: () => void
+}
 
-// Check meal: what the AI saw, up to two tap questions, the slot, then Save.
-// Answers change the numbers here, with no second AI call.
-export function CheckMeal({ reply, onSaved, onBack }: Props) {
+type Edit = { name: string; kcal: string }
+
+// Check meal: the photo fills the top, the result is a sheet over the lower part.
+// Answers and ticks change the numbers here, with no second AI call.
+export function CheckMeal({ reply, photoUrl, today, onSaved, onBack }: Props) {
   // The id is made once, so a retry after a failed save cannot create a second meal.
   const [id] = useState(() => crypto.randomUUID())
   const [slot, setSlot] = useState<Slot>(() => slotForHour(new Date().getHours()))
   // The first option of every question is the AI's best guess.
   const [answers, setAnswers] = useState<number[]>(() => reply.questions.map(() => 0))
+  const [ticked, setTicked] = useState<boolean[]>(() => reply.items.map(() => true))
+  const [editing, setEditing] = useState(false)
+  const [edits, setEdits] = useState<Record<number, Edit>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const items = applyAnswers(reply.items, reply.questions, answers)
-  const total = mealTotals(items)
+  const answered = applyAnswers(reply.items, reply.questions, answers)
+  // An edited kcal moves the grams with it, so the macros stay in proportion.
+  const items = answered.map((it, i) => {
+    const e = edits[i]
+    if (!e) return it
+    const kcal = parseAmount(e.kcal)
+    const ratio = kcal === null || it.kcal === 0 ? 1 : kcal / it.kcal
+    const scale = (g: number) => Math.round(g * ratio * 10) / 10
+    return {
+      ...it,
+      name: e.name.trim() || it.name,
+      kcal: kcal === null ? it.kcal : Math.round(kcal),
+      protein_g: scale(it.protein_g),
+      carbs_g: scale(it.carbs_g),
+      fat_g: scale(it.fat_g),
+    }
+  })
+  const chosen = items.filter((_, i) => ticked[i])
+  const total = mealTotals(chosen)
+  const slotLabel = slots.find((s) => s.slot === slot)?.label ?? ''
+  const photo = photoUrl ?? (reply.thumbnail ? `data:image/jpeg;base64,${reply.thumbnail}` : '')
+
+  function edit(i: number, patch: Partial<Edit>) {
+    const it = answered[i]
+    if (!it) return
+    setEdits((all) => ({ ...all, [i]: { name: it.name, kcal: String(it.kcal), ...all[i], ...patch } }))
+  }
 
   async function save() {
     setBusy(true)
     setError('')
     try {
-      await addScannedMeal({ id, slot, items, thumbnail: reply.thumbnail })
+      await addScannedMeal({ id, slot, items: chosen, thumbnail: reply.thumbnail })
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
@@ -32,73 +72,109 @@ export function CheckMeal({ reply, onSaved, onBack }: Props) {
     }
   }
 
+  const noun = chosen.length === 1 ? 'item' : 'items'
   return (
-    <main className="shell check">
-      <header className="page-head">
-        <button type="button" className="button-text" onClick={onBack}>
-          ← Photos
-        </button>
-        <h1>Check meal</h1>
-      </header>
-      {reply.thumbnail && <img className="check-photo" src={`data:image/jpeg;base64,${reply.thumbnail}`} alt="Your meal" />}
-      <section className="card" aria-label="Total">
-        <p className="check-total">
-          {total.kcal} <small>kcal</small>
-        </p>
-        <p className="meal-macros" aria-label="Protein, carbs and fat">
-          <span data-macro="protein"><span className="dot" aria-hidden="true" />Protein {formatAmount(total.protein_g)} g</span>
-          <span data-macro="carbs"><span className="dot" aria-hidden="true" />Carbs {formatAmount(total.carbs_g)} g</span>
-          <span data-macro="fat"><span className="dot" aria-hidden="true" />Fat {formatAmount(total.fat_g)} g</span>
-        </p>
-      </section>
-      <ul className="check-items" aria-label="Items">
-        {items.map((it, i) => (
-          <li key={i}>
-            <span>
-              {it.name}
-              {it.uncertain && <span className="chip-estimate">estimate</span>}
-              <small>{it.portion}</small>
-            </span>
-            <span>{it.kcal} kcal</span>
-          </li>
-        ))}
-      </ul>
-      {reply.questions.map((q, qi) => (
-        <fieldset key={qi} className="question">
-          <legend>{q.text}</legend>
-          <div className="chips">
-            {q.options.map((o, oi) => (
-              <button
-                key={oi}
-                type="button"
-                className="chip"
-                aria-pressed={answers[qi] === oi}
-                onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
-              >
-                {o.label}
-              </button>
+    <main className="check">
+      <h1 className="visually-hidden">Check meal</h1>
+      {photo && <img className="check-photo" src={photo} alt="Your meal" />}
+      {createPortal(
+        // Rendered on <body>: `.shell` has an entrance transform, which would
+        // make a fixed sheet inside it centre on the page, not the screen.
+        <section className="check-sheet" role="region" aria-label="Result">
+          <button type="button" className="check-close" aria-label="Close" onClick={onBack}>
+            <X size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <p className="check-total">
+            {chosen.length} {noun} · {total.kcal} kcal
+          </p>
+          <p className="meal-macros" aria-label="Protein, carbs and fat">
+            <span data-macro="protein"><span className="dot" aria-hidden="true" />Protein {formatAmount(total.protein_g)} g</span>
+            <span data-macro="carbs"><span className="dot" aria-hidden="true" />Carbs {formatAmount(total.carbs_g)} g</span>
+            <span data-macro="fat"><span className="dot" aria-hidden="true" />Fat {formatAmount(total.fat_g)} g</span>
+          </p>
+          <div className="check-scroll">
+            <ul className="check-items" aria-label="Items">
+              {items.map((it, i) => (
+                <li key={i} data-ticked={ticked[i]}>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={ticked[i] ?? false}
+                      aria-label={`${it.name}, ${it.kcal} kcal`}
+                      onChange={() => setTicked((t) => t.map((v, j) => (j === i ? !v : v)))}
+                    />
+                    <span className="check-round" aria-hidden="true" />
+                    <span className="check-name">
+                      {it.name}
+                      {it.uncertain && <span className="chip-estimate">estimate</span>}
+                      <small>{it.portion}</small>
+                    </span>
+                    <span className="check-kcal">{it.kcal} kcal</span>
+                  </label>
+                  {editing && (
+                    <div className="check-edit">
+                      <input aria-label={`${it.name} name`} value={edits[i]?.name ?? it.name} onChange={(e) => edit(i, { name: e.target.value })} />
+                      <input
+                        aria-label={`${it.name} kcal`}
+                        inputMode="decimal"
+                        value={edits[i]?.kcal ?? String(it.kcal)}
+                        onChange={(e) => edit(i, { kcal: e.target.value })}
+                      />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {reply.questions.map((q, qi) => (
+              <fieldset key={qi} className="question">
+                <legend>{q.text}</legend>
+                <div className="chips">
+                  {q.options.map((o, oi) => (
+                    <button
+                      key={oi}
+                      type="button"
+                      className="chip"
+                      aria-pressed={answers[qi] === oi}
+                      onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
             ))}
+            <fieldset className="question">
+              <legend>Meal</legend>
+              <div className="chips">
+                {slots.map((s) => (
+                  <button key={s.slot} type="button" className="chip" aria-pressed={slot === s.slot} onClick={() => setSlot(s.slot)}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {today && (
+              <p className="check-today">
+                Today after this: {today.eaten + total.kcal} of {today.target} kcal, {leftOrOver(today.eaten + total.kcal, today.target, 'kcal')}
+              </p>
+            )}
           </div>
-        </fieldset>
-      ))}
-      <fieldset className="question">
-        <legend>Meal</legend>
-        <div className="chips">
-          {slots.map((s) => (
-            <button key={s.slot} type="button" className="chip" aria-pressed={slot === s.slot} onClick={() => setSlot(s.slot)}>
-              {s.label}
+          {error && (
+            <p role="alert" className="alert">
+              {error}
+            </p>
+          )}
+          <div className="check-actions">
+            <button type="button" className="button-ghost" onClick={() => setEditing((e) => !e)}>
+              {editing ? 'Done' : 'Edit items'}
             </button>
-          ))}
-        </div>
-      </fieldset>
-      {error && (
-        <p role="alert" className="alert">
-          {error}
-        </p>
+            <button type="button" className="button-primary" disabled={busy || chosen.length === 0} onClick={() => void save()}>
+              Add to {slotLabel} · {total.kcal} kcal
+            </button>
+          </div>
+        </section>,
+        document.body,
       )}
-      <button type="button" className="button-primary" disabled={busy} onClick={() => void save()}>
-        Save
-      </button>
     </main>
   )
 }

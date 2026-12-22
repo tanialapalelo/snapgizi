@@ -141,7 +141,13 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     onLogOut()
   }
   if (scanning) {
-    return <Scan onSaved={saved} onCancel={() => setScanning(false)} />
+    return (
+      <Scan
+        onSaved={saved}
+        onCancel={() => setScanning(false)}
+        today={day ? { eaten: day.totals.kcal, target: targets.kcal } : undefined}
+      />
+    )
   }
   if (settings) {
     return (

@@ -87,6 +87,8 @@
   --nav-scan: 62px; /* the round Scan button, rising above the pill */
   --nav-rise: 28px; /* how far the Scan button rises above the pill */
   --column-side: 420px; /* Today's left column on wide screens */
+  --sheet-max-height: 68dvh; /* the Check meal sheet; the photo shows above it */
+  --photo-height: 55dvh; /* the Check meal photo; the sheet slides over its lower part */
   --thumb-large: 400px; /* the thumbnail dialog's image width */
   --dialog-max-height: 70dvh; /* the thumbnail dialog's image height */
   --rail: 96px; /* the nav as a left rail from 960px up */
@@ -98,6 +100,8 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 120ms;
   --dur-enter: 360ms;
+  --dur-sheet: 500ms; /* the Check meal sheet sliding up */
+  --shadow-sheet: 0 -8px 24px rgb(51 24 74 / 0.18); /* the Check meal sheet lifting off the photo */
   --dur-ring: 900ms; /* the kcal ring drawing itself in, once */
 
   font-family: var(--font-ui);
@@ -1189,60 +1193,210 @@ button.slot-empty:active {
 
 /* ---------- Check meal ---------- */
 
-/* One column with room between the photo, totals, items, questions and Save. */
-.shell.check {
-  display: grid;
-  align-content: start;
-  gap: var(--space-6);
+/* The photo fills the top of the screen; the result is a sheet over the lower
+   part (rendered on <body>, see CheckMeal). The page itself never scrolls. */
+main.check {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-ink);
 }
 
-.check .page-head {
-  margin-bottom: 0;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .check-photo {
   display: block;
   width: 100%;
-  max-height: 240px;
+  height: var(--photo-height);
   object-fit: cover;
-  border-radius: var(--radius-xl);
+}
+
+.check-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--space-5));
+  max-height: var(--sheet-max-height);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  background: var(--color-bg);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: var(--shadow-sheet);
+  animation: sheet-up var(--dur-sheet) var(--ease) both;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-sheet {
+    animation: none;
+  }
+}
+
+.check-close {
+  position: absolute;
+  top: calc(-1 * (var(--tap) + var(--space-3)));
+  left: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-round);
+}
+
+.check-scroll {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .check-total {
   margin: 0;
-  font-size: var(--text-hero);
+  font-size: var(--text-xl);
   font-weight: var(--weight-heavy);
   line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
 }
 
-.check-total small {
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-  color: var(--color-ink-2);
-}
-
 .check-items {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .check-items li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  display: grid;
+  gap: var(--space-2);
   background: var(--color-surface);
   border-radius: var(--radius-md);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
-.check-items li > span:last-child {
+.check-items li[data-ticked='false'] .check-name,
+.check-items li[data-ticked='false'] .check-kcal {
+  opacity: 0.55;
+}
+
+.check-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+
+.check-row input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.check-round {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  border: 2px solid var(--color-field);
+  border-radius: var(--radius-round);
+}
+
+.check-row input:checked + .check-round {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 4px var(--color-surface);
+}
+
+.check-row input:focus-visible + .check-round {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.check-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.check-kcal {
   white-space: nowrap;
+}
+
+.check-edit {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.check-edit input {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  font: inherit;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 2px solid var(--color-field);
+  border-radius: var(--radius-md);
+}
+
+.check-edit input:first-child {
+  flex: 1;
+}
+
+.check-edit input:last-child {
+  width: 6em;
+}
+
+.check-today {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.check-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.button-ghost {
+  min-height: var(--tap);
+  padding: 0 var(--space-6);
+  font-weight: var(--weight-bold);
+  color: var(--color-ink);
+  background: none;
+  border: 2px solid var(--color-field);
+  border-radius: var(--radius-round);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.button-ghost:active {
+  transform: scale(0.97);
 }
 
 .check-items small {

@@ -75,13 +75,13 @@ describe('Scan', () => {
     expect((scans[0]?.[1]?.body as FormData).getAll('photos')).toHaveLength(2)
 
     expect(await screen.findByRole('heading', { name: 'Check meal' })).toBeInTheDocument()
-    const total = screen.getByRole('region', { name: 'Total' })
-    expect(total).toHaveTextContent('90')
+    const total = screen.getByRole('region', { name: 'Result' })
+    expect(total).toHaveTextContent('1 item · 90 kcal')
     await userEvent.click(screen.getByRole('button', { name: '2 bars' }))
-    expect(total).toHaveTextContent('180')
+    expect(total).toHaveTextContent('1 item · 180 kcal')
     expect(total).toHaveTextContent('Protein 4 g')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Add to .* · 180 kcal$/ }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     const save = fetchMock.mock.calls.find(([p]) => p === '/api/meals')
     const body = JSON.parse(String(save?.[1]?.body)) as { items: { kcal: number }[]; thumbnail: string; slot: string }
