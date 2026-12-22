@@ -18,7 +18,7 @@ type repository struct {
 // mealColumns sums a meal's items; the name joins the item names.
 const mealColumns = `m.id, m.slot, m.eaten_at, string_agg(i.name, ', ' ORDER BY i.id),
 	sum(i.kcal)::int, (sum(i.protein_g) * 10)::int, (sum(i.carbs_g) * 10)::int, (sum(i.fat_g) * 10)::int,
-	m.thumbnail IS NOT NULL`
+	m.thumbnail IS NOT NULL, coalesce(m.origin, '')`
 
 // add inserts the meal and its items in a transaction. An id that
 // already exists for this user is returned as it was stored.
@@ -30,9 +30,9 @@ func (r repository) add(ctx context.Context, userID int64, m Meal, source string
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	tag, err := tx.Exec(ctx,
-		`INSERT INTO meals (id, user_id, eaten_at, slot, source, thumbnail) VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO meals (id, user_id, eaten_at, slot, source, thumbnail, origin) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''))
 		 ON CONFLICT (id) DO NOTHING`,
-		m.ID, userID, m.EatenAt, string(m.Slot), source, m.Thumbnail)
+		m.ID, userID, m.EatenAt, string(m.Slot), source, m.Thumbnail, m.Origin)
 	if err != nil {
 		return Meal{}, false, fmt.Errorf("insert meal: %w", err)
 	}
@@ -86,7 +86,7 @@ func scanMeal(row pgx.Row) (Meal, error) {
 	var m Meal
 	var slot string
 	err := row.Scan(&m.ID, &slot, &m.EatenAt, &m.Name,
-		&m.Nutrition.Kcal, &m.Nutrition.ProteinTenths, &m.Nutrition.CarbsTenths, &m.Nutrition.FatTenths, &m.HasThumbnail)
+		&m.Nutrition.Kcal, &m.Nutrition.ProteinTenths, &m.Nutrition.CarbsTenths, &m.Nutrition.FatTenths, &m.HasThumbnail, &m.Origin)
 	m.Slot = Slot(slot)
 	return m, err
 }
@@ -123,7 +123,8 @@ func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	tag, err := tx.Exec(ctx, `UPDATE meals SET slot = $3 WHERE id = $1 AND user_id = $2`, m.ID, userID, string(m.Slot))
+	tag, err := tx.Exec(ctx, `UPDATE meals SET slot = $3, origin = CASE WHEN $4 THEN NULLIF($5, '') ELSE origin END WHERE id = $1 AND user_id = $2`,
+		m.ID, userID, string(m.Slot), m.SetOrigin, m.Origin)
 	if err != nil {
 		return Meal{}, fmt.Errorf("update meal: %w", err)
 	}

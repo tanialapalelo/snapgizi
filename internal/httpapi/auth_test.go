@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,13 +57,19 @@ type app struct {
 
 func newApp(t *testing.T) app {
 	t.Helper()
+	return newAppWith(t, scan.FixtureAnalyzer{Dir: "../../testdata/ai-fixtures"}, nil)
+}
+
+// newAppWith is newApp with a chosen Claude client and logger (nil keeps the default).
+func newAppWith(t *testing.T, ai scan.Analyzer, logger *slog.Logger) app {
+	t.Helper()
 	pool := testdb.New(t)
 	clk := &clock{t: time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)}
 	svc, err := auth.New(pool, auth.Options{AllowedEmails: []string{"Tester@Example.com", otherInvited}, Now: clk.now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Weight: weight.New(pool, clk.now), Meals: meals.New(pool, clk.now), Scan: scan.New(pool, scan.FixtureAnalyzer{Dir: "../../testdata/ai-fixtures"}, clk.now), Static: webFiles()}))
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Weight: weight.New(pool, clk.now), Meals: meals.New(pool, clk.now), Scan: scan.New(pool, ai, clk.now), Static: webFiles(), Logger: logger}))
 	t.Cleanup(srv.Close)
 	return app{url: srv.URL, pool: pool, clk: clk}
 }

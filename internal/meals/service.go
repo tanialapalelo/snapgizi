@@ -36,6 +36,18 @@ type InvalidError struct{ Message string }
 
 func (e *InvalidError) Error() string { return e.Message }
 
+// validOrigin reports whether origin is unknown ("") or one of the three
+// places a meal can come from.
+func validOrigin(origin string) bool {
+	switch origin {
+	case "", "home_cooked", "restaurant", "packaged":
+		return true
+	}
+	return false
+}
+
+var errOrigin = &InvalidError{"origin must be home_cooked, restaurant or packaged"}
+
 // ErrIDTaken means the meal id already belongs to someone else.
 var ErrIDTaken = errors.New("meal id belongs to another user")
 
@@ -76,6 +88,11 @@ type Meal struct {
 	Thumbnail []byte
 	// RemoveItems lists item ids to delete when the meal is edited.
 	RemoveItems []int64
+	// Origin is home_cooked, restaurant, packaged or "" when unknown.
+	Origin string
+	// SetOrigin only matters when editing: the request named the origin (maybe
+	// null, to clear it); without it the stored origin stays.
+	SetOrigin bool
 	// HasThumbnail is set on meals read back: the bytes stay in the database
 	// until GET /api/meals/{id}/thumbnail asks for them.
 	HasThumbnail bool
@@ -126,6 +143,9 @@ const maxItems = 20
 func (s *Service) AddScanned(ctx context.Context, userID int64, m Meal) (Meal, bool, error) {
 	if len(m.Items) == 0 || len(m.Items) > maxItems {
 		return Meal{}, false, &InvalidError{"a meal needs 1 to 20 items"}
+	}
+	if !validOrigin(m.Origin) {
+		return Meal{}, false, errOrigin
 	}
 	names := make([]string, 0, len(m.Items))
 	for i, it := range m.Items {
@@ -228,10 +248,13 @@ var ErrLastItem = errors.New("last item of the meal")
 // Edit changes a meal's slot and the items listed in m.Items (by id); other
 // items stay as they are. Items in m.RemoveItems are deleted in the same
 // transaction (ErrLastItem if none would be left). With neither it edits the meal's only item
-// from m's name and numbers. The id, eaten time and thumbnail never change.
+// from m's name and numbers. The id, eaten time and thumbnail never change; the origin changes only when m.SetOrigin.
 func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
 	if len(m.Items) > maxItems {
 		return Meal{}, &InvalidError{"a meal needs 1 to 20 items"}
+	}
+	if !validOrigin(m.Origin) {
+		return Meal{}, errOrigin
 	}
 	if len(m.Items) == 0 && len(m.RemoveItems) == 0 {
 		if err := validate(m); err != nil {
@@ -294,6 +317,9 @@ func validate(m Meal) error {
 	case Breakfast, Lunch, Dinner, Snack:
 	default:
 		return &InvalidError{"choose breakfast, lunch, dinner or snack"}
+	}
+	if !validOrigin(m.Origin) {
+		return errOrigin
 	}
 	n := m.Nutrition
 	if n.Kcal < 0 || n.Kcal > maxKcal {

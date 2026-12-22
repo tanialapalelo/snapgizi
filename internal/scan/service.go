@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -13,12 +15,17 @@ import (
 const (
 	MaxPhotos   = 3
 	DailyCap    = 15
+	MaxNoteLen  = 200
 	maxPhotoLen = 4 << 20 // a 1600 px JPEG is a few hundred KB; this is generous
 )
 
 var (
 	// ErrTooManyPhotos means more than MaxPhotos photos, or none.
 	ErrTooManyPhotos = errors.New("1 to 3 photos per meal")
+	// ErrInvalidOrigin means origin is not one of the three known values.
+	ErrInvalidOrigin = errors.New("origin must be home_cooked, restaurant or packaged")
+	// ErrNoteTooLong means the note has more than MaxNoteLen characters.
+	ErrNoteTooLong = errors.New("the note must be at most 200 characters")
 	// ErrCapReached means the user used all of today's scans.
 	ErrCapReached = errors.New("daily scan limit reached")
 	// ErrUnavailable means no AI is configured on this server.
@@ -50,7 +57,16 @@ func New(db *pgxpool.Pool, ai Analyzer, now func() time.Time) *Service {
 // Scan reads 1 to 3 JPEG photos in one AI call. It counts as one scan toward
 // the user's cap for their local day, however many photos it has. A failed AI
 // call still counts: the cap protects the bill, and a retry is a new call.
-func (s *Service) Scan(ctx context.Context, userID int64, timezone string, photos [][]byte) (Outcome, error) {
+func (s *Service) Scan(ctx context.Context, userID int64, timezone string, photos [][]byte, hints Hints) (Outcome, error) {
+	hints.Note = strings.TrimSpace(hints.Note)
+	switch hints.Origin {
+	case "", "home_cooked", "restaurant", "packaged":
+	default:
+		return Outcome{}, ErrInvalidOrigin
+	}
+	if utf8.RuneCountInString(hints.Note) > MaxNoteLen {
+		return Outcome{}, ErrNoteTooLong
+	}
 	if len(photos) < 1 || len(photos) > MaxPhotos {
 		return Outcome{}, ErrTooManyPhotos
 	}
@@ -77,7 +93,7 @@ func (s *Service) Scan(ctx context.Context, userID int64, timezone string, photo
 	if !ok {
 		return Outcome{}, ErrCapReached
 	}
-	res, err := s.ai.Analyze(ctx, photos)
+	res, err := s.ai.Analyze(ctx, photos, buildPrompt(hints))
 	if err != nil {
 		return Outcome{}, fmt.Errorf("%w: %w", ErrAnalysis, err)
 	}

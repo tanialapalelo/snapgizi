@@ -21,7 +21,7 @@ const (
 )
 
 // Analyze returns the recorded response that matches the number of photos.
-func (f FixtureAnalyzer) Analyze(_ context.Context, photos [][]byte) (Result, error) {
+func (f FixtureAnalyzer) Analyze(_ context.Context, photos [][]byte, _ Prompt) (Result, error) {
 	name := FixtureSinglePhoto
 	if len(photos) > 1 {
 		name = FixtureLabel

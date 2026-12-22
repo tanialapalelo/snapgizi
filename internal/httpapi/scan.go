@@ -28,15 +28,19 @@ func handleScan(d Deps) http.HandlerFunc {
 			writeError(w, http.StatusServiceUnavailable, "scan_unavailable", "scanning is not set up, add the meal manually")
 			return
 		}
-		photos, ok := readPhotos(w, r)
+		photos, hints, ok := readScanForm(w, r)
 		if !ok {
 			return
 		}
 		u := userFrom(r.Context())
-		out, err := d.Scan.Scan(r.Context(), u.ID, u.Timezone, photos)
+		out, err := d.Scan.Scan(r.Context(), u.ID, u.Timezone, photos, hints)
 		switch {
 		case errors.Is(err, scan.ErrTooManyPhotos):
 			writeError(w, http.StatusBadRequest, "photo_count", "send 1 to 3 photos")
+		case errors.Is(err, scan.ErrInvalidOrigin):
+			writeError(w, http.StatusBadRequest, "invalid_origin", "origin must be home_cooked, restaurant or packaged")
+		case errors.Is(err, scan.ErrNoteTooLong):
+			writeError(w, http.StatusBadRequest, "note_too_long", "the note must be at most 200 characters")
 		case errors.Is(err, scan.ErrNotJPEG):
 			writeError(w, http.StatusBadRequest, "invalid_photo", "photos must be JPEG images")
 		case errors.Is(err, scan.ErrCapReached):
@@ -64,37 +68,58 @@ func nonNil[T any](s []T) []T {
 	return s
 }
 
-// readPhotos reads the "photos" parts of a multipart body into memory. A 4th
-// photo is refused here, before it is read.
-func readPhotos(w http.ResponseWriter, r *http.Request) ([][]byte, bool) {
+// maxFieldBytes bounds the text fields: 200 characters are at most 800 bytes,
+// so anything larger is refused as too long without reading the rest.
+const maxFieldBytes = 1024
+
+// readScanForm reads the "photos" parts of a multipart body into memory, plus
+// the optional "origin" and "note" text fields. A 4th photo is refused here,
+// before it is read.
+func readScanForm(w http.ResponseWriter, r *http.Request) ([][]byte, scan.Hints, bool) {
+	var hints scan.Hints
 	r.Body = http.MaxBytesReader(w, r.Body, maxScanBody)
 	mr, err := r.MultipartReader()
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "send the photos as multipart/form-data")
-		return nil, false
+		return nil, hints, false
 	}
 	var photos [][]byte
 	for {
 		part, err := mr.NextPart()
 		if errors.Is(err, io.EOF) {
-			return photos, true
+			return photos, hints, true
 		}
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "bad_request", "the photos could not be read")
-			return nil, false
+			return nil, hints, false
 		}
-		if part.FormName() != "photos" {
-			continue
+		switch part.FormName() {
+		case "origin", "note":
+			b, err := io.ReadAll(io.LimitReader(part, maxFieldBytes+1))
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "bad_request", "the photos could not be read")
+				return nil, hints, false
+			}
+			if len(b) > maxFieldBytes {
+				writeError(w, http.StatusBadRequest, "note_too_long", "the note must be at most 200 characters")
+				return nil, hints, false
+			}
+			if part.FormName() == "origin" {
+				hints.Origin = string(b)
+			} else {
+				hints.Note = string(b)
+			}
+		case "photos":
+			if len(photos) == scan.MaxPhotos {
+				writeError(w, http.StatusBadRequest, "photo_count", "send 1 to 3 photos")
+				return nil, hints, false
+			}
+			b, err := io.ReadAll(part)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "bad_request", "the photos could not be read")
+				return nil, hints, false
+			}
+			photos = append(photos, b)
 		}
-		if len(photos) == scan.MaxPhotos {
-			writeError(w, http.StatusBadRequest, "photo_count", "send 1 to 3 photos")
-			return nil, false
-		}
-		b, err := io.ReadAll(part)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "bad_request", "the photos could not be read")
-			return nil, false
-		}
-		photos = append(photos, b)
 	}
 }
