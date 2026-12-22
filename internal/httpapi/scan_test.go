@@ -10,12 +10,15 @@ import (
 	"image/color"
 	"image/jpeg"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tanialapalelo/snapgizi/internal/scan"
 )
 
 // gpsMarker is a string only the test's fake EXIF block contains.
@@ -48,8 +51,19 @@ func photo(t *testing.T, w, h int, gps bool) []byte {
 // scanDo posts photos as multipart/form-data to /api/scan.
 func (c *client) scanDo(photos ...[]byte) (*http.Response, string) {
 	c.t.Helper()
+	return c.scanWith(nil, photos...)
+}
+
+// scanWith is scanDo plus extra text fields (origin, note).
+func (c *client) scanWith(fields map[string]string, photos ...[]byte) (*http.Response, string) {
+	c.t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
+	for k, v := range fields {
+		if err := mw.WriteField(k, v); err != nil {
+			c.t.Fatal(err)
+		}
+	}
 	for _, p := range photos {
 		part, err := mw.CreateFormFile("photos", "meal.jpg")
 		if err != nil {
@@ -597,5 +611,107 @@ func TestMeals_SaveRemovesItemsAndUpdatesTotalsInOneRequest(t *testing.T) {
 	_, today = c.do("GET", "/api/today", nil)
 	if !strings.Contains(today, `"kcal":200`) {
 		t.Errorf("a refused save removed items: %s", today)
+	}
+}
+
+// recordingAI replays the recorded single-photo meal and keeps the prompt it was given.
+type recordingAI struct {
+	scan.FixtureAnalyzer
+	prompts []scan.Prompt
+}
+
+func (r *recordingAI) Analyze(ctx context.Context, photos [][]byte, p scan.Prompt) (scan.Result, error) {
+	r.prompts = append(r.prompts, p)
+	return r.FixtureAnalyzer.Analyze(ctx, photos, p)
+}
+
+func newRecordingApp(t *testing.T, logger *slog.Logger) (app, *client, *recordingAI) {
+	t.Helper()
+	ai := &recordingAI{FixtureAnalyzer: scan.FixtureAnalyzer{Dir: "../../testdata/ai-fixtures"}}
+	a := newAppWith(t, ai, logger)
+	c := a.client(t)
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+	return a, c, ai
+}
+
+func TestScan_OriginAndNoteReachThePrompt(t *testing.T) {
+	_, c, ai := newRecordingApp(t, nil)
+	resp, body := c.scanWith(map[string]string{"origin": "home_cooked", "note": "  skip the 3 kerupuk  "}, photo(t, 100, 100, false))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("scan = %d %s", resp.StatusCode, body)
+	}
+	if len(ai.prompts) != 1 {
+		t.Fatalf("AI calls = %d, want 1", len(ai.prompts))
+	}
+	p := ai.prompts[0]
+	if !strings.Contains(p.User, "origin: home_cooked") || !strings.Contains(p.User, "note: skip the 3 kerupuk\n") {
+		t.Errorf("request text lacks the origin and the trimmed note:\n%s", p.User)
+	}
+	if strings.Contains(p.System, "kerupuk") {
+		t.Error("the note leaked into the system part")
+	}
+}
+
+func TestScan_WithoutContextThePromptIsUnchanged(t *testing.T) {
+	_, c, ai := newRecordingApp(t, nil)
+	if resp, body := c.scanDo(photo(t, 100, 100, false)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("scan = %d %s", resp.StatusCode, body)
+	}
+	p := ai.prompts[0]
+	if p.System != "" || strings.Contains(p.User, "USER CONTEXT") {
+		t.Errorf("prompt has a context block without any context:\n%+v", p)
+	}
+	// A blank note counts as no note.
+	if resp, _ := c.scanWith(map[string]string{"note": "   "}, photo(t, 100, 100, false)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("blank note = %d, want 200", resp.StatusCode)
+	}
+	if strings.Contains(ai.prompts[1].User, "USER CONTEXT") {
+		t.Error("a blank note made a context block")
+	}
+}
+
+func TestScan_RefusesBadOriginAndLongNote(t *testing.T) {
+	a, c, ai := newRecordingApp(t, nil)
+	p := photo(t, 100, 100, false)
+	tests := []struct {
+		name   string
+		fields map[string]string
+		want   string
+	}{
+		{"unknown origin", map[string]string{"origin": "street_food"}, "invalid_origin"},
+		{"201 characters", map[string]string{"note": strings.Repeat("a", 201)}, "note_too_long"},
+		{"201 multibyte characters", map[string]string{"note": strings.Repeat("é", 201)}, "note_too_long"},
+		{"far too long", map[string]string{"note": strings.Repeat("a", 5000)}, "note_too_long"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp, body := c.scanWith(tt.fields, p)
+			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, tt.want) {
+				t.Errorf("scan = %d %s, want 400 %s", resp.StatusCode, body, tt.want)
+			}
+		})
+	}
+	if len(ai.prompts) != 0 || scansToday(t, a) != 0 {
+		t.Error("a refused scan called the AI or used a scan")
+	}
+	if resp, body := c.scanWith(map[string]string{"note": strings.Repeat("é", 200)}, p); resp.StatusCode != http.StatusOK {
+		t.Errorf("200 characters = %d %s, want 200", resp.StatusCode, body)
+	}
+}
+
+func TestScan_NoteIsNeverLogged(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	_, c, _ := newRecordingApp(t, logger)
+	const secret = "my-secret-note-xyz"
+	for _, fields := range []map[string]string{
+		{"note": secret},
+		{"note": secret + strings.Repeat("a", 300)}, // refused
+		{"origin": "nope", "note": secret},          // refused
+	} {
+		c.scanWith(fields, photo(t, 100, 100, false))
+	}
+	if strings.Contains(logs.String(), secret) {
+		t.Errorf("the note appears in the logs:\n%s", logs.String())
 	}
 }

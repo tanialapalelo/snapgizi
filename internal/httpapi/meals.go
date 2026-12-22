@@ -27,7 +27,23 @@ type addMealRequest struct {
 	FatG     *float64 `json:"fat_g"`
 	// Items and Thumbnail come from a checked scan; leave them out for a manual meal.
 	Items     []scannedItem `json:"items"`
+	Origin    originField   `json:"origin"`
 	Thumbnail string        `json:"thumbnail"` // base64 JPEG, as the scan returned it
+}
+
+// originField tells an origin left out of the JSON from one sent as null:
+// UnmarshalJSON only runs when the key is there.
+type originField struct {
+	Set   bool
+	Value string // "" for null
+}
+
+func (o *originField) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		return nil
+	}
+	return json.Unmarshal(b, &o.Value)
 }
 
 // editMealRequest is the slot plus the items to change. Items are matched by
@@ -92,8 +108,10 @@ type mealResponse struct {
 	nutritionResponse
 	EatenAt time.Time `json:"eaten_at"`
 	// HasThumbnail tells the app to show /api/meals/{id}/thumbnail.
-	HasThumbnail bool           `json:"has_thumbnail"`
-	Items        []itemResponse `json:"items"`
+	HasThumbnail bool `json:"has_thumbnail"`
+	// Origin is home_cooked, restaurant, packaged or null when unknown.
+	Origin *string        `json:"origin"`
+	Items  []itemResponse `json:"items"`
 }
 
 func newMealResponse(m meals.Meal) mealResponse {
@@ -104,8 +122,12 @@ func newMealResponse(m meals.Meal) mealResponse {
 			nutritionResponse: newNutritionResponse(it.Nutrition), Uncertain: it.Uncertain,
 		})
 	}
+	var origin *string
+	if m.Origin != "" {
+		origin = &m.Origin
+	}
 	return mealResponse{
-		ID: m.ID, Slot: string(m.Slot), Name: m.Name,
+		Origin: origin, ID: m.ID, Slot: string(m.Slot), Name: m.Name,
 		nutritionResponse: newNutritionResponse(m.Nutrition), EatenAt: m.EatenAt, HasThumbnail: m.HasThumbnail,
 		Items: items,
 	}
@@ -146,7 +168,7 @@ func handleAddMeal(d Deps) http.HandlerFunc {
 			return
 		}
 		meal := meals.Meal{
-			ID: req.ID, Name: req.Name, Slot: meals.Slot(req.Slot),
+			ID: req.ID, Name: req.Name, Slot: meals.Slot(req.Slot), Origin: req.Origin.Value,
 			Nutrition: meals.Nutrition{
 				Kcal: req.Kcal, ProteinTenths: tenths(req.ProteinG),
 				CarbsTenths: optionalTenths(req.CarbsG), FatTenths: optionalTenths(req.FatG),
@@ -252,6 +274,7 @@ func handleEditMeal(d Deps) http.HandlerFunc {
 		// The id in the path wins: an edit never changes it.
 		meal := meals.Meal{
 			ID: r.PathValue("id"), Name: req.Name, Slot: meals.Slot(req.Slot),
+			Origin: req.Origin.Value, SetOrigin: req.Origin.Set,
 			Nutrition: meals.Nutrition{
 				Kcal: req.Kcal, ProteinTenths: tenths(req.ProteinG),
 				CarbsTenths: optionalTenths(req.CarbsG), FatTenths: optionalTenths(req.FatG),

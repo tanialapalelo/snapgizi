@@ -17,7 +17,7 @@ const anthropicVersion = "2023-06-01"
 // Analyzer reads the photos of one meal. The Claude API implements it for
 // real; FixtureAnalyzer replays recorded responses in tests and the QA stack.
 type Analyzer interface {
-	Analyze(ctx context.Context, photos [][]byte) (Result, error)
+	Analyze(ctx context.Context, photos [][]byte, prompt Prompt) (Result, error)
 }
 
 // Claude calls the Messages API. The key is only ever sent as a header.
@@ -37,7 +37,7 @@ func NewClaude(key, model string, client *http.Client) *Claude {
 }
 
 // Analyze sends all photos in one call and returns the parsed meal.
-func (c *Claude) Analyze(ctx context.Context, photos [][]byte) (Result, error) {
+func (c *Claude) Analyze(ctx context.Context, photos [][]byte, prompt Prompt) (Result, error) {
 	content := make([]any, 0, len(photos)+1)
 	for _, p := range photos {
 		content = append(content, map[string]any{"type": "image", "source": map[string]any{
@@ -45,8 +45,8 @@ func (c *Claude) Analyze(ctx context.Context, photos [][]byte) (Result, error) {
 			"data": base64.StdEncoding.EncodeToString(p),
 		}})
 	}
-	content = append(content, map[string]any{"type": "text", "text": scanPrompt + scanToolInstruction})
-	reqBody, err := json.Marshal(map[string]any{
+	content = append(content, map[string]any{"type": "text", "text": prompt.User})
+	request := map[string]any{
 		"model":      c.model,
 		"max_tokens": 2048,
 		"tools": []any{map[string]any{
@@ -57,7 +57,11 @@ func (c *Claude) Analyze(ctx context.Context, photos [][]byte) (Result, error) {
 		// Not forced: Sonnet rejects tool_choice type "tool" and "any". The prompt asks for the tool.
 		"tool_choice": map[string]any{"type": "auto"},
 		"messages":    []any{map[string]any{"role": "user", "content": content}},
-	})
+	}
+	if prompt.System != "" {
+		request["system"] = prompt.System
+	}
+	reqBody, err := json.Marshal(request)
 	if err != nil {
 		return Result{}, fmt.Errorf("encode request: %w", err)
 	}
