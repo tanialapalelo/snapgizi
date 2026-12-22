@@ -24,7 +24,8 @@ export function Scan({ onSaved, onCancel }: Props) {
   const [photos, setPhotos] = useState<Photo[]>([])
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const [error, setError] = useState('')
-  const input = useRef<HTMLInputElement>(null)
+  const camera = useRef<HTMLInputElement>(null)
+  const gallery = useRef<HTMLInputElement>(null)
   const urls = useRef<string[]>([])
 
   // Free the preview URLs when the screen closes.
@@ -88,7 +89,8 @@ export function Scan({ onSaved, onCancel }: Props) {
         </button>
         <h1>Scan</h1>
       </header>
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden aria-label="Meal photo" onChange={(e) => void picked(e)} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Meal photo from camera" onChange={(e) => void picked(e)} />
+      <input ref={gallery} type="file" accept="image/*" multiple hidden aria-label="Meal photo from gallery" onChange={(e) => void picked(e)} />
       {reading ? (
         <p role="status" className="scan-reading">
           Reading your plate
@@ -115,16 +117,26 @@ export function Scan({ onSaved, onCancel }: Props) {
             </p>
           )}
           {photos.length === 0 && (
-            <button type="button" className="shutter" onClick={() => input.current?.click()}>
-              Snap
-            </button>
+            <>
+              <button type="button" className="shutter" onClick={() => camera.current?.click()}>
+                Take photo
+              </button>
+              <button type="button" className="button-text" onClick={() => gallery.current?.click()}>
+                Choose from gallery
+              </button>
+            </>
           )}
           {photos.length > 0 && (
             <>
               {photos.length < MAX_PHOTOS ? (
-                <button type="button" className="button-text" onClick={() => input.current?.click()}>
-                  Add photo
-                </button>
+                <>
+                  <button type="button" className="button-text" onClick={() => camera.current?.click()}>
+                    Add photo
+                  </button>
+                  <button type="button" className="button-text" onClick={() => gallery.current?.click()}>
+                    Choose from gallery
+                  </button>
+                </>
               ) : (
                 <p className="scan-full">3 of 3 photos</p>
               )}

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Cookie, X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
 import { formatTime } from './day'
@@ -17,6 +17,23 @@ export function MealThumb({ meal }: { meal: Meal }) {
     setOpen(false)
     opener.current?.focus()
   }
+  // While the photo is open the page behind stays put: fixed at its scroll
+  // position, and put back exactly there on close.
+  useEffect(() => {
+    if (!open) return
+    const y = window.scrollY
+    const body = document.body
+    const before = { position: body.style.position, top: body.style.top, width: body.style.width }
+    body.style.position = 'fixed'
+    body.style.top = `-${y}px`
+    body.style.width = '100%'
+    return () => {
+      body.style.position = before.position
+      body.style.top = before.top
+      body.style.width = before.width
+      window.scrollTo(0, y)
+    }
+  }, [open])
   if (!meal.has_thumbnail) {
     return (
       <span className="meal-thumb">
@@ -35,6 +52,9 @@ export function MealThumb({ meal }: { meal: Meal }) {
           aria-modal="true"
           aria-label={meal.name}
           className="thumb-dialog"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) close()
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') close()
             if (e.key === 'Tab') e.preventDefault()

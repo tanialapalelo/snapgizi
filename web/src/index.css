@@ -137,8 +137,8 @@ body {
   position: absolute;
   z-index: -1;
   top: 0;
-  left: calc(50% - 50vw);
-  width: 100vw;
+  left: 0;
+  width: 100%; /* never 100vw on phones: it can widen the page on iOS and push the fixed nav off-centre */
   height: var(--cap-height);
   background: var(--color-cap);
   border-radius: 0 0 50% 50% / 0 0 var(--cap-curve) var(--cap-curve);
@@ -146,6 +146,14 @@ body {
 
 .shell-tall {
   --cap-height: 400px;
+}
+
+/* Wider than the column the cap spreads across the whole window. */
+@media (min-width: 521px) {
+  .shell::before {
+    left: calc(50% - 50vw);
+    width: 100vw;
+  }
 }
 
 @keyframes enter {
@@ -1052,8 +1060,9 @@ button.slot-empty {
 
 .shutter {
   align-self: center;
-  width: 72px;
+  min-width: 72px;
   height: 72px;
+  padding: 0 var(--space-6);
   margin: 0 auto var(--lip);
   font-size: var(--text-sm);
   font-weight: var(--weight-heavy);
@@ -1204,6 +1213,9 @@ h1,
   justify-items: center;
   gap: var(--space-4);
   padding: var(--space-5);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
   background: var(--color-ink);
 }
 
@@ -1232,13 +1244,14 @@ h1,
 .nav {
   position: fixed;
   z-index: 10;
-  left: 50%;
+  left: var(--space-5);
+  right: var(--space-5);
   bottom: var(--space-4);
-  transform: translateX(-50%);
+  margin-inline: auto; /* centred on the screen, not on a wider page */
   display: flex;
   justify-content: space-around;
   align-items: center;
-  width: min(calc(100% - 2 * var(--space-5)), var(--column));
+  max-width: var(--column);
   height: var(--nav-height);
   background: var(--color-surface);
   border-radius: var(--radius-round);
@@ -1295,8 +1308,9 @@ body:has(.nav) .shell {
   .nav {
     top: var(--space-5);
     left: var(--space-5);
+    right: auto;
     bottom: auto;
-    transform: none;
+    margin-inline: 0;
     flex-direction: column;
     justify-content: flex-start;
     gap: var(--space-2);
