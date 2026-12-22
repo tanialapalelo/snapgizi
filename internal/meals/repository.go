@@ -131,7 +131,7 @@ func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error
 		return Meal{}, ErrNotFound
 	}
 	items := m.Items
-	if len(items) == 0 {
+	if len(items) == 0 && len(m.RemoveItems) == 0 {
 		var ids []int64
 		rows, err := tx.Query(ctx, `SELECT id FROM meal_items WHERE meal_id = $1`, m.ID)
 		if err != nil {
@@ -159,6 +159,22 @@ func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error
 			return Meal{}, &InvalidError{"that item is not part of this meal"}
 		}
 	}
+	if len(m.RemoveItems) > 0 {
+		tag, err := tx.Exec(ctx, `DELETE FROM meal_items WHERE meal_id = $1 AND id = ANY($2)`, m.ID, m.RemoveItems)
+		if err != nil {
+			return Meal{}, fmt.Errorf("delete items: %w", err)
+		}
+		if int(tag.RowsAffected()) != len(uniqueIDs(m.RemoveItems)) {
+			return Meal{}, &InvalidError{"that item is not part of this meal"}
+		}
+		var left int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM meal_items WHERE meal_id = $1`, m.ID).Scan(&left); err != nil {
+			return Meal{}, fmt.Errorf("count items: %w", err)
+		}
+		if left == 0 {
+			return Meal{}, ErrLastItem
+		}
+	}
 	saved, err := r.selectMeal(ctx, tx, userID, m.ID)
 	if err != nil {
 		return Meal{}, err
@@ -167,6 +183,14 @@ func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error
 		return Meal{}, fmt.Errorf("commit: %w", err)
 	}
 	return saved, nil
+}
+
+func uniqueIDs(ids []int64) map[int64]struct{} {
+	set := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		set[id] = struct{}{}
+	}
+	return set
 }
 
 // removeItem deletes one item of the user's meal. ErrLastItem when it is the

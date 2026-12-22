@@ -92,6 +92,22 @@ describe('History', () => {
     expect(screen.getByRole('region', { name: 'Dinner' })).toHaveTextContent('Nothing logged')
   })
 
+  it('shows no empty slot rows until the day has loaded', async () => {
+    let answer: (r: Response) => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Promise<Response>((resolve) => (answer = resolve))),
+    )
+    render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} />)
+    expect(await screen.findByRole('heading', { name: 'Saturday 19 December' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Loading meals' })).toBeInTheDocument()
+    expect(screen.queryByText('Nothing logged')).not.toBeInTheDocument()
+
+    answer(new Response(JSON.stringify(dayBody)))
+    expect(await screen.findByText('Soto')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
+  })
+
   it('asks before deleting, and deletes only after the yes', async () => {
     const fetchMock = mockApi()
     const user = await openDay()

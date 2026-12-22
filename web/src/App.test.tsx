@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
@@ -18,6 +18,11 @@ function mockApi(routes: Record<string, Reply>) {
 
 const targets = { kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3 }
 const emptyDay = { date: '2026-12-19', totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }, meals: [] }
+const lunchDay = {
+  date: '2026-12-19',
+  totals: { kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0 },
+  meals: [{ id: 'a', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, items: [] }],
+}
 const me = { email: 'a@example.com', timezone: 'Asia/Jakarta', targets }
 
 describe('App', () => {
@@ -87,11 +92,72 @@ describe('App', () => {
     expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent(/^300\s*of 2040 kcal/)
   })
 
+  it('shows no empty slot rows until Today has loaded', async () => {
+    let answer: (r: Response) => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        if (path === '/api/auth/session') return Response.json({ user: me })
+        if (path === '/api/history') return Response.json({ days: [] })
+        if (path === '/api/today') return new Promise<Response>((resolve) => (answer = resolve))
+        throw new TypeError('network')
+      }),
+    )
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Today' })
+    expect(screen.getByRole('status', { name: 'Loading meals' })).toBeInTheDocument()
+    expect(screen.queryByText('Nothing yet, tap to add')).not.toBeInTheDocument()
+
+    answer(Response.json(lunchDay))
+    expect(await screen.findByText('Soto')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Dinner' })).toHaveTextContent('Nothing yet')
+  })
+
+  it('keeps the meals on screen while Today refreshes, and does not refetch History on every reload', async () => {
+    let todayCalls = 0
+    let historyCalls = 0
+    let answer: (r: Response) => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        if (path === '/api/auth/session') return Response.json({ user: me })
+        if (path === '/api/history') {
+          historyCalls++
+          return Response.json({ days: [] })
+        }
+        if (path === '/api/today') {
+          return ++todayCalls === 1 ? Response.json(lunchDay) : new Promise<Response>((resolve) => (answer = resolve))
+        }
+        throw new TypeError('network')
+      }),
+    )
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByText('Soto')).toBeInTheDocument()
+    await waitFor(() => expect(historyCalls).toBe(1))
+
+    await user.click(screen.getByRole('button', { name: 'History' }))
+    await screen.findByRole('heading', { name: 'History' })
+    await user.click(screen.getByRole('button', { name: 'Today' }))
+
+    // the second /api/today is still pending: the last data stays, nothing blanks
+    await waitFor(() => expect(todayCalls).toBe(2))
+    expect(screen.getByText('Soto')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
+
+    answer(Response.json(lunchDay))
+    await waitFor(() => expect(screen.getByText('Soto')).toBeInTheDocument())
+    // Today's own load, History's list, and one refresh on leaving it: a Today reload alone adds none
+    expect(historyCalls).toBe(3)
+  })
+
   it('shows four slot rows on an empty day, and a tap opens Add meal on that slot', async () => {
     mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: emptyDay } })
     const user = userEvent.setup()
     render(<App />)
     await screen.findByRole('heading', { name: 'Today' })
+    await screen.findByRole('button', { name: /Breakfast/ })
     expect(screen.queryByText(/meals? today/)).not.toBeInTheDocument()
     for (const name of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
       expect(screen.getByRole('button', { name: new RegExp(name) })).toBeInTheDocument()

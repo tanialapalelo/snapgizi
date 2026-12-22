@@ -151,6 +151,7 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
         </p>
       )}
       <SlotSections
+        loading={day === null && !failed}
         meals={day?.meals ?? []}
         timezone={timezone}
         renderMeal={(m) => (

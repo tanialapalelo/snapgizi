@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -527,5 +528,74 @@ func TestMeals_EditOmittingCarbsAndFatKeepsStoredValues(t *testing.T) {
 	resp, body = c.do("PUT", "/api/meals/"+mealB, map[string]any{"name": "Roti bakar", "slot": "snack", "kcal": 210, "protein_g": 5})
 	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"carbs_g":30`) || !strings.Contains(body, `"fat_g":6`) {
 		t.Errorf("single-item edit = %d %s, want carbs 30 and fat 6 kept", resp.StatusCode, body)
+	}
+}
+
+// A meal with six items: remove two and change one, all in one save.
+func TestMeals_SaveRemovesItemsAndUpdatesTotalsInOneRequest(t *testing.T) {
+	_, c := loggedIn(t)
+	_, body := c.scanDo(photo(t, 600, 400, false))
+	items := []map[string]any{}
+	for i := 1; i <= 6; i++ {
+		items = append(items, map[string]any{"name": fmt.Sprintf("Item %d", i), "portion": "1", "kcal": i * 10, "protein_g": float64(i), "carbs_g": 1, "fat_g": 1, "uncertain": false})
+	}
+	m := map[string]any{"id": mealA, "slot": "snack", "thumbnail": decodeScan(t, body).Thumbnail, "items": items}
+	resp, saved := c.do("POST", "/api/meals", m)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("save = %d %s", resp.StatusCode, saved)
+	}
+	var before mealJSON
+	if err := json.Unmarshal([]byte(saved), &before); err != nil {
+		t.Fatal(err)
+	}
+
+	// Only removals: no item changed, which used to be refused for a meal with several items.
+	remove := []int64{before.Items[1].ID, before.Items[4].ID}
+	resp, body = c.do("PUT", "/api/meals/"+mealA, map[string]any{"slot": "snack", "remove_items": remove})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("save with removals only = %d %s", resp.StatusCode, body)
+	}
+	var after mealJSON
+	if err := json.Unmarshal([]byte(body), &after); err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Items) != 4 || after.Kcal != 10+30+40+60 {
+		t.Errorf("after = %d items, %d kcal; want 4 items, 140 kcal", len(after.Items), after.Kcal)
+	}
+
+	// Removals and a change together.
+	resp, body = c.do("PUT", "/api/meals/"+mealA, map[string]any{
+		"slot": "snack", "remove_items": []int64{after.Items[0].ID},
+		"items": []map[string]any{{"id": after.Items[1].ID, "name": "Item 3", "kcal": 100, "protein_g": 3, "carbs_g": 1, "fat_g": 1}},
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("save with both = %d %s", resp.StatusCode, body)
+	}
+	if err := json.Unmarshal([]byte(body), &after); err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Items) != 3 || after.Kcal != 100+40+60 {
+		t.Errorf("after = %d items, %d kcal; want 3 items, 200 kcal", len(after.Items), after.Kcal)
+	}
+
+	// Removing every item is refused and changes nothing, even with other edits in the request.
+	all := []int64{after.Items[0].ID, after.Items[1].ID, after.Items[2].ID}
+	resp, body = c.do("PUT", "/api/meals/"+mealA, map[string]any{"slot": "dinner", "remove_items": all})
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "last_item") {
+		t.Errorf("removing all = %d %s, want 409 last_item", resp.StatusCode, body)
+	}
+	_, today := c.do("GET", "/api/today", nil)
+	if !strings.Contains(today, `"slot":"snack"`) || !strings.Contains(today, `"kcal":200`) {
+		t.Errorf("meal changed after a refused save: %s", today)
+	}
+
+	// An item that is not part of the meal rolls the whole save back.
+	resp, _ = c.do("PUT", "/api/meals/"+mealA, map[string]any{"slot": "snack", "remove_items": []int64{after.Items[0].ID, 999999}})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("removing a foreign item = %d, want 400", resp.StatusCode)
+	}
+	_, today = c.do("GET", "/api/today", nil)
+	if !strings.Contains(today, `"kcal":200`) {
+		t.Errorf("a refused save removed items: %s", today)
 	}
 }

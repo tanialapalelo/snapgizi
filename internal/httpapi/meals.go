@@ -36,6 +36,8 @@ type addMealRequest struct {
 type editMealRequest struct {
 	addMealRequest
 	Items []editItem `json:"items"`
+	// RemoveItems are deleted in the same transaction as the changes.
+	RemoveItems []int64 `json:"remove_items"`
 }
 
 type editItem struct {
@@ -256,6 +258,7 @@ func handleEditMeal(d Deps) http.HandlerFunc {
 				KeepCarbs: req.CarbsG == nil, KeepFat: req.FatG == nil,
 			},
 		}
+		meal.RemoveItems = req.RemoveItems
 		for _, it := range req.Items {
 			meal.Items = append(meal.Items, meals.Item{ID: it.ID, Name: it.Name, Nutrition: meals.Nutrition{
 				Kcal: it.Kcal, ProteinTenths: tenths(it.ProteinG),
@@ -270,6 +273,8 @@ func handleEditMeal(d Deps) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid_meal", invalid.Message)
 		case errors.Is(err, meals.ErrNotFound):
 			writeError(w, http.StatusNotFound, "meal_not_found", "that meal does not exist")
+		case errors.Is(err, meals.ErrLastItem):
+			writeError(w, http.StatusConflict, "last_item", "this would remove every item: delete the whole meal instead")
 		case err != nil:
 			writeMealsInternal(d, w, "edit meal", err)
 		default:

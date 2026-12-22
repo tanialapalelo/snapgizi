@@ -171,19 +171,22 @@ export async function deleteMeal(id: string): Promise<void> {
   await request(`/api/meals/${id}`, { method: 'DELETE' })
 }
 
-/** Edits a meal's slot and the listed items; items left out stay as they are. */
-export async function updateMealItems(id: string, slot: Slot, items: (Nutrition & { id: number; name: string })[]): Promise<Meal> {
+/**
+ * Edits a meal's slot and the listed items; items left out stay as they are.
+ * `removeItems` are deleted in the same request, so a failed save changes nothing.
+ */
+export async function updateMealItems(
+  id: string,
+  slot: Slot,
+  items: (Nutrition & { id: number; name: string })[],
+  removeItems: number[] = [],
+): Promise<Meal> {
   const res = await request(`/api/meals/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ slot, items }),
+    body: JSON.stringify(removeItems.length > 0 ? { slot, items, remove_items: removeItems } : { slot, items }),
   })
   return (await res.json()) as Meal
-}
-
-/** Removes one item. A meal's last item is refused (409 `last_item`): delete the meal instead. */
-export async function removeMealItem(mealId: string, itemId: number): Promise<Meal> {
-  return (await (await request(`/api/meals/${mealId}/items/${itemId}`, { method: 'DELETE' })).json()) as Meal
 }
 
 /** Today's weight in kg, or null until it is logged. */
