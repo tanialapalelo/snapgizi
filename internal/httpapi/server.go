@@ -15,6 +15,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/profile"
 	"github.com/tanialapalelo/snapgizi/internal/scan"
 	"github.com/tanialapalelo/snapgizi/internal/weight"
+	"github.com/tanialapalelo/snapgizi/internal/workouts"
 )
 
 // Pinger reports whether the database is reachable.
@@ -41,6 +42,8 @@ type Deps struct {
 	Weight *weight.Service
 	// Scan reads meal photos with the AI; nil turns scanning off.
 	Scan *scan.Service
+	// Workouts records exercise and estimates the kcal burned.
+	Workouts *workouts.Service
 	// TrustProxy reads the client address from X-Forwarded-For (set it only
 	// when nginx is the sole way in).
 	TrustProxy bool
@@ -72,6 +75,10 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("PUT /api/meals/{id}", handleEditMeal(d))
 	mux.HandleFunc("DELETE /api/meals/{id}", handleDeleteMeal(d))
 	mux.HandleFunc("DELETE /api/meals/{id}/items/{itemID}", handleRemoveItem(d))
+	mux.HandleFunc("POST /api/workouts/estimate", handleEstimateWorkout(d))
+	mux.HandleFunc("POST /api/workouts", handleAddWorkout(d))
+	mux.HandleFunc("PUT /api/workouts/{id}", handleEditWorkout(d))
+	mux.HandleFunc("DELETE /api/workouts/{id}", handleDeleteWorkout(d))
 	mux.HandleFunc("GET /api/today", handleToday(d))
 	mux.HandleFunc("GET /api/history", handleHistory(d))
 	mux.HandleFunc("GET /api/days/{date}", handleDay(d))

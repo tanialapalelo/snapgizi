@@ -22,6 +22,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/scan"
 	"github.com/tanialapalelo/snapgizi/internal/testdb"
 	"github.com/tanialapalelo/snapgizi/internal/weight"
+	"github.com/tanialapalelo/snapgizi/internal/workouts"
 )
 
 const (
@@ -63,13 +64,20 @@ func newApp(t *testing.T) app {
 // newAppWith is newApp with a chosen Claude client and logger (nil keeps the default).
 func newAppWith(t *testing.T, ai scan.Analyzer, logger *slog.Logger) app {
 	t.Helper()
+	const fixtures = "../../testdata/ai-fixtures"
+	return newAppFull(t, ai, workouts.FixtureAnalyzer{Dir: fixtures}, workouts.FixtureLookup{Dir: fixtures}, logger)
+}
+
+// newAppFull is newAppWith with a chosen workout estimator and video lookup too.
+func newAppFull(t *testing.T, ai scan.Analyzer, workoutAI workouts.Analyzer, titles workouts.Lookup, logger *slog.Logger) app {
+	t.Helper()
 	pool := testdb.New(t)
 	clk := &clock{t: time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)}
 	svc, err := auth.New(pool, auth.Options{AllowedEmails: []string{"Tester@Example.com", otherInvited}, Now: clk.now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Weight: weight.New(pool, clk.now), Meals: meals.New(pool, clk.now), Scan: scan.New(pool, ai, clk.now), Static: webFiles(), Logger: logger}))
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), Weight: weight.New(pool, clk.now), Meals: meals.New(pool, clk.now), Scan: scan.New(pool, ai, clk.now), Workouts: workouts.New(pool, workoutAI, titles, clk.now), Static: webFiles(), Logger: logger}))
 	t.Cleanup(srv.Close)
 	return app{url: srv.URL, pool: pool, clk: clk}
 }
