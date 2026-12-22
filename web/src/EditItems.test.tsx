@@ -23,6 +23,26 @@ function mockApi() {
 describe('EditItems', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('removes two of six items and saves in one request, with no error', async () => {
+    const fetchMock = mockApi()
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    const six = [1, 2, 3, 4, 5, 6].map((i) => item(i, `Item ${i}`, i * 10))
+    render(<EditItems meal={{ ...meal, items: six }} onSaved={onSaved} onCancel={() => undefined} />)
+
+    await user.click(screen.getByRole('button', { name: 'Remove item 2' }))
+    await user.click(screen.getByRole('button', { name: 'Remove item 4' })) // Item 5 after the first removal
+    expect(screen.getAllByRole('group')).toHaveLength(4)
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+
+    const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    expect(puts).toHaveLength(1)
+    expect(JSON.parse(String(puts[0]?.[1]?.body))).toEqual({ slot: 'snack', items: [], remove_items: [2, 5] })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
   it('lists every item and sends only the one that changed', async () => {
     const fetchMock = mockApi()
     const onSaved = vi.fn()
@@ -58,8 +78,10 @@ describe('EditItems', () => {
     expect(screen.queryByLabelText('Item 2')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Save meal' }))
-    expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}/items/1`, { method: 'DELETE' })
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true)
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    expect(puts).toHaveLength(1)
+    expect(JSON.parse(String(puts[0]?.[1]?.body))).toEqual({ slot: 'snack', items: [], remove_items: [1] })
     expect(onSaved).toHaveBeenCalledTimes(1)
   })
 

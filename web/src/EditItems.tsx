@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError, deleteMeal, removeMealItem, updateMealItems, type Meal, type MealItem, type Slot } from './api'
+import { ApiError, deleteMeal, updateMealItems, type Meal, type MealItem, type Slot } from './api'
 import { slots } from './meals'
 import { parseAmount } from './nutrients'
 
@@ -12,7 +12,8 @@ function draftOf(it: MealItem): Draft {
 }
 
 // Editing a meal with several items (any scanned meal): every item is listed,
-// only the changed ones are sent, and items can be removed (nothing is deleted until Save meal). Removing the
+// only the changed ones are sent, and items can be removed (nothing is deleted until Save meal, which sends
+// the removals and the changes in one request). Removing the
 // last one asks to delete the whole meal, never leaves an empty meal.
 export function EditItems({ meal, onSaved, onCancel }: Props) {
   const [slot, setSlot] = useState<Slot>(meal.slot)
@@ -46,11 +47,8 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
     setBusy(true)
     setError('')
     try {
-      for (const id of removed) {
-        await removeMealItem(meal.id, id)
-        setRemoved((r) => r.filter((x) => x !== id)) // a retry after a failed save must not delete twice
-      }
-      await updateMealItems(meal.id, slot, items)
+      // One request: removals and changes are applied together or not at all.
+      await updateMealItems(meal.id, slot, items, removed)
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')

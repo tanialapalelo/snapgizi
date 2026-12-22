@@ -13,11 +13,22 @@ type Props = {
   onAdd?: (slot: Slot) => void
   /** a whole `<li>` for a meal, when its row has more to do (History edits and deletes) */
   renderMeal?: (meal: Meal) => ReactNode
+  /** the first response has not arrived: quiet placeholders instead of "Nothing yet" rows */
+  loading?: boolean
 }
 
 // Breakfast, lunch, dinner and snack, always all four. A slot with meals lists
 // them under its kcal; one without is a single dashed row you can tap to add.
-export function SlotSections({ meals, timezone, onAdd, renderMeal }: Props) {
+export function SlotSections({ meals, timezone, onAdd, renderMeal, loading }: Props) {
+  if (loading) {
+    return (
+      <div role="status" aria-busy="true" aria-label="Loading meals" className="slots-loading">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="slot-skeleton" aria-hidden="true" />
+        ))}
+      </div>
+    )
+  }
   return (
     <>
       {bySlot(meals).map((g) => {

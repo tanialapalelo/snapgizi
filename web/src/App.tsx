@@ -86,6 +86,8 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [past, setPast] = useState<DayTotals[]>([])
   const [settings, setSettings] = useState(false)
   const [editingMeal, setEditingMeal] = useState(false)
+  // Bumped when History is left: only then can the past days have changed.
+  const [pastVersion, setPastVersion] = useState(0)
 
   // Meals or the timezone may have changed on another screen, so every move
   // through the nav asks the server for Today again.
@@ -94,6 +96,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   }
 
   function go(place: Place) {
+    if (history && place !== 'history') setPastVersion((v) => v + 1) // meals may have been edited there
     setScanning(place === 'scan')
     setHistory(place === 'history')
     setSettings(place === 'settings')
@@ -115,12 +118,13 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   }, [])
 
   // The week strip's rings come from the days with meals; they follow Today.
+  const loaded = day !== null
   useEffect(() => {
-    if (!day) return
+    if (!loaded) return
     const ctrl = new AbortController()
     getHistory(ctrl.signal).then(setPast).catch(() => undefined) // without them the rings are just empty
     return () => ctrl.abort()
-  }, [day])
+  }, [loaded, pastVersion])
 
   // The saved meal is already counted by the server, so reload the day.
   function saved() {
@@ -159,7 +163,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           timezone={user.timezone}
           targets={targets}
           openDate={openDate}
-          onBack={() => { setHistory(false); saved() }}
+          onBack={() => { setHistory(false); setPastVersion((v) => v + 1); saved() }}
           onEditing={setEditingMeal}
         />
         {!editingMeal && <Nav current={current} onGo={go} />}
@@ -224,7 +228,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
               )}
             </div>
             {adding && <AddMeal key={adding.slot ?? "any"} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
-            <SlotSections meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })} />
+            <SlotSections loading={day === null && !failed} meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })} />
           </section>
         </div>
         <footer className="account">
