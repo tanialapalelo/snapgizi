@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
-import { AddMeal } from './AddMeal'
 import { DayRing } from './DayRing'
-import { EditItems } from './EditItems'
-import { deleteMeal, getDay, getHistory, type DayTotals, type Meal, type Targets, type Today } from './api'
+import { deleteMeal, getDay, getHistory, type DayTotals, type Targets, type Today } from './api'
 import { dayNumber, formatDate, weekdayName } from './day'
 import { filters, rangeFor, summarize, type HistoryFilter } from './historyView'
-import { MealRowBody } from './MealFacts'
+import { MealRow } from './MealRow'
 import { formatAmount } from './nutrients'
 import { SlotSections } from './SlotSections'
 
@@ -174,58 +172,5 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
         )}
       />
     </main>
-  )
-}
-
-type RowProps = {
-  meal: Meal
-  timezone: string
-  editing: boolean
-  confirming: boolean
-  onEdit: () => void
-  onEdited: () => void
-  onCancelEdit: () => void
-  onAskDelete: () => void
-  onCancelDelete: () => void
-  onDelete: () => void
-}
-
-function MealRow(p: RowProps) {
-  const m = p.meal
-  if (p.editing) {
-    return (
-      <li>
-        {m.items.length > 1 ? (
-          <EditItems meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
-        ) : (
-          <AddMeal meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
-        )}
-      </li>
-    )
-  }
-  return (
-    <li className="meal-row">
-      <MealRowBody meal={m} timezone={p.timezone} />
-      {p.confirming ? (
-        <span role="alertdialog" aria-label={`Delete ${m.name}?`} className="row-actions">
-          <span>Delete {m.name}?</span>
-          <button type="button" className="button-text" onClick={p.onDelete}>
-            Yes, delete
-          </button>
-          <button type="button" className="button-text" onClick={p.onCancelDelete}>
-            Keep it
-          </button>
-        </span>
-      ) : (
-        <span className="row-actions">
-          <button type="button" className="button-text" onClick={p.onEdit}>
-            Edit
-          </button>
-          <button type="button" className="button-text" onClick={p.onAskDelete}>
-            Delete
-          </button>
-        </span>
-      )}
-    </li>
   )
 }

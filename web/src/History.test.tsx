@@ -125,7 +125,7 @@ describe('History', () => {
   it('edits a meal under the same id', async () => {
     const fetchMock = mockApi()
     const user = await openDay()
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Soto' }))
     const name = screen.getByLabelText('Meal')
     await user.clear(name)
     await user.type(name, 'Soto ayam')
@@ -144,7 +144,7 @@ describe('History', () => {
     await user.click(await screen.findByRole('button', { name: 'Saturday 19 December' }))
     await screen.findByText('Soto')
     expect(onEditing).toHaveBeenLastCalledWith(false)
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Soto' }))
     expect(onEditing).toHaveBeenLastCalledWith(true)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onEditing).toHaveBeenLastCalledWith(false)

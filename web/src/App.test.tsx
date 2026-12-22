@@ -367,6 +367,47 @@ describe('App', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('opens Edit meal from a Today row; Save returns with new totals, Cancel changes nothing', async () => {
+    let name = 'Soto'
+    let kcal = 300
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${path}`
+      if (key === 'GET /api/auth/session') return Response.json({ user: me })
+      if (key === 'GET /api/history') return Response.json({ days: [] })
+      if (key === 'GET /api/today') {
+        const meal = { ...lunchDay.meals[0], name, kcal }
+        return Response.json({ ...lunchDay, totals: { ...lunchDay.totals, kcal }, meals: [meal] })
+      }
+      if (key === 'PUT /api/meals/a') {
+        name = 'Soto ayam'
+        kcal = 450
+        return Response.json({})
+      }
+      throw new TypeError('network')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Soto' }))
+    expect(screen.getByLabelText('Meal')).toHaveValue('Soto')
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Edit Soto' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Edit Soto' }))
+    const field = screen.getByLabelText('Meal')
+    await user.clear(field)
+    await user.type(field, 'Soto ayam')
+    await user.clear(screen.getByLabelText('Energy (kcal)'))
+    await user.type(screen.getByLabelText('Energy (kcal)'), '450')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+
+    expect(await screen.findByRole('button', { name: 'Edit Soto ayam' })).toHaveTextContent('450 kcal')
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('450')
+  })
+
   it('keeps one meal id when a failed save is retried', async () => {
     const ids: string[] = []
     let calls = 0

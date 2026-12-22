@@ -942,6 +942,32 @@ button.slot-empty {
   flex: 1 1 0;
 }
 
+/* The tappable part of a row: everything but the thumbnail, pencil at the right. */
+.meal-tap {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.meal-tap > .meal-main {
+  flex: 1 1 0;
+}
+
+.meal-tap > svg {
+  flex: none;
+  color: var(--color-ink-2);
+}
+
 /* Edit and Delete: apart, each at least --tap high. Full row under the meal. */
 .row-actions {
   display: flex;
@@ -956,7 +982,7 @@ button.slot-empty {
   min-height: var(--tap);
 }
 
-.meal-row > .meal-kcal {
+.meal-row .meal-kcal {
   margin-left: auto;
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
