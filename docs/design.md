@@ -20,18 +20,16 @@ Friendly and colourful where colour carries meaning, quiet everywhere else. Keep
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-bg` | `#fbf7f2` | page (warm off-white). Today the token still reads `#fcf8ff`; the restyle ticket sets it |
-| `--color-cap` | `#f3defc` | **removed by the restyle ticket**: the lilac cap is gone in pass 2 |
+| `--color-bg` | `#fbf7f2` | page (warm off-white). |
 | `--color-surface` | `#ffffff` | cards, inputs, the ring's face |
 | `--color-chip` | `#f6ecfd` | soft pills: "250 kcal left", step labels |
 | `--color-track` | `#f0e6f8` | the empty part of rings and bars |
 | `--color-ink` | `#33184a` | primary text (12:1 or more on every surface) |
-| `--color-ink-2` | `#5a4470` | secondary text (5.6:1 or more, candy included) |
-| `--color-muted` | `#6f5c82` | meta, "why" lines (4.7:1 or more; never on candy) |
+| `--color-ink-2` | `#5a4470` | secondary text (5.6:1 or more) |
+| `--color-muted` | `#6f5c82` | meta, "why" lines (4.7:1 or more) |
 | `--color-hairline` | `#eee3f7` | dividers, the welcome plate's shadow |
 | `--color-field` | `#9c84b6` | input borders (3.3:1 on white) |
 | `--color-primary` / `--color-on-primary` | `#33184a` / `#ffffff` | primary buttons and the Scan button: flat plum, white text (12:1) |
-| `--color-candy` / `--color-candy-lip` / `--color-on-candy` | `#f8c4ec` / `#df98d2` / `#33184a` | **removed by the restyle ticket**: the old candy button and its lip. Do not use in new code |
 | `--color-focus` | `#9b5de5` | focus ring |
 | `--color-error` / `--color-error-bg` | `#9c2f55` / `#fde4ee` | form errors only. Never for over target |
 
@@ -84,9 +82,7 @@ Weights: `--weight-regular` 400 for text, `--weight-bold` 700 for labels, button
 | `--radius-lg` | 24 | cards |
 | `--radius-xl` | 32 | photos, big illustrations |
 | `--radius-round` | 999 | buttons, chips, rings, bars, the nav |
-| `--lip` | 4 | **removed by the restyle ticket** (the candy lip) |
-| `--cap-height` / `--cap-curve` | 240 / 64 | **removed by the restyle ticket** (the lilac cap) |
-| `--ring-size` / `--ring-stroke` | 248 / 22 | the kcal ring |
+| `--ring-size` / `--ring-stroke` | 96 / 22 | the small kcal ring in the hero card (stroke is in its 248 drawing box) |
 | `--bar-height` | 8 | macro bars |
 | `--tap` / `--tap-primary` | 44 / 52 | smallest tappable thing / primary button and inputs |
 | `--column` | 440 | the app column on phones |
@@ -114,7 +110,7 @@ Reduced motion turns all of it off and shows the final state. No looping, pulsin
 - **Page:** `<main className="shell">`, then `<header className="page-head">` with an optional `.eyebrow` (the date) or `.step` ("Step 1 of 2"), one `<h1>`, and an optional `.lede`.
 - **Welcome:** `.shell.shell-tall` with `.welcome`: the drawn plate (`<PlateArt />` in `.welcome-plate`), "Snapgizi" as the `<h1>` and a lede. Only on screens without a session.
 - **Form field:** `<label className="field">Label <input /></label>`. Short numbers side by side in `.field-row`. Decimal numbers are `type="text" inputMode="decimal"` and read with `parseAmount`, which takes "62,5" or "62.5" (phones set to Indonesian type a comma).
-- **Primary button:** `className="button-primary"`, one per screen, full width, flat `--color-primary` with white text, `--tap-primary` tall. Press shrinks it to 0.97. (The class name stays; the restyle ticket changes what it looks like.)
+- **Primary button:** `className="button-primary"`, one per screen, full width, flat `--color-primary` with white text, `--tap-primary` tall. Press shrinks it to 0.97.
 - **Quiet action:** `className="button-text"`, underlined ink text, centred in `.center` under a form. Back, switch mode, log out.
 - **Error:** `<p role="alert" className="alert">`.
 - **Kcal ring:** `<KcalRing eaten={…} target={…} />`: the hero number, "of N kcal", and a pill with "N kcal left" or "N kcal over". Past the target the ring stays full and a thin, lighter outer arc shows the overflow (up to a quarter of the target).
@@ -122,7 +118,7 @@ Reduced motion turns all of it off and shows the final state. No looping, pulsin
 - **Card:** `.card`, white, `--radius-lg`. Onboarding targets are cards with a dot in the nutrient's tone.
 - **Empty state:** `.empty`, a card with the drawn plate and one plain line ("Nothing logged yet").
 - **Icons:** one set, **lucide** (`lucide-react`, imported one by one), line style, 2px stroke, `currentColor`, `aria-hidden` when a label sits beside them. Sizes `--icon` and `--icon-sm`. Meaning is fixed: Home = Today, History = History, Camera (scan frame) = Scan, Pencil = Manual, Settings = Settings; Flame = kcal, Beef = protein, Wheat = carbs, Droplet = fat; Sunrise = breakfast, Sun = lunch, Moon = dinner, Cookie = snack. Icons never stand alone as the only label for an action.
-- **Nutrient chip:** a `--chip-icon` circle filled with the nutrient's tone and a white letter or icon. Sits at the top of a macro card, which is tinted with the nutrient's `-bg` token.
+- **Nutrient chip:** a `--chip-icon` circle filled with the nutrient's tone and an ink icon (white on the pink is only 2.9:1). Sits at the top of a macro card, which is tinted with the nutrient's `-bg` token.
 - **Floating nav** (`<nav aria-label="Main">`): see section 4. Built once, shown on Today, History and Settings only.
 - **Week strip:** seven day buttons Mon to Sun, each a `--week-ring` mini ring with the date inside. Today sits on a plum pill with a white date; the other days are white pills. A tap opens that day.
 - **Slot section:** one per meal slot, in order, a `--radius-lg` panel filled with the slot's flat tint. Header: a white round icon chip, slot name (bold), the slot's kcal, and a `--tap` plum round plus button that adds a meal to that slot. With meals it holds meal rows (white, translucent, `--radius-md`); **without meals it is one dashed row** (2px, ink at 20%) with one plain line. An empty day therefore shows four inviting rows, never a blank page.
@@ -138,7 +134,7 @@ Built with their tickets, in this style:
 - **Floating nav:** a white pill, `--nav-height` tall, floating 16px above the bottom edge, hairline ring (no shadow). Five places: Today, History, **Scan** in the centre, Manual, Settings. Line icon over a label (11px, bold). The current place: ink label and a lilac icon. Scan is a `--nav-scan` round flat plum button with a white camera icon, rising `--nav-rise` above the pill, and it must sit exactly in the middle of the pill (the grid has five columns: 1fr 1fr `--nav-scan` 1fr 1fr). Hidden on Scan, Check meal, Add meal and Edit screens, so Save stays the only primary button there.
 - **Today:** the date (small, muted) and a plain greeting title with the avatar initial; the week strip; one lavender hero card with the big "1240 kcal left" figure and a small ring beside it; three tinted macro cards (nutrient chip, "38 / 90 g", a bar); then four tinted slot sections. The ring and bars fill and the figure counts up once on load. Content ends 120px above the bottom so the nav never covers it.
 - **History:** title "History", filter chips, one white card with the average ("1120 kcal a day", "average this week, 82% of target"), then one row per day: a 48px mini ring with the date, the weekday, "N meals", kcal and "of N kcal" at the right. A day opens its slot sections.
-- **Wide screens (960px and up):** the nav becomes a left **rail** (`--rail` wide, white, `--radius-xl`, Scan on top, the four places below it). The body is centred up to `--column-wide`. Today becomes two columns: ring and macro cards on the left (420px), meals on the right. The cap stays and the week strip stays 520px wide. Forms (Onboarding, Settings, Add meal, Edit) keep a single column of `--column` width, centred. From 600px to 960px the phone layout stays, centred at `--column`.
+- **Wide screens (960px and up):** the nav becomes a left **rail** (`--rail` wide, white, `--radius-xl`, Scan on top, the four places below it). The body is centred up to `--column-wide`. Today becomes two columns: ring and macro cards on the left (420px), meals on the right. The week strip stays 520px wide. Forms (Onboarding, Settings, Add meal, Edit) keep a single column of `--column` width, centred. From 600px to 960px the phone layout stays, centred at `--column`.
 - **Scan (04):** a dark plum screen (`--color-ink` as the background), the camera view inside four rounded viewfinder corners, "Fit the whole plate inside the corners", a big round shutter and **Take photo** and **Choose from gallery** as two separate actions (a phone must be able to pick from its gallery, not only open the camera). While the AI reads: "Reading your plate" and a soft progress, never a spinner alone.
 - **Check meal (04, 05):** the user's photo fills the top of the screen while it is still in memory (never stored; after saving only the thumbnail remains). The result is a **sheet** that slides up over the lower part: "3 items · 450 kcal", the items as white rows with a round check (name, portion in muted, kcal right; an unticked item is not counted), uncertain items get a small "estimate" chip, never an alert colour; at most two questions as round chips (chosen = plum); the meal-slot chips; then **Edit items** (ghost pill) and the plum **Add to Dinner · 450 kcal**. A line "Today after this: 1510 of 1410 kcal, 100 kcal over" stays neutral.
 - **Before the AI looks (planned, waits for the spec change in `docs/spec-v1.md`):** after the photo, an optional sheet "Anything to tell me?" with chips **Home-cooked / Restaurant / Packaged** and one free line ("half the rice"), then **Analyze**, with "Skip, just analyze" always one tap away. The answers go to the AI as context. Not built until the spec says so.

@@ -8,10 +8,10 @@ const icons: Record<Macro, LucideIcon> = { protein: Beef, carbs: Wheat, fat: Dro
 
 type Props = { macro: Macro; label: string; eaten: number; target: number }
 
-// One macro against its target, in its own candy tone. Over target the bar
+// One macro against its target, in its own tone on a tinted card. Over target the bar
 // stays full and the words say "over": never red.
 export function MacroCard({ macro, label, eaten, target }: Props) {
-  const tone = { '--tone': `var(--color-${macro})` } as CSSProperties
+  const tone = { '--tone': `var(--color-${macro})`, '--tone-bg': `var(--color-${macro}-bg)` } as CSSProperties
   const { share } = progress(eaten, target)
   const Icon = icons[macro]
   return (

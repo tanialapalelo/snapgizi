@@ -40,7 +40,7 @@ export function SlotSections({ meals, timezone, onAdd, renderMeal, loading }: Pr
         )
         if (g.meals.length === 0) {
           return (
-            <section key={g.slot} aria-label={g.label} className="slot">
+            <section key={g.slot} aria-label={g.label} data-slot={g.slot} className="slot">
               {onAdd ? (
                 <button type="button" className="slot-empty" onClick={() => onAdd(g.slot)}>
                   {icon}
@@ -63,7 +63,7 @@ export function SlotSections({ meals, timezone, onAdd, renderMeal, loading }: Pr
           )
         }
         return (
-          <section key={g.slot} aria-label={g.label} className="slot">
+          <section key={g.slot} aria-label={g.label} data-slot={g.slot} className="slot">
             <header className="slot-head">
               {icon}
               <h3>{g.label}</h3>

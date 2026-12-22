@@ -12,7 +12,7 @@ type Props = {
   label: string
   /** 'small' is the week strip's ring, 'large' History's */
   size: 'small' | 'large'
-  /** today sits on candy */
+  /** today sits on a plum pill */
   today?: boolean
 }
 

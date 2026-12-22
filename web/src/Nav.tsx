@@ -13,7 +13,7 @@ const places: { place: Place; label: string; Icon: LucideIcon }[] = [
 type Props = { current: Place | null; onGo: (place: Place) => void }
 
 // The floating pill on phones, the left rail from 960px. Scan is the one
-// round candy button. The caller hides it on Scan, Check meal, Add and Edit.
+// round plum button. The caller hides it on Scan, Check meal, Add and Edit.
 export function Nav({ current, onGo }: Props) {
   return (
     <nav aria-label="Main" className="nav">
