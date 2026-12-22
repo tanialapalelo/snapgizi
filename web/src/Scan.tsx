@@ -32,12 +32,21 @@ export function Scan({ onSaved, onCancel, today }: Props) {
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const urls = useRef<string[]>([])
+  const noteBox = useRef<HTMLTextAreaElement>(null)
 
   // Free the preview URLs when the screen closes.
   useEffect(() => {
     const held = urls.current
     return () => held.forEach((u) => URL.revokeObjectURL(u))
   }, [])
+
+  // Grow with the text so the whole note stays visible.
+  useEffect(() => {
+    const box = noteBox.current
+    if (!box) return
+    box.style.height = 'auto'
+    box.style.height = `${box.scrollHeight}px`
+  }, [note, photos.length])
 
   async function picked(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
@@ -165,11 +174,13 @@ export function Scan({ onSaved, onCancel, today }: Props) {
                 <OriginChips value={origin} onChange={setOrigin} bare />
                 <label className="field">
                   <span className="visually-hidden">Note</span>
-                  <input
+                  <textarea
+                    ref={noteBox}
+                    rows={3}
                     value={note}
                     maxLength={NOTE_MAX}
                     placeholder="e.g. only half the rice"
-                    onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
+                    onChange={(e) => setNote(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))}
                   />
                 </label>
                 {note.length >= NOTE_MAX - 40 && (
