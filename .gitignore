@@ -66,3 +66,4 @@ stack.env
 # Playwright
 web/test-results/
 web/playwright-report/
+/scripts/workout-test/results/
