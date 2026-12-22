@@ -20,6 +20,8 @@
   --color-candy: #f8c4ec; /* the primary button */
   --color-candy-lip: #df98d2; /* its lip */
   --color-on-candy: #33184a;
+  --color-primary: #33184a; /* primary buttons and the Scan button: flat plum */
+  --color-on-primary: #ffffff;
   --color-focus: #9b5de5;
   --color-error: #9c2f55; /* form errors only, never for over target */
   --color-error-bg: #fde4ee;
@@ -29,6 +31,15 @@
   --color-protein: #ec6aa8; /* pink */
   --color-carbs: #f0ae3c; /* butter */
   --color-fat: #46b89a; /* mint */
+  --color-protein-bg: #fde6f1; /* macro card tints */
+  --color-carbs-bg: #fff0d2;
+  --color-fat-bg: #dff4ec;
+
+  /* The four meal slots: flat tints, never gradients. */
+  --color-slot-breakfast: #ffe7d6; /* peach */
+  --color-slot-lunch: #e9e0fb; /* lavender */
+  --color-slot-dinner: #d9f1e6; /* mint */
+  --color-slot-snack: #fcdcea; /* rose */
 
   /* Space: a 4px grid. */
   --space-1: 4px;
@@ -42,8 +53,8 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Type: Fraunces Soft for titles and big figures, Figtree for everything else. */
-  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  /* Type: Figtree only. --font-display stays a token so titles can be tuned alone. */
+  --font-display: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --text-2xs: 11px; /* nav labels */
   --text-xs: 12px; /* card labels, meta */
@@ -80,7 +91,7 @@
   --icon-sm: 18px; /* icons inside small round chips */
   --chip-icon: 32px; /* the round chip behind a nutrient or slot icon */
   --nav-height: 64px; /* the floating nav pill */
-  --nav-scan: 68px; /* the round Scan button, rising above the pill */
+  --nav-scan: 62px; /* the round Scan button, rising above the pill */
   --nav-rise: 28px; /* how far the Scan button rises above the pill */
   --column-side: 420px; /* Today's left column on wide screens */
   --thumb-large: 400px; /* the thumbnail dialog's image width */
@@ -440,7 +451,7 @@ select:focus-visible {
   font-size: var(--text-hero);
   font-weight: var(--weight-heavy);
   line-height: 1;
-  min-width: 4ch; /* Fraunces may lack tabular figures: hold the width */
+  min-width: 4ch; /* hold the width so counting digits do not jump */
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -1175,14 +1186,15 @@ button.slot-empty {
 }
 
 /* ---------- Display type ----------
-   Fraunces Soft is only for titles and the big figures. Rows, lists and
-   anything that must line up in a column stay in Figtree (tabular numbers). */
+   Titles and the big figures: Figtree at heavy weight, slightly tight.
+   Anything that must line up in a column uses tabular numbers. */
 h1,
 .section-head h2,
 .ring-number,
 .macro-figure,
 .check-total {
   font-family: var(--font-display);
+  letter-spacing: -0.02em;
 }
 
 /* ---------- Weight ---------- */
