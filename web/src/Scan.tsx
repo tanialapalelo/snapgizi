@@ -6,7 +6,7 @@ import { CheckMeal } from './CheckMeal'
 import { resizePhoto } from './photo'
 import type { ScanReply } from './scanReply'
 
-type Props = { onSaved: () => void; onCancel: () => void }
+type Props = { onSaved: () => void; onCancel: () => void; today?: { eaten: number; target: number } }
 
 const MAX_PHOTOS = 3
 
@@ -21,7 +21,7 @@ type Stage =
 
 // Scan: snap up to three photos (a pack's front and its label, say), then
 // Analyze sends them in one call. Photos live in this component's memory only.
-export function Scan({ onSaved, onCancel }: Props) {
+export function Scan({ onSaved, onCancel, today }: Props) {
   const [photos, setPhotos] = useState<Photo[]>([])
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const [error, setError] = useState('')
@@ -66,7 +66,7 @@ export function Scan({ onSaved, onCancel }: Props) {
   }
 
   if (stage.kind === 'check') {
-    return <CheckMeal reply={stage.reply} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
+    return <CheckMeal reply={stage.reply} photoUrl={photos[0]?.url} today={today} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
   }
   if (stage.kind === 'manual') {
     return (
