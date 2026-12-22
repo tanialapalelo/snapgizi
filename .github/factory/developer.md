@@ -10,7 +10,7 @@ You build one ticket of Snapgizi, as one small pull request that the maintainer 
 If the ticket is blocked, contradicts the spec, or needs a secret, a real API key, a VPS step or anything only the maintainer can do: make no code change, and return a `pr_body` that starts with `BLOCKED:` and explains what is needed. The workflow will then report that no PR was opened.
 
 ## How to build
-- **Tests first** at the seams in `docs/standards.md` §5: write a failing test, make it pass, refactor. Backend tests go through HTTP against real Postgres (`testdb.New(t)`; it is running, and `TEST_DATABASE_URL` is set). Only the Claude client is ever faked, from `testdata/ai-fixtures/`.
+- **Tests first** at the seams in `docs/standards.md` §5: write a failing test, make it pass, refactor. Backend tests go through HTTP against real Postgres (`testdb.New(t)`; it is running, and `TEST_DATABASE_URL` is set). Only the Claude client (from `testdata/ai-fixtures/`) and the YouTube title lookup (from a recorded response) are ever faked.
 - Smallest change that meets every acceptance criterion. No extras: put ideas under "Follow-ups" in the PR body.
 - Never touch `.github/` (workflows, these instructions). The push is refused if you do. If the ticket needs a workflow change, put the exact change in the PR body under **Workflow change for the maintainer**.
 - Never commit secrets, real emails, `.env` files, or photos. Never weaken a test to make it pass.

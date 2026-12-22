@@ -6,7 +6,7 @@
 
 **The problem.** People trying to lose fat and build muscle often misjudge what they eat, so their days don't add up to progress. Typing every food into an app is too slow to keep doing.
 
-**The product.** A phone app (an installable PWA on Android): snap a meal (1–3 photos, for example a packaged food's front and its nutrition label), the AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and you save it. Before the AI looks, you can optionally say what the meal is (home-cooked, restaurant, packaged) and add one line about what the photo cannot show ("only half the rice"); skipping it is one tap. The home screen shows today's calories and protein against your targets.
+**The product.** A phone app (an installable PWA on Android): snap a meal (1–3 photos, for example a packaged food's front and its nutrition label), the AI estimates calories and macros, asks at most 2 quick tap questions about things a photo hides (oil, santan, portion, number of pieces), and you save it. You can also record workouts and see a rough estimate of the energy burned (section 5, Workouts). Before the AI looks, you can optionally say what the meal is (home-cooked, restaurant, packaged) and add one line about what the photo cannot show ("only half the rice"); skipping it is one tap. The home screen shows today's calories and protein against your targets.
 
 **How it's built.** By a small **software factory**: Developer, QA and Reviewer agents on GitHub Actions write, test and review the code; a human maintainer starts every ticket and makes every merge and deploy.
 
@@ -16,7 +16,8 @@
 - Logging a meal takes **under 30 seconds** from tap to saved.
 - Estimates are **consistent** and honest about uncertainty (uncertain fields are flagged).
 - Daily totals of calories and protein against targets the user can edit.
-- One-tap daily weight entry (the data is collected now, used in v2).
+- One-tap daily weight entry (used for workout estimates; used further in v2).
+- A record of workouts with a rough estimate of kcal burned.
 - Invite-only accounts; strangers can't sign up or spend the API budget.
 - Self-hosted at `snapgizi.madebytl.com`.
 - The factory builds the tickets; every merge is a human's.
@@ -26,7 +27,7 @@
 **Anti-goals: failure even if it technically works**
 - Logging feels like a chore (more than 2 questions, or typing needed in the normal case). The optional context step must never be required: Analyze works with it empty, and "Skip" is always one tap.
 - It shames the user (red warnings, "you failed" wording). Over-target days are shown neutrally.
-- Meal photos or health data leave the server, except the single AI call per meal. (The kept thumbnail is served only to its owner.)
+- Meal photos or health data leave the server, except the single AI call per meal, one AI call per new workout and one YouTube title lookup per link. (The kept thumbnail is served only to its owner.)
 - A surprise API bill.
 - The factory merges or deploys without a human.
 
@@ -95,6 +96,24 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
 - The Claude API key lives only in the server's environment.
 - **Model:** chosen by ticket 1 (see section 7). Configurable by env var.
 
+### Workouts
+A record of exercise with a rough estimate of the energy burned. **Burned kcal never change the targets or "kcal left".** Design and alternatives: `docs/superpowers/specs/2026-12-22-workout-log-design.md`.
+
+- **Log:** Today has a "Workouts" section under the meals with "+ Add workout" (the nav does not change). One field, "Paste a YouTube link or say what you did" (at most 200 characters), and one for minutes (1–600). "Estimate" shows a short name, the minutes and "about N kcal"; name and minutes can be changed, and kcal follows the minutes with no new AI call. "Save" adds it to today.
+- **Start time:** a link with `t=90`, `t=90s` or `t=1m30s` fills minutes with that time rounded to the nearest minute (at least 1), labelled "from your link": it means "I stopped here". It stays editable. Without it, minutes start empty.
+- **Estimate:** the AI returns only a short activity name and a MET value (limited to 1.0–18.0). The server computes `MET × weight (kg) × minutes / 60` in integers (MET stored in tenths), rounded to the nearest 10. Weight is the latest logged weight up to today; with none, the app asks for it first, in place, and saves it as today's. A saved workout keeps its kcal when the weight changes later; changing its minutes recalculates from its stored MET and weight. A video logged before reuses its saved name and MET, with no AI call.
+- **YouTube:** the server takes only the video ID from `youtube.com/watch`, `youtube.com/shorts`, `youtube.com/live`, `m.youtube.com` and `youtu.be` links and builds the oEmbed request itself; it never fetches a user-supplied URL. oEmbed gives title and channel, not length. Both go to the AI in a clearly marked block of **untrusted user text**. If the lookup fails, the app says so and asks what the workout was. Links from other sites are not looked up.
+- **Cost, privacy, failure:** at most 15 AI estimates per user per local day, counted apart from meal scans. The AI gets only the typed text or title and channel (no weight, age or account data); YouTube gets only the video ID. Typed text and titles are **never logged**. If the AI fails or the cap is reached, the user types name, minutes and kcal by hand; such an entry has an editable kcal field, and its kcal does not change with the minutes.
+- **See, edit, delete:** the section lists today's workouts with "about N kcal burned" as the total. Tap one to change its name or minutes, or delete it after a confirm step. History's day view does the same for that day. A day with workouts but no meals is still listed in History, saying "no meals logged", and does not count in the kcal average or target percentage. Rows of days with meals do not change.
+- **Not included:** adding workouts to past days, step counting, watch sync, charts, plans, sets and reps, watching videos or reading transcripts, video length lookup. No streaks or "you missed a day"; a day without workouts shows only "+ Add workout".
+
+```
+Workouts                      about 340 kcal burned
+  Swimming · 30 min                 about 220 kcal
+  20 min full body HIIT · 12 min    about 120 kcal
+  + Add workout
+```
+
 ### Data (minimum)
 - `users` (email, password hash, timezone, sex, birth year or age, height_cm, activity, goal, target_kcal, target_protein_g, target_carbs_g, target_fat_g)
 - `sessions`
@@ -102,6 +121,8 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
 - `meal_items` (meal, name, portion, kcal, protein_g, carbs_g, fat_g, uncertain)
 - `weights` (user, date, kg; one per day, re-entry overwrites)
 - `scan_usage` (user, local date, count), or the count can be derived; builder's call
+- `workouts` (id = client UUID, user, done_at, name, YouTube video ID or null, minutes, MET in tenths or null for a hand-typed entry, weight in tenths or null, kcal) and a per-day count of workout estimates
+- `/api/today` and `/api/days/{date}` also return the day's workouts and their total; meal totals are unchanged.
 - Numbers: kcal as integers, grams with one decimal place. Never floats for stored totals (use integers of tenths, or `numeric`).
 
 ### Screens
@@ -114,7 +135,7 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
 No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a centred column). Over-target is shown neutrally, never in red.
 
 ### Testing (seams)
-- **Backend:** tests through the HTTP API (handler level) against **real Postgres** in Docker. Only the Claude client is faked, using **recorded real responses** as fixtures. Table-driven tests for the target calculation and the adjustment math.
+- **Backend:** tests through the HTTP API (handler level) against **real Postgres** in Docker. Only the Claude client and the YouTube title lookup are faked, using **recorded real responses** as fixtures; the maintainer records and approves the Claude ones. Table-driven tests for the target calculation and the adjustment math.
 - **Frontend:** Vitest + Testing Library for the Check meal logic (applying option adjustments) and the Today totals.
 - **End to end:** QA agent (section 6) on every PR; plus one scripted Playwright test of the core loop that runs in CI.
 
@@ -176,6 +197,11 @@ No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a
 - **Origin is stored, the note is not.** Origin is a small fact worth showing later; the note is only useful for the scan it was written for. Storing notes (and showing them on a meal) can be a later ticket.
 - **Pick from gallery as well as camera:** Scan offers "Take photo" and "Choose from gallery" (decided and built in #50).
 - **Costs:** a 200-character note adds a few tokens to the prompt: negligible against a scan's cost, but the maintainer compares a few real scans on her phone after this ships, because the recorded fixtures cannot show whether the AI uses the note well.
+
+## 7d. Decisions on workouts (2026-12-22)
+
+- **Show, don't add:** burned kcal are shown but never change "kcal left". The target already includes an activity level, so adding workouts could count them twice, and the estimate is rough.
+- **The AI reads words or a video title** (not a fixed activity list, not the YouTube Data API): it handles any activity with no Google key. The length of a whole video is typed.
 
 ## 8. Left to the builder
 Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, CSS approach, loopback port number (must not clash with other services on the server), workflow file structure, how the fix-round count is tracked, the PWA icon.
