@@ -1,5 +1,7 @@
-// Package workouts holds the one AI call behind a workout estimate: the prompt,
-// the strict reply schema and the parser. It makes no network calls itself.
+// Package workouts records exercise with a rough estimate of the energy
+// burned: the YouTube link parser, the title lookup, the one AI call behind an
+// estimate (prompt, strict reply schema, parser), and saving, editing and
+// totalling workouts.
 package workouts
 
 import (
@@ -33,6 +35,7 @@ The user describes the workout in words (English or Indonesian), or gives the ti
 Rules:
 - Give a short activity name (at most 60 characters), in the language the user used, for example "Swimming" or "Senam aerobik".
 - Give the MET value (metabolic equivalent) of that activity as a typical person does it, as a number from 1.0 to 18.0, with at most one decimal.
+- When both a video title and user text are given, the text is the user's own note about how the workout was actually done. It outweighs the title: for example "low impact" or "skipped the jumps" lowers the MET value.
 - Do not guess minutes, calories, weight or anything else. Only the name and the MET value.
 - If the text is not about exercise, still answer: use the name "Activity" and MET 3.0.
 
