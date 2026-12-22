@@ -5,7 +5,7 @@ import type { Meal } from './api'
 import { SlotSections } from './SlotSections'
 
 const meal = (id: string, slot: Meal['slot'], kcal: number, name = id): Meal => ({
-  id, slot, name, kcal, protein_g: 10, carbs_g: 20, fat_g: 5, eaten_at: '2026-12-19T05:05:00Z', has_thumbnail: false, items: [],
+  id, slot, name, kcal, protein_g: 10, carbs_g: 20, fat_g: 5, eaten_at: '2026-12-19T05:05:00Z', has_thumbnail: false, origin: null, items: [],
 })
 
 describe('SlotSections', () => {
@@ -45,5 +45,10 @@ describe('SlotSections', () => {
     render(<SlotSections meals={[]} timezone="Asia/Jakarta" />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Breakfast' })).toHaveTextContent('Nothing logged')
+  })
+  it('labels a meal with its origin next to the slot and time, and only when set', () => {
+    render(<SlotSections meals={[{ ...meal('a', 'lunch', 100, 'Soto'), origin: 'home_cooked' }, meal('b', 'lunch', 50, 'Tea')]} timezone="Asia/Jakarta" />)
+    expect(screen.getAllByText('Home-cooked')).toHaveLength(1)
+    expect(screen.queryByText('Restaurant')).not.toBeInTheDocument()
   })
 })

@@ -1,8 +1,8 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { addScannedMeal, ApiError, type Slot } from './api'
-import { slots, slotForHour } from './meals'
+import { addScannedMeal, ApiError, type Origin, type Slot } from './api'
+import { slots, slotForHour, originLabel } from './meals'
 import { formatAmount, leftOrOver, parseAmount } from './nutrients'
 import { applyAnswers, mealTotals, type ScanReply } from './scanReply'
 
@@ -12,6 +12,8 @@ type Props = {
   photoUrl?: string
   /** Today's kcal so far and the target, for the "Today after this" line. */
   today?: { eaten: number; target: number }
+  /** What the user said on the Scan screen, saved with the meal. */
+  origin?: Origin
   onSaved: () => void
   onBack: () => void
 }
@@ -20,7 +22,7 @@ type Edit = { name: string; kcal: string }
 
 // Check meal: the photo fills the top, the result is a sheet over the lower part.
 // Answers and ticks change the numbers here, with no second AI call.
-export function CheckMeal({ reply, photoUrl, today, onSaved, onBack }: Props) {
+export function CheckMeal({ reply, photoUrl, today, origin, onSaved, onBack }: Props) {
   // The id is made once, so a retry after a failed save cannot create a second meal.
   const [id] = useState(() => crypto.randomUUID())
   const [slot, setSlot] = useState<Slot>(() => slotForHour(new Date().getHours()))
@@ -64,7 +66,7 @@ export function CheckMeal({ reply, photoUrl, today, onSaved, onBack }: Props) {
     setBusy(true)
     setError('')
     try {
-      await addScannedMeal({ id, slot, items: chosen, thumbnail: reply.thumbnail })
+      await addScannedMeal({ id, slot, items: chosen, thumbnail: reply.thumbnail, ...(origin && { origin }) })
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
@@ -86,6 +88,7 @@ export function CheckMeal({ reply, photoUrl, today, onSaved, onBack }: Props) {
           </button>
           <p className="check-total">
             {chosen.length} {noun} · {total.kcal} kcal
+            {origin && <span className="chip-origin">{originLabel(origin)}</span>}
           </p>
           <p className="meal-macros" aria-label="Protein, carbs and fat">
             <span data-macro="protein"><span className="dot" aria-hidden="true" />Protein {formatAmount(total.protein_g)} g</span>

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Cookie, Pencil, X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
 import { formatTime } from './day'
-import { slots } from './meals'
+import { originLabel, slots } from './meals'
 import { formatAmount } from './nutrients'
 
 // The picture of a meal row: the scan's thumbnail, or a round chip with a
@@ -108,6 +108,7 @@ export function MealRowBody({ meal, timezone, onEdit }: { meal: Meal; timezone: 
       <span className="meal-main">
         <span className="meal-when">
           {slot} · {formatTime(meal.eaten_at, timezone)}
+          {meal.origin && <span className="chip-origin">{originLabel(meal.origin)}</span>}
         </span>
         <span className="meal-name">{meal.name}</span>
         <MealMacros meal={meal} />

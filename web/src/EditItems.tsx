@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError, deleteMeal, updateMealItems, type Meal, type MealItem, type Slot } from './api'
+import { ApiError, deleteMeal, updateMealItems, type Meal, type MealItem, type Origin, type Slot } from './api'
+import { OriginChips } from './OriginChips'
 import { slots } from './meals'
 import { parseAmount } from './nutrients'
 
@@ -17,6 +18,7 @@ function draftOf(it: MealItem): Draft {
 // last one asks to delete the whole meal, never leaves an empty meal.
 export function EditItems({ meal, onSaved, onCancel }: Props) {
   const [slot, setSlot] = useState<Slot>(meal.slot)
+  const [origin, setOrigin] = useState<Origin | null>(meal.origin)
   const [drafts, setDrafts] = useState<Draft[]>(() => meal.items.map(draftOf))
   // Items are only taken out of the form here; the server hears about it on Save meal.
   const [original] = useState<Draft[]>(() => meal.items.map(draftOf))
@@ -48,7 +50,7 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
     setError('')
     try {
       // One request: removals and changes are applied together or not at all.
-      await updateMealItems(meal.id, slot, items, removed)
+      await updateMealItems(meal.id, slot, items, removed, origin === meal.origin ? undefined : origin)
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
@@ -84,6 +86,7 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
           ))}
         </select>
       </label>
+      <OriginChips value={origin} onChange={setOrigin} />
       {drafts.map((d, i) => (
         <fieldset key={d.id} className="field">
           <label className="field">

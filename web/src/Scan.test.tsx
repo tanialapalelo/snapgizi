@@ -107,4 +107,77 @@ describe('Scan', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByText('estimate')).toBeInTheDocument()
   })
+  describe('the "Anything to tell me?" step', () => {
+    async function withPhoto() {
+      const fetchMock = mockFetch((path) => (path === '/api/scan' ? Response.json(reply) : Response.json({ id: 'x' }, { status: 201 })))
+      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
+      return fetchMock
+    }
+    const sentForm = (fetchMock: ReturnType<typeof mockFetch>) =>
+      fetchMock.mock.calls.find(([p]) => p === '/api/scan')?.[1]?.body as FormData
+
+    it('shows only once a photo is chosen', async () => {
+      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      expect(screen.queryByText('Anything to tell me?')).not.toBeInTheDocument()
+      await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
+      expect(screen.getByText('Anything to tell me?')).toBeInTheDocument()
+    })
+
+    it('sends the chosen origin and the note with the photos', async () => {
+      const fetchMock = await withPhoto()
+      await userEvent.click(screen.getByRole('button', { name: 'Restaurant' }))
+      await userEvent.type(screen.getByPlaceholderText('e.g. only half the rice'), 'only half the rice')
+      await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+      await screen.findByRole('heading', { name: 'Check meal' })
+      const form = sentForm(fetchMock)
+      expect(form.get('origin')).toBe('restaurant')
+      expect(form.get('note')).toBe('only half the rice')
+      expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Restaurant')
+    })
+
+    it('sends neither field for an untouched sheet', async () => {
+      const fetchMock = await withPhoto()
+      await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+      await screen.findByRole('heading', { name: 'Check meal' })
+      expect(sentForm(fetchMock).has('origin')).toBe(false)
+      expect(sentForm(fetchMock).has('note')).toBe(false)
+    })
+
+    it('Skip, just analyze sends neither field even when they are filled in', async () => {
+      const fetchMock = await withPhoto()
+      await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
+      await userEvent.type(screen.getByPlaceholderText('e.g. only half the rice'), 'x')
+      await userEvent.click(screen.getByRole('button', { name: 'Skip, just analyze' }))
+      await screen.findByRole('heading', { name: 'Check meal' })
+      expect(sentForm(fetchMock).has('origin')).toBe(false)
+      expect(sentForm(fetchMock).has('note')).toBe(false)
+    })
+
+    it('tapping the chosen chip again clears it', async () => {
+      const fetchMock = await withPhoto()
+      const chip = screen.getByRole('button', { name: 'Home-cooked' })
+      await userEvent.click(chip)
+      expect(chip).toHaveAttribute('aria-pressed', 'true')
+      await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
+      expect(chip).toHaveAttribute('aria-pressed', 'false')
+      await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
+      expect(screen.getByRole('button', { name: 'Packaged' })).toHaveAttribute('aria-pressed', 'false')
+      await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+      await screen.findByRole('heading', { name: 'Check meal' })
+      expect(sentForm(fetchMock).has('origin')).toBe(false)
+    })
+
+    it('blocks the 201st character and shows a quiet counter near the limit', async () => {
+      await withPhoto()
+      const note = screen.getByPlaceholderText('e.g. only half the rice')
+      expect(screen.queryByText(/\/ 200/)).not.toBeInTheDocument()
+      await userEvent.click(note)
+      await userEvent.paste('a'.repeat(250))
+      expect(note).toHaveValue('a'.repeat(200))
+      expect(screen.getByText('200 / 200')).toBeInTheDocument()
+      await userEvent.type(note, 'b')
+      expect(note).toHaveValue('a'.repeat(200))
+    })
+  })
 })

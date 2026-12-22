@@ -7,7 +7,7 @@ import type { Meal } from './api'
 const item = (id: number, name: string, kcal: number) => ({ id, name, portion: '', kcal, protein_g: 1, carbs_g: 2, fat_g: 3, uncertain: false })
 const meal: Meal = {
   id: '11111111-1111-4111-8111-111111111111', slot: 'snack', name: 'A, B, C', kcal: 60, protein_g: 3, carbs_g: 6, fat_g: 9,
-  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: true, items: [item(1, 'A', 10), item(2, 'B', 20), item(3, 'C', 30)],
+  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: true, origin: null, items: [item(1, 'A', 10), item(2, 'B', 20), item(3, 'C', 30)],
 }
 
 function mockApi() {
@@ -32,7 +32,7 @@ describe('EditItems', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove item 2' }))
     await user.click(screen.getByRole('button', { name: 'Remove item 4' })) // Item 5 after the first removal
-    expect(screen.getAllByRole('group')).toHaveLength(4)
+    expect(screen.getAllByRole('group')).toHaveLength(5) // four items and the origin chips
     await user.click(screen.getByRole('button', { name: 'Save meal' }))
 
     const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
@@ -111,5 +111,19 @@ describe('EditItems', () => {
     await user.click(screen.getByRole('button', { name: 'Yes, delete the meal' }))
     expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
     expect(onSaved).toHaveBeenCalled()
+  })
+  it('sets and clears the origin of a multi-item meal', async () => {
+    const fetchMock = mockApi()
+    const user = userEvent.setup()
+    const { unmount } = render(<EditItems meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Packaged' }))
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ origin: 'packaged' })
+    unmount()
+
+    render(<EditItems meal={{ ...meal, origin: 'restaurant' }} onSaved={() => undefined} onCancel={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Restaurant' }))
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({ origin: null })
   })
 })
