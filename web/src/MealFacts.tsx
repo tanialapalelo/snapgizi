@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Cookie, X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
 import { formatTime } from './day'
@@ -46,27 +47,32 @@ export function MealThumb({ meal }: { meal: Meal }) {
       <button ref={opener} type="button" className="meal-thumb" aria-label={`Show photo of ${meal.name}`} onClick={() => setOpen(true)}>
         <img src={thumbnailUrl(meal.id)} alt="" width={56} height={56} loading="lazy" />
       </button>
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={meal.name}
-          className="thumb-dialog"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) close()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') close()
-            if (e.key === 'Tab') e.preventDefault()
-          }}
-        >
-          <img src={thumbnailUrl(meal.id)} alt={meal.name} />
-          <button type="button" className="thumb-close" autoFocus onClick={close}>
-            <X size={18} strokeWidth={2} aria-hidden="true" />
-            Close
-          </button>
-        </div>
-      )}
+      {open &&
+        // Rendered on <body>: an ancestor with a transform would otherwise
+        // become the containing block of this fixed dialog, centring the
+        // photo in the whole page instead of the viewport.
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={meal.name}
+            className="thumb-dialog"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) close()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') close()
+              if (e.key === 'Tab') e.preventDefault()
+            }}
+          >
+            <img src={thumbnailUrl(meal.id)} alt={meal.name} />
+            <button type="button" className="thumb-close" autoFocus onClick={close}>
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+              Close
+            </button>
+          </div>,
+          document.body,
+        )}
     </>
   )
 }

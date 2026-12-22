@@ -144,6 +144,8 @@ describe('History', () => {
     const user = await openDay()
     await user.click(screen.getByRole('button', { name: 'Show photo of Soto' }))
     const dialog = screen.getByRole('dialog', { name: 'Soto' })
+    // On <body>, so a transformed ancestor cannot make "fixed" page-relative.
+    expect(dialog.parentElement).toBe(document.body)
     expect(within(dialog).getByRole('img', { name: 'Soto' })).toBeInTheDocument()
     expect(document.body.style.position).toBe('fixed')
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
