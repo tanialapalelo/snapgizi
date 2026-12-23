@@ -158,7 +158,7 @@ export function thumbnailUrl(mealId: string): string {
 
 export type DayTotals = { date: string; totals: Nutrition; meals: number }
 
-/** Past days that have meals, newest first, with totals. */
+/** Past days that have meals or workouts, newest first, with totals. A workouts-only day has meals: 0 and zero totals. */
 export async function getHistory(signal?: AbortSignal): Promise<DayTotals[]> {
   return ((await (await request('/api/history', { signal })).json()) as { days: DayTotals[] }).days
 }

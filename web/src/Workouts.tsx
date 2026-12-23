@@ -58,12 +58,12 @@ export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Pro
               <EditWorkout workout={w} onSaved={done} onCancel={cancel} />
             </li>
           ) : (
-            <li key={w.id} className="meal-row">
+            <li key={w.id}>
               <button type="button" className="workout-row" disabled={busy} onClick={() => setMode({ kind: 'edit', id: w.id })}>
                 <span className="workout-name">
                   {w.name} · {w.minutes} min
                 </span>
-                <span className="meal-kcal">about {w.kcal} kcal</span>
+                <span className="workout-kcal">about {w.kcal} kcal</span>
               </button>
             </li>
           ),
