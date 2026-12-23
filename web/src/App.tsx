@@ -13,6 +13,7 @@ import { Settings } from './Settings'
 import { WeightChip } from './WeightChip'
 import { MealRow } from './MealRow'
 import { SlotSections } from './SlotSections'
+import { useWide } from './useWide'
 import { WeekStrip } from './WeekStrip'
 import { Workouts } from './Workouts'
 import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
@@ -94,6 +95,10 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [workoutBusy, setWorkoutBusy] = useState(false)
   // Bumped when History is left: only then can the past days have changed.
   const [pastVersion, setPastVersion] = useState(0)
+  // History starts again from its list when its own place is chosen while a day is open
+  const [historyKey, setHistoryKey] = useState(0)
+  // from 960px the rail stays on forms; on phones it hides so it cannot cover Save
+  const wide = useWide()
 
   // Meals or the timezone may have changed on another screen, so every move
   // through the nav asks the server for Today again.
@@ -108,6 +113,10 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     setSettings(place === 'settings')
     setAdding(place === 'manual' ? {} : null)
     setOpenDate(undefined)
+    setEditingId(null)
+    setWorkoutBusy(false)
+    setEditingMeal(false)
+    setHistoryKey((k) => k + 1)
     if (place === 'today') reload()
   }
   const current: Place = settings ? 'settings' : history ? 'history' : 'today'
@@ -174,11 +183,12 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
         <History
           timezone={user.timezone}
           targets={targets}
+          key={historyKey}
           openDate={openDate}
           onBack={() => { setHistory(false); setPastVersion((v) => v + 1); saved() }}
           onEditing={setEditingMeal}
         />
-        {!editingMeal && <Nav current={current} onGo={go} />}
+        {(wide || !editingMeal) && <Nav current={current} onGo={go} />}
       </>
     )
   }
@@ -266,7 +276,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           </button>
         </footer>
       </main>
-      {!adding && editingId === null && !workoutBusy && <Nav current={current} onGo={go} />}
+      {(wide || (!adding && editingId === null && !workoutBusy)) && <Nav current={current} onGo={go} />}
     </>
   )
 }

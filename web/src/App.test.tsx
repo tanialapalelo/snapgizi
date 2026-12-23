@@ -68,6 +68,43 @@ describe('App', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
   })
 
+  it('keeps the rail on forms from 960px, and choosing another place closes the form', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('min-width: 960px') || query.includes('prefers-reduced-motion'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockApi({
+        'GET /api/auth/session': { status: 200, body: { user: me } },
+        'GET /api/today': { status: 200, body: lunchDay },
+        'GET /api/history': { status: 200, body: { days: [] } },
+        'GET /api/weight': { status: 200, body: { weights: [] } },
+      })
+      const user = userEvent.setup()
+      render(<App />)
+      await user.click(await screen.findByRole('button', { name: 'Manual' }))
+      expect(await screen.findByLabelText('Meal')).toBeInTheDocument()
+      expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Settings' }))
+      expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Meal')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Today' }))
+      await user.click(await screen.findByRole('button', { name: 'Edit Soto' }))
+      expect(screen.getByLabelText('Meal')).toHaveValue('Soto')
+      expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'History' }))
+      expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Meal')).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('reloads Today when I come back to it through the nav', async () => {
     const eaten = { ...emptyDay, totals: { kcal: 300, protein_g: 10, carbs_g: 40, fat_g: 8 } }
     let todayCalls = 0
