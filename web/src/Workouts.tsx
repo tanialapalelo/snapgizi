@@ -5,7 +5,7 @@ import {
 } from './api'
 import { DeleteConfirm } from './DeleteConfirm'
 import { parseAmount } from './nutrients'
-import { kcalBurned, parseMinutes } from './workouts'
+import { kcalBurned, parseMinutes } from './workoutMath'
 
 const maxText = 200
 const badMinutes = 'Minutes: a whole number from 1 to 600'

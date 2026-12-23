@@ -57,3 +57,36 @@ func TestCaseClashScriptFailsOnClash(t *testing.T) {
 		t.Fatal("expected the script to fail on a case clash")
 	}
 }
+
+func trackNames(t *testing.T, names ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	blob := git(t, dir, "hash-object", "-w", "a.txt")
+	for _, name := range names {
+		git(t, dir, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+name)
+	}
+	return dir
+}
+
+// Imports leave out the extension, so Workouts.tsx next to workouts.ts clashes.
+func TestCaseClashScriptFailsOnClashIgnoringExtension(t *testing.T) {
+	dir := trackNames(t, "web/src/Workouts.tsx", "web/src/workouts.ts")
+	if err := runScript(t, dir); err == nil {
+		t.Fatal("expected the script to fail for Workouts.tsx next to workouts.ts")
+	}
+}
+
+// Test files, and a component next to a differently named module, are fine.
+func TestCaseClashScriptAllowsTestFilesAndDistinctNames(t *testing.T) {
+	dir := trackNames(t,
+		"web/src/Workouts.tsx", "web/src/Workouts.test.tsx",
+		"web/src/workoutMath.ts", "web/src/workoutMath.test.ts",
+		"other/workouts.ts")
+	if err := runScript(t, dir); err != nil {
+		t.Fatalf("expected the script to pass: %v", err)
+	}
+}
