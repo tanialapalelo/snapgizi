@@ -92,6 +92,8 @@ type estimateResponse struct {
 	MinutesFromLink bool `json:"minutes_from_link"`
 	// WeightNeeded is true when no weight is logged: the app asks for one, then saves.
 	WeightNeeded bool `json:"weight_needed"`
+	// WeightTenths is the weight kcal use, so the app can follow edited minutes with no new AI call.
+	WeightTenths *int `json:"weight_tenths"`
 	// Kcal is null until minutes and a weight are known.
 	Kcal   *int `json:"kcal"`
 	Reused bool `json:"reused"`
@@ -116,6 +118,9 @@ func handleEstimateWorkout(d Deps) http.HandlerFunc {
 		}
 		if p.VideoID != "" {
 			resp.VideoID = &p.VideoID
+		}
+		if p.WeightTenths > 0 {
+			resp.WeightTenths = &p.WeightTenths
 		}
 		if p.Minutes > 0 {
 			resp.Minutes = &p.Minutes

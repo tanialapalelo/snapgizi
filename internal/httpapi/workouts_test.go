@@ -87,6 +87,7 @@ type estimateReply struct {
 	Minutes         *int    `json:"minutes"`
 	MinutesFromLink bool    `json:"minutes_from_link"`
 	WeightNeeded    bool    `json:"weight_needed"`
+	WeightTenths    *int    `json:"weight_tenths"`
 	Kcal            *int    `json:"kcal"`
 	Reused          bool    `json:"reused"`
 }
@@ -178,6 +179,18 @@ func TestWorkouts_KcalAreRoundedToTheNearestTen(t *testing.T) {
 		if got := workouts.KcalBurned(tt.met, tt.weight, tt.minutes); got != tt.want {
 			t.Errorf("KcalBurned(%d, %d, %d) = %d, want %d", tt.met, tt.weight, tt.minutes, got, tt.want)
 		}
+	}
+}
+
+func TestWorkouts_EstimateReturnsTheWeightUsedSoTheAppCanFollowMinutes(t *testing.T) {
+	_, c, _ := newWorkoutApp(t, nil)
+	if r, _, _ := estimate(t, c, "swimming"); r.WeightTenths != nil {
+		t.Errorf("weight_tenths = %d without a logged weight, want null", *r.WeightTenths)
+	}
+	logWeight(t, c, 70)
+	r, _, body := estimate(t, c, "swimming")
+	if r.WeightTenths == nil || *r.WeightTenths != 700 {
+		t.Errorf("estimate = %s, want weight_tenths 700", body)
 	}
 }
 
