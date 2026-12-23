@@ -6,7 +6,7 @@ import type { Meal } from './api'
 
 const meal: Meal = {
   id: '11111111-1111-4111-8111-111111111111', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0,
-  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, origin: 'restaurant', items: [],
+  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, origins: ['restaurant'], items: [],
 }
 
 function mockApi() {
@@ -32,7 +32,24 @@ describe('AddMeal origin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Home-cooked' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(sent(fetchMock).origin).toBe('home_cooked')
+    expect(sent(fetchMock).origins).toEqual(['home_cooked'])
+  })
+
+  it('toggles two origins independently on a new meal', async () => {
+    const fetchMock = mockApi()
+    render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    await fill()
+    await userEvent.click(screen.getByRole('button', { name: 'Restaurant' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Home-cooked' }))
+    expect(screen.getByRole('button', { name: 'Restaurant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Home-cooked' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Packaged' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(screen.getByRole('button', { name: 'Restaurant' }))
+    expect(screen.getByRole('button', { name: 'Home-cooked' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sent(fetchMock).origins).toEqual(['home_cooked', 'packaged'])
   })
 
   it('sends no origin for a new meal that has none', async () => {
@@ -41,7 +58,7 @@ describe('AddMeal origin', () => {
     await fill()
     await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect('origin' in sent(fetchMock)).toBe(false)
+    expect('origins' in sent(fetchMock)).toBe(false)
   })
 
   it('shows the saved origin on edit and clears it with a second tap', async () => {
@@ -52,16 +69,16 @@ describe('AddMeal origin', () => {
     await userEvent.click(chip)
     await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(sent(fetchMock).origin).toBeNull()
+    expect(sent(fetchMock).origins).toEqual([])
   })
 
-  it('changes the origin on edit', async () => {
+  it('adds an origin on edit', async () => {
     const fetchMock = mockApi()
     render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
     await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(sent(fetchMock).origin).toBe('packaged')
+    expect(sent(fetchMock).origins).toEqual(['restaurant', 'packaged'])
   })
 })
 

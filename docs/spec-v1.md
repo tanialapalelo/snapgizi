@@ -74,7 +74,7 @@ User enters sex, age, height, weight, activity level and goal (lose fat / mainta
 Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
       ─► optional: pick Home-cooked / Restaurant / Packaged, type one line ─► [Analyze] (or Skip)
       ─► resize each in browser (~1600 px long side, JPEG)
-      ─► POST /api/scan (1–3 photos in memory only, plus the optional origin and note; a thumbnail comes back)
+      ─► POST /api/scan (1–3 photos in memory only, plus the optional origins and note; a thumbnail comes back)
       ─► Claude vision: one call, structured output
       ─► Check meal screen: items + totals + ≤2 tap questions
       ─► tap answers (totals update instantly, no 2nd AI call)
@@ -85,9 +85,9 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
   - `questions[]`: **at most 2**, each with 2–4 tap options; **every option carries its own adjustments** (to items or totals), so answering updates the numbers on the client with no second call. Questions only ask about things that change the total a lot (cooking oil, santan, portion size, number of pieces, sauce or sambal).
   - a short `note` if the photos aren't food or are unreadable.
 - **Context before analysis (optional):** with the photos the client may send two more multipart fields:
-  - `origin`: one of `home_cooked`, `restaurant`, `packaged`. Absent means unknown.
+  - `origins`: none, one or several of `home_cooked`, `restaurant`, `packaged` (a mixed plate has more than one; each chip toggles on its own). Absent or empty means unknown. An app that has not updated yet may still send the single `origin`: it is accepted as a one-item list.
   - `note`: free text, trimmed, at most **200 characters**, for what a photo cannot show ("only half the rice", "no sugar in the tea", "cooked with 1 tbsp oil").
-  The server passes both to the same single AI call, in a clearly marked block of **untrusted user text**: the note may change portions and items, and the AI says so in the item's portion text (for example "½ cup, from your note"); it can never change the answer format, other users' data or the rules above. Home-cooked means the AI should assume home portions and typical home recipes (less oil and sugar than a restaurant, no hidden restaurant sauces); restaurant means larger portions and richer cooking; packaged means look for a label. A question the note already answers is not asked again. A note longer than 200 characters is rejected with a 400 and a plain message; an unknown `origin` is a 400. **The note is never logged.** The note is **not stored** (it only shapes this scan's numbers); the `origin` **is stored** on the meal (see Data), so lists can show it. Manual meals can set the origin too, with no AI call. No extra AI call and no extra scan against the daily cap.
+  The server passes both to the same single AI call, in a clearly marked block of **untrusted user text**: the note may change portions and items, and the AI says so in the item's portion text (for example "½ cup, from your note"); it can never change the answer format, other users' data or the rules above. With more than one origin the meal is mixed: the AI matches each origin to the items it fits, using the note when it says which is which, and never applies one assumption to every item; origins belong to the meal, not to each item, and there is no separate "Mixed" chip. Home-cooked means the AI should assume home portions and typical home recipes (less oil and sugar than a restaurant, no hidden restaurant sauces); restaurant means larger portions and richer cooking; packaged means look for a label. A question the note already answers is not asked again. A note longer than 200 characters is rejected with a 400 and a plain message; an unknown origin is a 400. **The note is never logged.** The note is **not stored** (it only shapes this scan's numbers); the `origins` **are stored** on the meal (see Data), so lists can show it. Manual meals can set the origins too, with no AI call. No extra AI call and no extra scan against the daily cap.
 - **Printed label wins:** when a nutrition facts label is readable in any photo, the AI uses its printed numbers (per serving or per 100 g) instead of estimating, and marks those items not uncertain. Its question is then about the amount eaten (for example 1 serving / half pack / whole pack), with options that scale the numbers.
 - The full photos are **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
 - **Thumbnail:** the server makes it from the **first** photo in memory: about 200 px on the long side, JPEG, about 15 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
@@ -117,7 +117,7 @@ Workouts                      about 340 kcal burned
 ### Data (minimum)
 - `users` (email, password hash, timezone, sex, birth year or age, height_cm, activity, goal, target_kcal, target_protein_g, target_carbs_g, target_fat_g)
 - `sessions`
-- `meals` (id = client UUID, user, eaten_at, slot: breakfast/lunch/dinner/snack, source: scan/manual, origin: home_cooked/restaurant/packaged or null, thumbnail: small JPEG bytes or null)
+- `meals` (id = client UUID, user, eaten_at, slot: breakfast/lunch/dinner/snack, source: scan/manual, origins: a list of home_cooked/restaurant/packaged, empty when unknown, thumbnail: small JPEG bytes or null)
 - `meal_items` (meal, name, portion, kcal, protein_g, carbs_g, fat_g, uncertain)
 - `weights` (user, date, kg; one per day, re-entry overwrites)
 - `scan_usage` (user, local date, count), or the count can be derived; builder's call
@@ -129,7 +129,7 @@ Workouts                      about 340 kcal burned
 1. **Sign up / Log in**
 2. **Onboarding** (stats → suggested targets → edit → done)
 3. **Today:** calories, protein, carbs and fat against target (bars), meals grouped by slot, big "Snap meal" button, small "+ manual", weight chip ("Log weight").
-4. **Check meal:** items with numbers, the origin as a small chip when set, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
+4. **Check meal:** items with numbers, one small chip per origin when set, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
 5. **History:** list of past days with totals; tap a day to see its meals; edit or delete a meal or item.
 6. **Settings:** targets (edit, or re-run the suggestion), timezone, log out.
 No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a centred column). Over-target is shown neutrally, never in red.
@@ -194,7 +194,7 @@ No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a
 ## 7c. Decisions after the maintainer's phone test (2026-12-22)
 
 - **Context step:** optional, on the Scan screen after the first photo (not a separate page), with "Skip" one tap away. Chosen because on her phone there was no way to say "only half the rice" or that a meal was home-cooked, and a photo cannot show either.
-- **Origin is stored, the note is not.** Origin is a small fact worth showing later; the note is only useful for the scan it was written for. Storing notes (and showing them on a meal) can be a later ticket.
+- **Origins are stored, the note is not.** Origins are a small fact worth showing later; the note is only useful for the scan it was written for. Storing notes (and showing them on a meal) can be a later ticket.
 - **Pick from gallery as well as camera:** Scan offers "Take photo" and "Choose from gallery" (decided and built in #50).
 - **Costs:** a 200-character note adds a few tokens to the prompt: negligible against a scan's cost, but the maintainer compares a few real scans on her phone after this ships, because the recorded fixtures cannot show whether the AI uses the note well.
 

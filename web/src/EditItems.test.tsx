@@ -7,7 +7,7 @@ import type { Meal } from './api'
 const item = (id: number, name: string, kcal: number) => ({ id, name, portion: '', kcal, protein_g: 1, carbs_g: 2, fat_g: 3, uncertain: false })
 const meal: Meal = {
   id: '11111111-1111-4111-8111-111111111111', slot: 'snack', name: 'A, B, C', kcal: 60, protein_g: 3, carbs_g: 6, fat_g: 9,
-  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: true, origin: null, items: [item(1, 'A', 10), item(2, 'B', 20), item(3, 'C', 30)],
+  eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: true, origins: [], items: [item(1, 'A', 10), item(2, 'B', 20), item(3, 'C', 30)],
 }
 
 function mockApi() {
@@ -140,18 +140,25 @@ describe('EditItems', () => {
     expect(onSaved).not.toHaveBeenCalled()
   })
 
-  it('sets and clears the origin of a multi-item meal', async () => {
+  it('sets, adds to and clears the origins of a multi-item meal', async () => {
     const fetchMock = mockApi()
     const user = userEvent.setup()
     const { unmount } = render(<EditItems meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
     await user.click(screen.getByRole('button', { name: 'Packaged' }))
     await user.click(screen.getByRole('button', { name: 'Save meal' }))
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ origin: 'packaged' })
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ origins: ['packaged'] })
     unmount()
 
-    render(<EditItems meal={{ ...meal, origin: 'restaurant' }} onSaved={() => undefined} onCancel={() => undefined} />)
+    const { unmount: unmount2 } = render(<EditItems meal={{ ...meal, origins: ['restaurant'] }} onSaved={() => undefined} onCancel={() => undefined} />)
     await user.click(screen.getByRole('button', { name: 'Restaurant' }))
     await user.click(screen.getByRole('button', { name: 'Save meal' }))
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({ origin: null })
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({ origins: [] })
+    unmount2()
+
+    render(<EditItems meal={{ ...meal, origins: ['restaurant'] }} onSaved={() => undefined} onCancel={() => undefined} />)
+    await user.click(screen.getByRole('button', { name: 'Home-cooked' }))
+    expect(screen.getByRole('button', { name: 'Restaurant' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toMatchObject({ origins: ['home_cooked', 'restaurant'] })
   })
 })

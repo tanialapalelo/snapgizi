@@ -21,7 +21,7 @@ const emptyDay = { date: '2026-12-19', totals: { kcal: 0, protein_g: 0, carbs_g:
 const lunchDay = {
   date: '2026-12-19',
   totals: { kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0 },
-  meals: [{ id: 'a', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, items: [] }],
+  meals: [{ id: 'a', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, origins: [], items: [] }],
 }
 const me = { email: 'a@example.com', timezone: 'Asia/Jakarta', targets }
 
@@ -204,7 +204,7 @@ describe('App', () => {
   })
 
   it('counts the meals in a pill and shows each under its slot with the slot kcal', async () => {
-    const meal = (id: string, slot: string, kcal: number) => ({ id, slot, name: id, kcal, protein_g: 1, carbs_g: 1, fat_g: 1, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, items: [] })
+    const meal = (id: string, slot: string, kcal: number) => ({ id, slot, name: id, kcal, protein_g: 1, carbs_g: 1, fat_g: 1, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, origins: [], items: [] })
     const day = { date: '2026-12-19', totals: { kcal: 900, protein_g: 3, carbs_g: 3, fat_g: 3 }, meals: [meal('a', 'breakfast', 300), meal('b', 'lunch', 400), meal('c', 'lunch', 200)] }
     mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: day } })
     render(<App />)
@@ -370,7 +370,7 @@ describe('App', () => {
             ? {
                 date: '2026-12-19',
                 totals: { kcal: 2300, protein_g: 130, carbs_g: 0, fat_g: 0 },
-                meals: [{ id: 'x', slot: 'lunch', name: 'Nasi padang', kcal: 2300, protein_g: 130, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z' }],
+                meals: [{ id: 'x', slot: 'lunch', name: 'Nasi padang', kcal: 2300, protein_g: 130, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z', origins: [] }],
               }
             : emptyDay,
         )

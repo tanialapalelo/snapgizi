@@ -193,23 +193,25 @@ describe('Scan', () => {
       expect(screen.getByText('Anything to tell me?')).toBeInTheDocument()
     })
 
-    it('sends the chosen origin and the note with the photos', async () => {
+    it('sends every chosen origin and the note with the photos', async () => {
       const fetchMock = await withPhoto()
       await userEvent.click(screen.getByRole('button', { name: 'Restaurant' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Home-cooked' }))
       await userEvent.type(screen.getByPlaceholderText('e.g. only half the rice'), 'only half the rice')
       await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
       await screen.findByRole('heading', { name: 'Check meal' })
       const form = sentForm(fetchMock)
-      expect(form.get('origin')).toBe('restaurant')
+      expect(form.getAll('origins')).toEqual(['home_cooked', 'restaurant'])
       expect(form.get('note')).toBe('only half the rice')
       expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Restaurant')
+      expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Home-cooked')
     })
 
     it('sends neither field for an untouched sheet', async () => {
       const fetchMock = await withPhoto()
       await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
       await screen.findByRole('heading', { name: 'Check meal' })
-      expect(sentForm(fetchMock).has('origin')).toBe(false)
+      expect(sentForm(fetchMock).has('origins')).toBe(false)
       expect(sentForm(fetchMock).has('note')).toBe(false)
     })
 
@@ -219,7 +221,7 @@ describe('Scan', () => {
       await userEvent.type(screen.getByPlaceholderText('e.g. only half the rice'), 'x')
       await userEvent.click(screen.getByRole('button', { name: 'Skip, just analyze' }))
       await screen.findByRole('heading', { name: 'Check meal' })
-      expect(sentForm(fetchMock).has('origin')).toBe(false)
+      expect(sentForm(fetchMock).has('origins')).toBe(false)
       expect(sentForm(fetchMock).has('note')).toBe(false)
     })
 
@@ -236,18 +238,21 @@ describe('Scan', () => {
       expect(other.querySelector('svg')).toBeNull()
     })
 
-    it('tapping the chosen chip again clears it', async () => {
+    it('chips toggle independently and tapping a chosen one again clears it', async () => {
       const fetchMock = await withPhoto()
       const chip = screen.getByRole('button', { name: 'Home-cooked' })
       await userEvent.click(chip)
       expect(chip).toHaveAttribute('aria-pressed', 'true')
       await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
+      expect(chip).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Packaged' })).toHaveAttribute('aria-pressed', 'true')
+      await userEvent.click(chip)
       expect(chip).toHaveAttribute('aria-pressed', 'false')
       await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
       expect(screen.getByRole('button', { name: 'Packaged' })).toHaveAttribute('aria-pressed', 'false')
       await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
       await screen.findByRole('heading', { name: 'Check meal' })
-      expect(sentForm(fetchMock).has('origin')).toBe(false)
+      expect(sentForm(fetchMock).has('origins')).toBe(false)
     })
 
     it('is a multi-line box of at least 3 rows and keeps the note on one line', async () => {

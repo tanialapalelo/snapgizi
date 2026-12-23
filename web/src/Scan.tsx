@@ -23,7 +23,7 @@ type Photo = { blob: Blob; url: string }
 type Stage =
   | { kind: 'pick' }
   | { kind: 'reading' }
-  | { kind: 'check'; reply: ScanReply; origin?: Origin }
+  | { kind: 'check'; reply: ScanReply; origins: Origin[] }
   // The scan failed or found no food: a manual entry card never blocks the user.
   | { kind: 'manual'; why: string }
 
@@ -33,7 +33,7 @@ export function Scan({ onSaved, onCancel, today }: Props) {
   const [photos, setPhotos] = useState<Photo[]>([])
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const [error, setError] = useState('')
-  const [origin, setOrigin] = useState<Origin | null>(null)
+  const [origin, setOrigin] = useState<Origin[]>([])
   const [note, setNote] = useState('')
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
@@ -123,29 +123,29 @@ export function Scan({ onSaved, onCancel, today }: Props) {
 
   // `skip` sends the photos alone, whatever the sheet holds.
   async function analyze(skip = false) {
-    const sent = skip ? { origin: undefined, note: '' } : { origin: origin ?? undefined, note: note.trim() }
+    const sent = skip ? { origins: [], note: '' } : { origins: origin, note: note.trim() }
     if (skip) {
-      setOrigin(null)
+      setOrigin([])
       setNote('')
     }
     setStage({ kind: 'reading' })
     try {
       const reply = await scanPhotos(
         photos.map((p) => p.blob),
-        { origin: sent.origin, note: sent.note },
+        { origins: sent.origins, note: sent.note },
       )
       if (reply.items.length === 0) {
         setStage({ kind: 'manual', why: reply.note || 'No food found in the photos. Add the meal by hand' })
         return
       }
-      setStage({ kind: 'check', reply, origin: sent.origin })
+      setStage({ kind: 'check', reply, origins: sent.origins })
     } catch (err) {
       setStage({ kind: 'manual', why: err instanceof ApiError ? err.message : 'The server is not reachable. Add the meal by hand' })
     }
   }
 
   if (stage.kind === 'check') {
-    return <CheckMeal reply={stage.reply} photoUrl={photos[0]?.url} today={today} origin={stage.origin} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
+    return <CheckMeal reply={stage.reply} photoUrl={photos[0]?.url} today={today} origins={stage.origins} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
   }
   if (stage.kind === 'manual') {
     return (

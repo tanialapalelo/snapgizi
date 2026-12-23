@@ -1426,6 +1426,8 @@ main.check {
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   color: var(--color-ink-2);
+  display: inline-block;
+  white-space: nowrap; /* a chip never splits; several wrap as whole chips */
 }
 
 .question {
@@ -1674,6 +1676,8 @@ body:has(.nav) .shell {
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   color: var(--color-ink-2);
+  display: inline-block;
+  white-space: nowrap; /* a chip never splits; several wrap as whole chips */
 }
 
 /* On the plum Scan screen: unchosen chips are outlined, the chosen chip and

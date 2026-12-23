@@ -19,7 +19,7 @@ function draftOf(it: MealItem): Draft {
 // last one asks to delete the whole meal, never leaves an empty meal.
 export function EditItems({ meal, onSaved, onCancel }: Props) {
   const [slot, setSlot] = useState<Slot>(meal.slot)
-  const [origin, setOrigin] = useState<Origin | null>(meal.origin)
+  const [origin, setOrigin] = useState<Origin[]>(meal.origins)
   const [drafts, setDrafts] = useState<Draft[]>(() => meal.items.map(draftOf))
   // Items are only taken out of the form here; the server hears about it on Save meal.
   const [original] = useState<Draft[]>(() => meal.items.map(draftOf))
@@ -53,7 +53,7 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
     setError('')
     try {
       // One request: removals and changes are applied together or not at all.
-      await updateMealItems(meal.id, slot, items, removed, origin === meal.origin ? undefined : origin)
+      await updateMealItems(meal.id, slot, items, removed, JSON.stringify(origin) === JSON.stringify(meal.origins) ? undefined : origin)
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
