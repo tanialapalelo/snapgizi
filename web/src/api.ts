@@ -115,7 +115,11 @@ export type Meal = Nutrition & {
   items: MealItem[]
 }
 
-export type Today = { date: string; totals: Nutrition; meals: Meal[] }
+/** A saved workout. Hand-typed ones have no MET: their kcal do not follow the minutes. */
+export type Workout = { id: string; name: string; minutes: number; kcal: number; done_at: string; video_id: string | null; hand_typed: boolean }
+
+/** `workouts` and `workouts_kcal` sit beside the meals and are never part of `totals`. */
+export type Today = { date: string; totals: Nutrition; meals: Meal[]; workouts?: Workout[]; workouts_kcal?: number }
 
 export type NewMeal = { id: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number; origin?: Origin | null }
 
@@ -154,7 +158,7 @@ export function thumbnailUrl(mealId: string): string {
 
 export type DayTotals = { date: string; totals: Nutrition; meals: number }
 
-/** Past days that have meals, newest first, with totals. */
+/** Past days that have meals or workouts, newest first, with totals. A workouts-only day has meals: 0 and zero totals. */
 export async function getHistory(signal?: AbortSignal): Promise<DayTotals[]> {
   return ((await (await request('/api/history', { signal })).json()) as { days: DayTotals[] }).days
 }
@@ -226,4 +230,38 @@ function putJSON(path: string, body: unknown): Promise<Response> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+/** What an estimate returns; nothing is saved yet. Kcal follow minutes in the app: see `kcalBurned`. */
+export type WorkoutEstimate = {
+  name: string
+  met_tenths: number
+  video_id: string | null
+  had_note: boolean
+  minutes: number | null
+  minutes_from_link: boolean
+  weight_needed: boolean
+  weight_tenths: number | null
+  kcal: number | null
+}
+
+/** One AI call (none for a video logged again without a note); counts toward the daily estimate cap. */
+export async function estimateWorkout(text: string, minutes?: number): Promise<WorkoutEstimate> {
+  return (await (await postJSON('/api/workouts/estimate', { text, ...(minutes !== undefined && { minutes }) })).json()) as WorkoutEstimate
+}
+
+export type NewWorkout = { id: string; name: string; minutes: number; met_tenths?: number; video_id?: string; had_note?: boolean; kcal?: number }
+
+/** Adds to today. Saving the same `id` again is safe. */
+export async function addWorkout(workout: NewWorkout): Promise<Workout> {
+  return (await (await postJSON('/api/workouts', workout)).json()) as Workout
+}
+
+/** Changes name and minutes; a hand-typed workout also takes `kcal`. */
+export async function updateWorkout(id: string, change: { name: string; minutes: number; kcal?: number }): Promise<Workout> {
+  return (await (await putJSON(`/api/workouts/${id}`, change)).json()) as Workout
+}
+
+export async function deleteWorkout(id: string): Promise<void> {
+  await request(`/api/workouts/${id}`, { method: 'DELETE' })
 }

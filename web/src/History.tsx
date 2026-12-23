@@ -6,6 +6,7 @@ import { filters, rangeFor, summarize, type HistoryFilter } from './historyView'
 import { MealRow } from './MealRow'
 import { formatAmount } from './nutrients'
 import { SlotSections } from './SlotSections'
+import { Workouts } from './Workouts'
 
 type Props = {
   timezone: string
@@ -78,6 +79,20 @@ export function History({ timezone, targets, openDate, onBack, onEditing }: Prop
       <ul className="day-list">
         {summary.days.map((d) => {
           const over = d.totals.kcal > targets.kcal
+          if (d.meals === 0) {
+            // only workouts that day: listed, but no ring and not in the average
+            return (
+              <li key={d.date}>
+                <button type="button" className="day-row" aria-label={formatDate(d.date)} onClick={() => setOpen(d.date)}>
+                  <DayRing eaten={0} target={targets.kcal} label={dayNumber(d.date)} size="large" />
+                  <span className="day-main">
+                    <span className="day-weekday">{weekdayName(d.date)}</span>
+                    <span className="day-meals">no meals logged</span>
+                  </span>
+                </button>
+              </li>
+            )
+          }
           return (
             <li key={d.date}>
               <button type="button" className="day-row" aria-label={formatDate(d.date)} onClick={() => setOpen(d.date)}>
@@ -108,11 +123,12 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
   // while a delete is being confirmed the nav is hidden, so it cannot cover the buttons
   const [confirming, setConfirming] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState('')
+  const [workoutBusy, setWorkoutBusy] = useState(false)
 
   useEffect(() => {
-    onEditing?.(editing !== null || confirming !== null)
+    onEditing?.(editing !== null || confirming !== null || workoutBusy)
     return () => onEditing?.(false)
-  }, [editing, confirming, onEditing])
+  }, [editing, confirming, workoutBusy, onEditing])
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
@@ -144,7 +160,11 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
           ← History
         </button>
         <h1>{formatDate(date)}</h1>
-        {day && <p className="eyebrow">{day.totals.kcal} kcal · {day.totals.protein_g} g protein</p>}
+        {day && (
+          <p className="eyebrow">
+            {day.meals.length === 0 ? 'no meals logged' : `${day.totals.kcal} kcal · ${day.totals.protein_g} g protein`}
+          </p>
+        )}
       </header>
       {failed && (
         <p role="alert" className="alert">
@@ -175,6 +195,9 @@ function DayView({ date, timezone, onBack, onEditing }: { date: string; timezone
           />
         )}
       />
+      {day && (
+        <Workouts workouts={day.workouts ?? []} totalKcal={day.workouts_kcal ?? 0} canAdd={false} onChanged={() => setVersion((v) => v + 1)} onBusy={setWorkoutBusy} />
+      )}
     </main>
   )
 }

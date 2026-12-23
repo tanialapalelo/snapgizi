@@ -14,6 +14,7 @@ import { WeightChip } from './WeightChip'
 import { MealRow } from './MealRow'
 import { SlotSections } from './SlotSections'
 import { WeekStrip } from './WeekStrip'
+import { Workouts } from './Workouts'
 import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
@@ -89,6 +90,8 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [editingMeal, setEditingMeal] = useState(false)
   // a meal on Today being edited in place, by id
   const [editingId, setEditingId] = useState<string | null>(null)
+  // a workout form or confirm is open: the nav hides so it cannot cover the buttons
+  const [workoutBusy, setWorkoutBusy] = useState(false)
   // Bumped when History is left: only then can the past days have changed.
   const [pastVersion, setPastVersion] = useState(0)
 
@@ -251,6 +254,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
                 />
               )}
             />
+            <Workouts workouts={day?.workouts ?? []} totalKcal={day?.workouts_kcal ?? 0} canAdd={day !== null} onChanged={reload} onBusy={setWorkoutBusy} />
           </section>
         </div>
         <footer className="account">
@@ -262,7 +266,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           </button>
         </footer>
       </main>
-      {!adding && editingId === null && <Nav current={current} onGo={go} />}
+      {!adding && editingId === null && !workoutBusy && <Nav current={current} onGo={go} />}
     </>
   )
 }
