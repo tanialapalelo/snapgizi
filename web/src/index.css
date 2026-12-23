@@ -1622,6 +1622,20 @@ body:has(.nav) .shell {
     max-width: calc(var(--column-wide) + 2 * var(--space-5));
   }
 
+  /* Every page beside the rail starts at the same left edge. */
+  body:has(.nav) .shell {
+    margin-left: 0;
+    margin-right: auto;
+  }
+
+  body:has(.nav) .week-strip {
+    margin-left: 0;
+  }
+
+  body:has(.nav) .day-list {
+    max-width: 720px;
+  }
+
   .today-grid {
     display: grid;
     grid-template-columns: var(--column-side) minmax(0, 1fr);
