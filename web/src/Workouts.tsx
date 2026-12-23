@@ -8,6 +8,11 @@ import { parseAmount } from './nutrients'
 import { kcalBurned, parseMinutes } from './workoutMath'
 
 const maxText = 200
+
+// Workout and Details travel as one text: a link stays recognisable, the details after it act as the note.
+function joinText(workout: string, details: string): string {
+  return [workout.trim(), details.trim()].filter(Boolean).join(' ')
+}
 const badMinutes = 'Minutes: a whole number from 1 to 600'
 const offline = 'The server is not reachable'
 
@@ -87,7 +92,8 @@ function AddWorkout({ onSaved, onCancel }: { onSaved: () => void; onCancel: () =
   // made once per form: a retry after a failed save cannot add a second workout
   const [id] = useState(() => crypto.randomUUID())
   const [stage, setStage] = useState<Stage>({ kind: 'ask' })
-  const [text, setText] = useState('')
+  const [workout, setWorkout] = useState('')
+  const [details, setDetails] = useState('')
   const [minutes, setMinutes] = useState('')
   const [fromLink, setFromLink] = useState(false)
   const [name, setName] = useState('')
@@ -110,13 +116,18 @@ function AddWorkout({ onSaved, onCancel }: { onSaved: () => void; onCancel: () =
       setError(badMinutes)
       return
     }
-    if (text.trim() === '') {
+    const text = joinText(workout, details)
+    if (workout.trim() === '') {
       setError('Say what you did, or paste a link')
+      return
+    }
+    if (text.length > maxText) {
+      setError(`Workout and details together: up to ${maxText} characters`)
       return
     }
     setBusy(true)
     try {
-      const est = await estimateWorkout(text.trim(), given)
+      const est = await estimateWorkout(text, given)
       setName(est.name)
       if (est.minutes !== null) setMinutes(String(est.minutes))
       setFromLink(est.minutes_from_link)
@@ -190,24 +201,28 @@ function AddWorkout({ onSaved, onCancel }: { onSaved: () => void; onCancel: () =
     return (
       <form className="form card" onSubmit={(e) => void estimate(e)}>
         <label className="field">
-          Paste a YouTube link or say what you did
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={maxText} autoComplete="off" />
+          Workout
+          <input value={workout} onChange={(e) => setWorkout(e.target.value)} maxLength={maxText} placeholder="swimming, or a YouTube link" autoComplete="off" />
         </label>
-        <p className="note">A link, your own words, or both: “https://youtu.be/… low impact, skipped the jumps”. Up to {maxText} characters.</p>
         <label className="field">
           Minutes (optional with a link that has a start time)
           <input inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} autoComplete="off" />
         </label>
+        <label className="field">
+          Details (optional)
+          <input value={details} onChange={(e) => setDetails(e.target.value)} maxLength={maxText} placeholder="freestyle, easy pace" autoComplete="off" />
+        </label>
+        <p className="note">Workout and details together: up to {maxText} characters.</p>
         {error && (
           <p role="alert" className="alert">
             {error}
           </p>
         )}
         <button type="submit" className="button-primary" disabled={busy}>
-          Estimate
+          Estimate calories with AI
         </button>
         <button type="button" className="button-text" disabled={busy} onClick={() => setStage({ kind: 'hand' })}>
-          Type it in by hand
+          Type kcal myself
         </button>
         <button type="button" className="button-text" onClick={onCancel}>
           Cancel
@@ -259,6 +274,11 @@ function AddWorkout({ onSaved, onCancel }: { onSaved: () => void; onCancel: () =
       <button type="submit" className="button-primary" disabled={busy || needWeight}>
         Save workout
       </button>
+      {hand && (
+        <button type="button" className="button-text" disabled={busy} onClick={() => { setError(''); setStage({ kind: 'ask' }) }}>
+          Use AI instead
+        </button>
+      )}
       <button type="button" className="button-text" onClick={onCancel}>
         Cancel
       </button>
