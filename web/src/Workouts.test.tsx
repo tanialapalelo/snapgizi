@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Workouts } from './Workouts'
-import { kcalBurned, parseMinutes } from './workouts'
+import { kcalBurned, parseMinutes } from './workoutMath'
 
 type Reply = { status: number; body?: unknown }
 
