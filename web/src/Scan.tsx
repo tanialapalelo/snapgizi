@@ -12,6 +12,12 @@ type Props = { onSaved: () => void; onCancel: () => void; today?: { eaten: numbe
 const MAX_PHOTOS = 3
 const NOTE_MAX = 200
 
+// Phones keep their own camera app; only a mouse-driven device gets the live view.
+function canUseWebcam(): boolean {
+  if (typeof window.matchMedia !== 'function' || !navigator.mediaDevices?.getUserMedia) return false
+  return !window.matchMedia('(pointer: coarse)').matches
+}
+
 type Photo = { blob: Blob; url: string }
 
 type Stage =
@@ -31,6 +37,8 @@ export function Scan({ onSaved, onCancel, today }: Props) {
   const [note, setNote] = useState('')
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
+  const [live, setLive] = useState<MediaStream | null>(null)
+  const video = useRef<HTMLVideoElement>(null)
   const urls = useRef<string[]>([])
   const noteBox = useRef<HTMLTextAreaElement>(null)
 
@@ -40,6 +48,17 @@ export function Scan({ onSaved, onCancel, today }: Props) {
     return () => held.forEach((u) => URL.revokeObjectURL(u))
   }, [])
 
+  // Frames stay in memory; the camera is released when the stream is dropped or the screen closes.
+  useEffect(() => {
+    if (!live) return
+    const el = video.current
+    if (el) {
+      el.srcObject = live
+      void el.play().catch(() => undefined)
+    }
+    return () => live.getTracks().forEach((t) => t.stop())
+  }, [live])
+
   // Grow with the text so the whole note stays visible.
   useEffect(() => {
     const box = noteBox.current
@@ -48,9 +67,47 @@ export function Scan({ onSaved, onCancel, today }: Props) {
     box.style.height = `${box.scrollHeight}px`
   }, [note, photos.length])
 
-  async function picked(e: ChangeEvent<HTMLInputElement>) {
+  async function takePhoto() {
+    if (!canUseWebcam()) {
+      camera.current?.click()
+      return
+    }
+    setError('')
+    try {
+      setLive(await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }))
+    } catch {
+      setError('Camera not available. Choose a photo from your gallery instead')
+    }
+  }
+
+  async function capture() {
+    const el = video.current
+    if (!el) return
+    const canvas = document.createElement('canvas')
+    canvas.width = el.videoWidth || 1280
+    canvas.height = el.videoHeight || 720
+    const ctx = canvas.getContext('2d')
+    setLive(null)
+    if (!ctx) {
+      setError('That photo could not be read. Try another one')
+      return
+    }
+    ctx.drawImage(el, 0, 0, canvas.width, canvas.height)
+    const frame = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+    if (!frame) {
+      setError('That photo could not be read. Try another one')
+      return
+    }
+    await addFiles([frame])
+  }
+
+  function picked(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
+    return addFiles(files)
+  }
+
+  async function addFiles(files: Blob[]) {
     setError('')
     const room = MAX_PHOTOS - photos.length
     if (files.length > room) setError('A meal can have 3 photos at most')
@@ -125,7 +182,8 @@ export function Scan({ onSaved, onCancel, today }: Props) {
             <span className="corner tr" />
             <span className="corner bl" />
             <span className="corner br" />
-            {photos.length === 0 && <p>Fit the whole plate inside the corners</p>}
+            {live && <video ref={video} className="scan-live" aria-label="Live camera view" autoPlay playsInline muted />}
+            {photos.length === 0 && !live && <p>Fit the whole plate inside the corners</p>}
             <ul className="scan-photos" aria-label="Photos">
               {photos.map((p, i) => (
                 <li key={p.url}>
@@ -139,9 +197,22 @@ export function Scan({ onSaved, onCancel, today }: Props) {
               {error}
             </p>
           )}
-          {photos.length === 0 && (
+          {live && (
             <div className="scan-actions">
-              <button type="button" className="shutter" onClick={() => camera.current?.click()}>
+              <button type="button" className="shutter" onClick={() => void capture()}>
+                <span className="shutter-disc">
+                  <Camera size={32} strokeWidth={2} aria-hidden="true" />
+                </span>
+                Capture
+              </button>
+              <button type="button" className="scan-secondary" onClick={() => setLive(null)}>
+                Cancel
+              </button>
+            </div>
+          )}
+          {photos.length === 0 && !live && (
+            <div className="scan-actions">
+              <button type="button" className="shutter" onClick={() => void takePhoto()}>
                 <span className="shutter-disc">
                   <Camera size={32} strokeWidth={2} aria-hidden="true" />
                 </span>
@@ -153,11 +224,11 @@ export function Scan({ onSaved, onCancel, today }: Props) {
               </button>
             </div>
           )}
-          {photos.length > 0 && (
+          {photos.length > 0 && !live && (
             <>
               {photos.length < MAX_PHOTOS ? (
                 <div className="scan-actions scan-actions-row">
-                  <button type="button" className="scan-secondary" onClick={() => camera.current?.click()}>
+                  <button type="button" className="scan-secondary" onClick={() => void takePhoto()}>
                     <Camera size={18} strokeWidth={2} aria-hidden="true" />
                     Add photo
                   </button>

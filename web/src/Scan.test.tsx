@@ -107,6 +107,75 @@ describe('Scan', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByText('estimate')).toBeInTheDocument()
   })
+  describe('the computer webcam', () => {
+    const stopped = vi.fn()
+    const track = { stop: stopped }
+    const stream = { getTracks: () => [track] }
+
+    function setPointer(coarse: boolean) {
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('pointer: coarse') ? coarse : query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia
+    }
+    function fakeCamera(getUserMedia: () => Promise<unknown>) {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: vi.fn(getUserMedia) } })
+      HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve())
+      HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never
+      HTMLCanvasElement.prototype.toBlob = ((cb: BlobCallback) => cb(new Blob(['frame'], { type: 'image/jpeg' }))) as never
+    }
+    const originalMatchMedia = window.matchMedia
+    beforeEach(() => stopped.mockClear())
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia
+      // @ts-expect-error restore jsdom, which has no mediaDevices
+      delete navigator.mediaDevices
+    })
+
+    it('shows a live view on a mouse device, and capturing adds a photo and stops the camera', async () => {
+      setPointer(false)
+      fakeCamera(() => Promise.resolve(stream))
+      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
+      expect(await screen.findByLabelText('Live camera view')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Capture' }))
+      expect(await screen.findByRole('img', { name: 'Photo 1' })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Live camera view')).not.toBeInTheDocument()
+      expect(stopped).toHaveBeenCalled()
+    })
+
+    it('stops the camera when leaving Scan', async () => {
+      setPointer(false)
+      fakeCamera(() => Promise.resolve(stream))
+      const { unmount } = render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
+      await screen.findByLabelText('Live camera view')
+      unmount()
+      expect(stopped).toHaveBeenCalled()
+    })
+
+    it('shows a plain message when the camera is refused, and the gallery still works', async () => {
+      setPointer(false)
+      fakeCamera(() => Promise.reject(new Error('denied')))
+      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Camera not available')
+      await userEvent.upload(screen.getByLabelText('Meal photo from gallery'), jpeg('a.jpg'))
+      expect(screen.getByRole('img', { name: 'Photo 1' })).toBeInTheDocument()
+    })
+
+    it('leaves touch devices on the file input', async () => {
+      setPointer(true)
+      fakeCamera(() => Promise.resolve(stream))
+      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+      expect(screen.queryByLabelText('Live camera view')).not.toBeInTheDocument()
+    })
+  })
+
   describe('the "Anything to tell me?" step', () => {
     async function withPhoto() {
       const fetchMock = mockFetch((path) => (path === '/api/scan' ? Response.json(reply) : Response.json({ id: 'x' }, { status: 201 })))

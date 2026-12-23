@@ -53,7 +53,7 @@
 
 ### Stack
 - **Backend:** Go (standard-library HTTP, `pgx` for Postgres, numbered SQL migrations). Layers: handler → service → repository.
-- **Frontend:** Vite + React + TypeScript, built to static files and **embedded in the Go binary** (`embed`); Go serves `/` (the app) and `/api/*`. PWA manifest + service worker so it installs on Android. The camera opens through `<input type="file" accept="image/*" capture="environment">`.
+- **Frontend:** Vite + React + TypeScript, built to static files and **embedded in the Go binary** (`embed`); Go serves `/` (the app) and `/api/*`. PWA manifest + service worker so it installs on Android. On phones the camera opens through `<input type="file" accept="image/*" capture="environment">`; on a computer (a mouse-driven device) "Take photo" shows a live webcam view (`getUserMedia`) with a capture button, and the captured frame goes through the same resize and upload path. Frames stay in memory, and the camera stops after capture and on leaving Scan. With no camera or refused permission a plain message appears and choosing a file still works.
 - **Database:** Postgres 17 in Docker, in its own compose stack with no public port.
 - **Container:** one image for the app, published to GHCR by CI.
 
