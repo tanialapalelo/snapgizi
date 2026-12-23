@@ -1459,6 +1459,12 @@ main.check {
   transition: transform var(--dur-fast) var(--ease);
 }
 
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .chip:active {
   transform: scale(0.97);
 }
@@ -1668,6 +1674,21 @@ body:has(.nav) .shell {
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   color: var(--color-ink-2);
+}
+
+/* On the plum Scan screen: unchosen chips are outlined, the chosen chip and
+   Analyze are solid white with plum text. */
+.scan .chip {
+  color: var(--color-surface);
+  background: none;
+  border-color: var(--color-field);
+}
+
+.scan .chip[aria-pressed='true'],
+.scan .scan-analyze {
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border-color: var(--color-surface);
 }
 
 /* "Anything to tell me?" under the photos on Scan. */
