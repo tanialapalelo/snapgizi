@@ -38,7 +38,7 @@ func handleScan(d Deps) http.HandlerFunc {
 		case errors.Is(err, scan.ErrTooManyPhotos):
 			writeError(w, http.StatusBadRequest, "photo_count", "send 1 to 3 photos")
 		case errors.Is(err, scan.ErrInvalidOrigin):
-			writeError(w, http.StatusBadRequest, "invalid_origin", "origin must be home_cooked, restaurant or packaged")
+			writeError(w, http.StatusBadRequest, "invalid_origin", "origins must be home_cooked, restaurant or packaged")
 		case errors.Is(err, scan.ErrNoteTooLong):
 			writeError(w, http.StatusBadRequest, "note_too_long", "the note must be at most 200 characters")
 		case errors.Is(err, scan.ErrNotJPEG):
@@ -73,7 +73,7 @@ func nonNil[T any](s []T) []T {
 const maxFieldBytes = 1024
 
 // readScanForm reads the "photos" parts of a multipart body into memory, plus
-// the optional "origin" and "note" text fields. A 4th photo is refused here,
+// the optional "origins" (one field per origin, or the old "origin") and "note" text fields. A 4th photo is refused here,
 // before it is read.
 func readScanForm(w http.ResponseWriter, r *http.Request) ([][]byte, scan.Hints, bool) {
 	var hints scan.Hints
@@ -94,7 +94,7 @@ func readScanForm(w http.ResponseWriter, r *http.Request) ([][]byte, scan.Hints,
 			return nil, hints, false
 		}
 		switch part.FormName() {
-		case "origin", "note":
+		case "origin", "origins", "note":
 			b, err := io.ReadAll(io.LimitReader(part, maxFieldBytes+1))
 			if err != nil {
 				writeError(w, http.StatusBadRequest, "bad_request", "the photos could not be read")
@@ -104,8 +104,11 @@ func readScanForm(w http.ResponseWriter, r *http.Request) ([][]byte, scan.Hints,
 				writeError(w, http.StatusBadRequest, "note_too_long", "the note must be at most 200 characters")
 				return nil, hints, false
 			}
-			if part.FormName() == "origin" {
-				hints.Origin = string(b)
+			if name := part.FormName(); name == "origin" || name == "origins" {
+				// One field per origin; "origin" is what an app that has not updated sends.
+				if v := string(b); v != "" {
+					hints.Origins = append(hints.Origins, v)
+				}
 			} else {
 				hints.Note = string(b)
 			}

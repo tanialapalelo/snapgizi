@@ -176,13 +176,14 @@ func TestMeals_RejectsBadInput(t *testing.T) {
 	}
 }
 
-func originOf(t *testing.T, c *client, id string) string {
+// originsOf reads a meal's origins from Today, joined with a comma ("" for none).
+func originsOf(t *testing.T, c *client, id string) string {
 	t.Helper()
 	_, body := c.do("GET", "/api/today", nil)
 	var day struct {
 		Meals []struct {
-			ID     string  `json:"id"`
-			Origin *string `json:"origin"`
+			ID      string   `json:"id"`
+			Origins []string `json:"origins"`
 		} `json:"meals"`
 	}
 	if err := json.Unmarshal([]byte(body), &day); err != nil {
@@ -190,62 +191,85 @@ func originOf(t *testing.T, c *client, id string) string {
 	}
 	for _, m := range day.Meals {
 		if m.ID == id {
-			if m.Origin == nil {
-				return "null"
+			if m.Origins == nil {
+				t.Fatalf("origins is null in %s, want a list", body)
 			}
-			return *m.Origin
+			return strings.Join(m.Origins, ",")
 		}
 	}
 	t.Fatalf("meal %s not in %s", id, body)
 	return ""
 }
 
-func TestMeals_OriginCreateReadEditClear(t *testing.T) {
+func TestMeals_TwoOriginsCreateReadEditClear(t *testing.T) {
+	_, c := loggedIn(t)
+	m := manualMeal(mealA, "Nasi dan burger", "lunch", 300, 12)
+	m["origins"] = []string{"restaurant", "home_cooked", "restaurant"}
+	resp, body := c.do("POST", "/api/meals", m)
+	if resp.StatusCode != http.StatusCreated || !strings.Contains(body, `"origins":["home_cooked","restaurant"]`) {
+		t.Fatalf("add = %d %s, want 201 with both origins, once each", resp.StatusCode, body)
+	}
+	if got := originsOf(t, c, mealA); got != "home_cooked,restaurant" {
+		t.Errorf("origins on Today = %q", got)
+	}
+
+	// Edit without origins keeps them.
+	if resp, body := c.do("PUT", "/api/meals/"+mealA, manualMeal(mealA, "Nasi", "lunch", 320, 12)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("edit = %d %s", resp.StatusCode, body)
+	}
+	if got := originsOf(t, c, mealA); got != "home_cooked,restaurant" {
+		t.Errorf("origins after an edit that left them out = %q", got)
+	}
+	// Edit with a new list changes them.
+	e := manualMeal(mealA, "Nasi", "lunch", 320, 12)
+	e["origins"] = []string{"packaged", "home_cooked"}
+	if resp, body := c.do("PUT", "/api/meals/"+mealA, e); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"origins":["home_cooked","packaged"]`) {
+		t.Fatalf("edit = %d %s", resp.StatusCode, body)
+	}
+	// Edit with null, or an empty list, clears them.
+	for _, cleared := range []any{nil, []string{}} {
+		e["origins"] = []string{"packaged"}
+		c.do("PUT", "/api/meals/"+mealA, e)
+		e["origins"] = cleared
+		if resp, body := c.do("PUT", "/api/meals/"+mealA, e); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"origins":[]`) || !strings.Contains(body, `"origin":null`) {
+			t.Fatalf("clear with %v = %d %s", cleared, resp.StatusCode, body)
+		}
+		if got := originsOf(t, c, mealA); got != "" {
+			t.Errorf("origins after clearing = %q, want none", got)
+		}
+	}
+}
+
+func TestMeals_TheOldSingleOriginStillWorks(t *testing.T) {
 	_, c := loggedIn(t)
 	m := manualMeal(mealA, "Soto", "lunch", 300, 12)
 	m["origin"] = "restaurant"
 	resp, body := c.do("POST", "/api/meals", m)
-	if resp.StatusCode != http.StatusCreated || !strings.Contains(body, `"origin":"restaurant"`) {
-		t.Fatalf("add = %d %s, want 201 with origin", resp.StatusCode, body)
+	if resp.StatusCode != http.StatusCreated || !strings.Contains(body, `"origins":["restaurant"]`) || !strings.Contains(body, `"origin":"restaurant"`) {
+		t.Fatalf("add = %d %s, want 201 with the origin as a list and the old field", resp.StatusCode, body)
 	}
-	if got := originOf(t, c, mealA); got != "restaurant" {
-		t.Errorf("origin on Today = %q", got)
-	}
-
-	// Edit without origin keeps it.
-	if resp, body := c.do("PUT", "/api/meals/"+mealA, manualMeal(mealA, "Soto ayam", "lunch", 320, 12)); resp.StatusCode != http.StatusOK {
+	e := manualMeal(mealA, "Soto", "lunch", 300, 12)
+	e["origin"] = "packaged"
+	if resp, body := c.do("PUT", "/api/meals/"+mealA, e); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"origins":["packaged"]`) {
 		t.Fatalf("edit = %d %s", resp.StatusCode, body)
 	}
-	if got := originOf(t, c, mealA); got != "restaurant" {
-		t.Errorf("origin after an edit that left it out = %q, want restaurant", got)
-	}
-	// Edit with a new value changes it.
-	e := manualMeal(mealA, "Soto ayam", "lunch", 320, 12)
-	e["origin"] = "home_cooked"
-	if resp, body := c.do("PUT", "/api/meals/"+mealA, e); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"origin":"home_cooked"`) {
-		t.Fatalf("edit = %d %s", resp.StatusCode, body)
-	}
-	// Edit with null clears it.
 	e["origin"] = nil
-	if resp, body := c.do("PUT", "/api/meals/"+mealA, e); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"origin":null`) {
+	if resp, body := c.do("PUT", "/api/meals/"+mealA, e); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"origins":[]`) {
 		t.Fatalf("clear = %d %s", resp.StatusCode, body)
-	}
-	if got := originOf(t, c, mealA); got != "null" {
-		t.Errorf("origin after clearing = %q, want null", got)
 	}
 }
 
-func TestMeals_OriginOnScannedMealAndDefaultNull(t *testing.T) {
+func TestMeals_OriginsOnScannedMealAndDefaultNone(t *testing.T) {
 	_, c := loggedIn(t)
 	if resp, body := c.do("POST", "/api/meals", manualMeal(mealA, "Kopi", "snack", 50, 1)); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("add = %d %s", resp.StatusCode, body)
 	}
-	if got := originOf(t, c, mealA); got != "null" {
-		t.Errorf("a meal saved without origin reads %q, want null", got)
+	if got := originsOf(t, c, mealA); got != "" {
+		t.Errorf("a meal saved without origins reads %q, want none", got)
 	}
 	m := scannedMeal(mealB, "")
-	m["origin"] = "packaged"
-	if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != http.StatusCreated || !strings.Contains(body, `"origin":"packaged"`) {
+	m["origins"] = []string{"packaged", "restaurant"}
+	if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != http.StatusCreated || !strings.Contains(body, `"origins":["restaurant","packaged"]`) {
 		t.Fatalf("add scanned = %d %s", resp.StatusCode, body)
 	}
 }
@@ -253,20 +277,25 @@ func TestMeals_OriginOnScannedMealAndDefaultNull(t *testing.T) {
 func TestMeals_RejectsBadOrigin(t *testing.T) {
 	_, c := loggedIn(t)
 	bad := manualMeal(mealA, "Soto", "lunch", 300, 12)
-	bad["origin"] = "street_food"
+	bad["origins"] = []string{"home_cooked", "street_food"}
 	if resp, body := c.do("POST", "/api/meals", bad); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_meal") {
 		t.Errorf("add = %d %s, want 400", resp.StatusCode, body)
 	}
 	scanned := scannedMeal(mealC, "")
-	scanned["origin"] = "street_food"
+	scanned["origins"] = []string{"street_food"}
 	if resp, _ := c.do("POST", "/api/meals", scanned); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("add scanned = %d, want 400", resp.StatusCode)
 	}
 	if resp, body := c.do("POST", "/api/meals", manualMeal(mealA, "Soto", "lunch", 300, 12)); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("add = %d %s", resp.StatusCode, body)
 	}
-	bad["origin"] = "street_food"
+	bad["origins"] = []string{"street_food"}
 	if resp, body := c.do("PUT", "/api/meals/"+mealA, bad); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("edit = %d %s, want 400", resp.StatusCode, body)
+	}
+	bad["origin"] = "street_food" // the old single field is checked too
+	delete(bad, "origins")
+	if resp, body := c.do("PUT", "/api/meals/"+mealA, bad); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("edit with the old field = %d %s, want 400", resp.StatusCode, body)
 	}
 }

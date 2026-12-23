@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/tanialapalelo/snapgizi/internal/meals"
 )
 
 // Limits from spec §5.
@@ -22,7 +24,7 @@ const (
 var (
 	// ErrTooManyPhotos means more than MaxPhotos photos, or none.
 	ErrTooManyPhotos = errors.New("1 to 3 photos per meal")
-	// ErrInvalidOrigin means origin is not one of the three known values.
+	// ErrInvalidOrigin means an origin is not one of the three known values.
 	ErrInvalidOrigin = errors.New("origin must be home_cooked, restaurant or packaged")
 	// ErrNoteTooLong means the note has more than MaxNoteLen characters.
 	ErrNoteTooLong = errors.New("the note must be at most 200 characters")
@@ -59,11 +61,11 @@ func New(db *pgxpool.Pool, ai Analyzer, now func() time.Time) *Service {
 // call still counts: the cap protects the bill, and a retry is a new call.
 func (s *Service) Scan(ctx context.Context, userID int64, timezone string, photos [][]byte, hints Hints) (Outcome, error) {
 	hints.Note = strings.TrimSpace(hints.Note)
-	switch hints.Origin {
-	case "", "home_cooked", "restaurant", "packaged":
-	default:
+	origins, validOrigins := meals.NormalizeOrigins(hints.Origins)
+	if !validOrigins {
 		return Outcome{}, ErrInvalidOrigin
 	}
+	hints.Origins = origins
 	if utf8.RuneCountInString(hints.Note) > MaxNoteLen {
 		return Outcome{}, ErrNoteTooLong
 	}
