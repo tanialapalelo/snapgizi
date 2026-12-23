@@ -37,6 +37,14 @@ describe('summarize', () => {
     expect(s.percent).toBe(70)
   })
 
+  it('lists a day with only workouts but leaves it out of the average', () => {
+    const only = { date: '2026-12-18', meals: 0, totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 } }
+    const s = summarize([...days.slice(0, 2), only], { from: '2026-12-14', to: '2026-12-20' }, 2000)
+    expect(s.days.map((d) => d.date)).toEqual(['2026-12-20', '2026-12-19', '2026-12-18'])
+    expect(s.average).toBe(1400)
+    expect(s.percent).toBe(70)
+  })
+
   it('has no average for a range with no meals', () => {
     expect(summarize(days, { from: '2026-11-01', to: '2026-11-07' }, 2000)).toEqual({ days: [], average: null, percent: null })
   })

@@ -47,6 +47,23 @@ describe('History', () => {
     expect(row).not.toHaveTextContent('over')
   })
 
+  it('lists a workouts-only day as "no meals logged", and opens it to its workouts', async () => {
+    const workout = { id: 'w1', name: 'Swimming', minutes: 30, kcal: 210, done_at: '2026-12-19T01:00:00Z', video_id: null, hand_typed: false }
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', meals: 0, totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 } }] }))
+      return new Response(JSON.stringify({ date: '2026-12-19', totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }, meals: [], workouts: [workout], workouts_kcal: 210 }))
+    }))
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
+    const row = await screen.findByRole('button', { name: 'Saturday 19 December' })
+    expect(row).toHaveTextContent('no meals logged')
+    expect(screen.getByText('No meals this week')).toBeInTheDocument()
+    await user.click(row)
+    expect(await screen.findByText('Swimming · 30 min')).toBeInTheDocument()
+    expect(screen.getByText('about 210 kcal burned')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Add workout' })).not.toBeInTheDocument()
+  })
+
   it('shows the average a day against the target, and filters by period', async () => {
     const days = [
       { date: '2026-12-19', meals: 2, totals: dayBody.totals },

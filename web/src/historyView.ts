@@ -31,7 +31,7 @@ export function rangeFor(filter: HistoryFilter, at: Date, timeZone: string): Dat
 }
 
 export type Summary = {
-  /** the days with meals inside the range, newest first */
+  /** the days inside the range that have meals or workouts, newest first */
   days: DayTotals[]
   /** kcal a day over the days that have meals, null when there are none */
   average: number | null
@@ -41,7 +41,9 @@ export type Summary = {
 
 export function summarize(days: DayTotals[], range: DateRange, targetKcal: number): Summary {
   const inRange = days.filter((d) => d.date >= range.from && d.date <= range.to)
-  if (inRange.length === 0) return { days: [], average: null, percent: null }
-  const average = Math.round(inRange.reduce((sum, d) => sum + d.totals.kcal, 0) / inRange.length)
+  // days with only workouts are listed but are not part of the average
+  const withMeals = inRange.filter((d) => d.meals > 0)
+  if (withMeals.length === 0) return { days: inRange, average: null, percent: null }
+  const average = Math.round(withMeals.reduce((sum, d) => sum + d.totals.kcal, 0) / withMeals.length)
   return { days: inRange, average, percent: targetKcal > 0 ? Math.round((average / targetKcal) * 100) : null }
 }

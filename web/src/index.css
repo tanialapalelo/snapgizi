@@ -1727,3 +1727,38 @@ body:has(.nav) .shell {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+
+/* Workouts: a quiet section under the meals. Rows are full tap targets; nothing here is red. */
+.workouts {
+  margin-top: var(--space-6);
+}
+
+.workouts-total {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.workout-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.workout-name {
+  overflow-wrap: anywhere;
+}
+
+.workout-estimate {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
