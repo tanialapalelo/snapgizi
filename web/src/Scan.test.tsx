@@ -223,6 +223,19 @@ describe('Scan', () => {
       expect(sentForm(fetchMock).has('note')).toBe(false)
     })
 
+    it('shows a decorative check mark on the chosen chip only', async () => {
+      await withPhoto()
+      const chosen = screen.getByRole('button', { name: 'Home-cooked' })
+      const other = screen.getByRole('button', { name: 'Packaged' })
+      expect(chosen.querySelector('svg')).toBeNull()
+      await userEvent.click(chosen)
+      const mark = chosen.querySelector('svg')
+      expect(mark).not.toBeNull()
+      expect(mark).toHaveAttribute('aria-hidden', 'true')
+      expect(chosen).toHaveAttribute('aria-pressed', 'true')
+      expect(other.querySelector('svg')).toBeNull()
+    })
+
     it('tapping the chosen chip again clears it', async () => {
       const fetchMock = await withPhoto()
       const chip = screen.getByRole('button', { name: 'Home-cooked' })

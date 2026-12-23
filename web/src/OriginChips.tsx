@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import type { Origin } from './api'
 import { origins } from './meals'
 
@@ -10,6 +11,7 @@ export function OriginChips({ value, onChange, bare }: Props) {
     <div className="chips">
       {origins.map((o) => (
         <button key={o.origin} type="button" className="chip" aria-pressed={value === o.origin} onClick={() => onChange(value === o.origin ? null : o.origin)}>
+          {value === o.origin && <Check size={16} strokeWidth={2.5} aria-hidden="true" />}
           {o.label}
         </button>
       ))}

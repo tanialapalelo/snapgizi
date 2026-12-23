@@ -260,7 +260,7 @@ export function Scan({ onSaved, onCancel, today }: Props) {
                   </small>
                 )}
               </fieldset>
-              <button type="button" className="button-primary" onClick={() => void analyze()}>
+              <button type="button" className="button-primary scan-analyze" onClick={() => void analyze()}>
                 Analyze
               </button>
               <button type="button" className="button-text" onClick={() => void analyze(true)}>
