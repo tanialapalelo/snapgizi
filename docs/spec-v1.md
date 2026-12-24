@@ -211,5 +211,9 @@ No charts. Visual style: calm and exact, mobile-first, as `docs/design.md` descr
 - **Look only:** no screen gains or loses a feature.
 - **Login photo:** a real meal photo replaces the drawn plate: the maintainer's own, or a CC0 / public domain photo of a meal.
 
+## 7f. Decisions on visitor analytics (2026-12-24)
+- **Umami**, self-hosted by the maintainer at `stats.madebytl.com`, counts visits: page, referrer, country, device and browser. It loads only on the live domain.
+- **It never receives** anything a user typed, meals, photos, weight or email, and never the query or `#fragment` of an address. No custom events, session replays or heatmaps without a new decision.
+
 ## 8. Left to the builder
 Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, CSS approach, loopback port number (must not clash with other services on the server), workflow file structure, how the fix-round count is tracked, the PWA icon.
