@@ -65,7 +65,7 @@ Direction (proposed; **the maintainer approves mockups of Today, Scan and login 
 - Shown at `/` when signed out: name, one plain sentence, a real screenshot of a scan (made-up data), three steps (snap, answer up to 2 taps, saved), the privacy line "full photos are never stored", request form, "Log in".
 - A signed-in user goes straight to Today, as now.
 - Title, description and a preview image in the served HTML, so shared links show a card.
-- A privacy page: what is stored, that photos and typed text go to Anthropic's Claude API, that the maintainer sees usage numbers, how to ask for deletion (contact address chosen by the maintainer).
+- A privacy page: what is stored, that photos and typed text go to Anthropic's Claude API, that the maintainer sees usage numbers, that visits are counted with their own Umami, how to ask for deletion (contact address chosen by the maintainer).
 - English, like the app (proposed).
 
 ## Stage 4: analytics and meal sharing
