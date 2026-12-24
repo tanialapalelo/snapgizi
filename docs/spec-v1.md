@@ -132,7 +132,7 @@ Workouts                      about 340 kcal burned
 4. **Check meal:** items with numbers, one small chip per origin when set, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
 5. **History:** list of past days with totals; tap a day to see its meals; edit or delete a meal or item.
 6. **Settings:** targets (edit, or re-run the suggestion), timezone, log out.
-No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a centred column). Over-target is shown neutrally, never in red.
+No charts. Visual style: calm and exact, mobile-first, as `docs/design.md` describes; from 960px a side bar and two columns on Today, centred. Over-target is shown neutrally, never in red.
 
 ### Testing (seams)
 - **Backend:** tests through the HTTP API (handler level) against **real Postgres** in Docker. Only the Claude client and the YouTube title lookup are faked, using **recorded real responses** as fixtures; the maintainer records and approves the Claude ones. Table-driven tests for the target calculation and the adjustment math.
@@ -203,6 +203,13 @@ No charts. Visual style: clean, calm, mobile-first; desktop widths still work (a
 - **Show, don't add:** burned kcal are shown but never change "kcal left". The target already includes an activity level, so adding workouts could count them twice, and the estimate is rough.
 - **A link can carry a note:** a title alone can be vague ("Day 3"), and only you know how hard you went. Reading subtitles was considered and not picked: fetching them from a server is unreliable and against YouTube's terms. The YouTube Data API (description and length) can be added later.
 - **The AI reads words or a video title** (not a fixed activity list, not the YouTube Data API): it handles any activity with no Google key. The length of a whole video is typed.
+
+## 7e. Decisions on the new look (2026-12-24)
+
+- **Why:** the maintainer wants to post Snapgizi, and the "Soft candy" look read as AI-made. Direction and order: `docs/superpowers/specs/2026-12-24-publish-invites-design.md`.
+- **Approved from mockups** of Today, Scan and login. Calories are shown as a number and a bar, not a ring.
+- **Look only:** no screen gains or loses a feature.
+- **Login photo:** a real meal photo taken by the maintainer replaces the drawn plate.
 
 ## 8. Left to the builder
 Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, CSS approach, loopback port number (must not clash with other services on the server), workflow file structure, how the fix-round count is tracked, the PWA icon.
