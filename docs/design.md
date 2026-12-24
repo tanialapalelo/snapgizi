@@ -79,7 +79,7 @@ Weights: `--weight-regular` 400 for text, `--weight-medium` 500 for names and la
 | `--bar-height` / `--bar-height-hero` | 4 / 8 | macro bars / the kcal bar |
 | `--tap` / `--tap-primary` | 44 / 48 | smallest tappable thing / primary button |
 | `--column` | 440 | the app column on phones |
-| `--column-wide` | 1080 | side bar and body together from 960px up |
+| `--column-wide` | 1080 | the side bar plus the widest body, from 960px up |
 | `--rail` | 200 | the side bar |
 | `--column-side` | 400 | Today's left column on wide screens |
 | `--icon` / `--icon-sm` | 20 / 16 | nav icons / inline icons |
@@ -118,7 +118,7 @@ Reduced motion turns all of it off and shows the final state. No looping, pulsin
 
 - **Nav, phones:** a white bar fixed to the bottom edge with a hairline on top. Five places: Today, History, **Scan** in the middle, Manual, Settings; icon over label. The current place is accent. Scan is an accent block with white icon and label, `--radius-lg`, inside the bar (it does not rise above it). Hidden on Scan, Check meal, Add meal and Edit screens.
 - **Nav, 960px and up:** a `--rail` wide white side bar with the mark, then the places as icon beside label; the current one on `--color-selected`. Scan is not in the side bar: it is a **Scan a meal** button at the top right of the page. The side bar stays while adding or editing a meal or workout. Scan and Check meal have no side bar. From 600px to 960px the phone layout stays, centred at `--column`.
-- **Body, 960px and up:** side bar and body are centred together up to `--column-wide`. Today is two columns: week strip and day summary at `--column-side`, the diary beside them. History's day rows are at most 720px wide. Forms keep one column of `--column`.
+- **Body, 960px and up:** the side bar sits on the left edge of the window; the body is centred in the space beside it, at most `--column-wide` less `--rail` wide. Today is two columns: week strip and day summary at `--column-side`, the diary beside them. History's day rows are at most 720px wide. Forms keep one column of `--column`.
 - **Today:** mark and date, week strip, day summary, the four slots, workouts.
 - **History:** title, filter chips (chosen = accent), one panel with the average, one row per day: weekday and date, "N meals", kcal "of N kcal" and a thin accent bar. No mini rings.
 - **Login and sign up:** a real meal photo with four white viewfinder corners, the mark, the headline "Snap your plate, see the calories", the line "Calories and protein for Indonesian food, from one photo", the fields and the button. The photo is the maintainer's own, or a CC0 / public domain photo of a meal with its source page recorded next to it, stored in the repo with no EXIF or GPS data.
@@ -136,7 +136,7 @@ Do:
 - Separate with space and hairlines. The only shadow is the one that lifts the Check meal sheet.
 - Edit and Delete sit apart (at least `--space-2`), each at least `--tap`; Delete asks first.
 - Give every tappable thing at least `--tap` height, a real `<button>` or `<label>`, and the visible focus ring.
-- Check every screen at 390px (no sideways scroll) and 1440px (content centred).
+- Check every screen at 390px (no sideways scroll) and 1440px (side bar on the left edge, content centred beside it).
 
 Don't:
 - No red, warning icons or "you failed" for over target.
