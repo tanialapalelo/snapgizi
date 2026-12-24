@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, logIn, signUp, type User } from './api'
-import { PlateArt } from './PlateArt'
+import loginMeal from './login-meal.jpg'
+import { Mark } from './Nav'
 
 type Props = { onDone: (user: User) => void }
 
@@ -28,15 +29,17 @@ export function AuthForm({ onDone }: Props) {
   return (
     <main className="shell shell-tall">
       <div className="welcome">
-        <div className="welcome-plate">
-          <PlateArt />
+        <div className="welcome-photo">
+          <img src={loginMeal} alt="" />
+          <span className="corner tl" />
+          <span className="corner tr" />
+          <span className="corner bl" />
+          <span className="corner br" />
         </div>
-        <h1>Snapgizi</h1>
-        <p className="lede">
-          {isLogin
-            ? 'Calories, protein, carbs and fat from a photo of your plate'
-            : 'Sign-up is by invite. Use the email that was invited.'}
-        </p>
+        <Mark />
+        <h1>Snap your plate, see the calories</h1>
+        <p className="lede">Calories and protein for Indonesian food, from one photo</p>
+        {!isLogin && <p className="lede">Sign-up is by invite. Use the email that was invited.</p>}
       </div>
       <form onSubmit={submit} className="form">
         <label className="field">
