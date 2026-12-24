@@ -1,5 +1,5 @@
 /*
- * Snapgizi design tokens. Direction "Soft candy, Lilac ring": see docs/design.md.
+ * Snapgizi design tokens. Direction "Calm and exact": see docs/design.md.
  * Component rules use these custom properties: no raw colours, spacing, type
  * sizes or radii (1 to 3px details are the exception). Add a token here
  * before you need a new value.
@@ -7,26 +7,30 @@
 :root {
   /* Colour: lilac and pink pastels, plum ink. Text on any of these surfaces
      meets WCAG AA (4.5:1); the nutrient tones are fills, never text. */
-  --color-bg: #fbf7f2; /* page */
+  --color-bg: #faf9f7; /* page */
   --color-surface: #ffffff; /* cards, inputs, the ring's centre */
   --color-chip: #f6ecfd; /* soft pills: left/over, step, empty states */
-  --color-track: #f0e6f8; /* empty part of rings and bars */
-  --color-ink: #33184a; /* primary text */
-  --color-ink-2: #5a4470; /* secondary text */
-  --color-muted: #6f5c82; /* meta, captions, "why" lines */
-  --color-hairline: #eee3f7; /* dividers, card edges */
-  --color-field: #9c84b6; /* input borders (3.3:1 against white) */
-  --color-primary: #33184a; /* primary buttons and the Scan button: flat plum */
+  --color-track: #ece9ef; /* empty part of rings and bars */
+  --color-ink: #1f1a24; /* primary text */
+  --color-ink-2: #575160; /* secondary text */
+  --color-muted: #726c79; /* meta, captions, "why" lines */
+  --color-hairline: #e8e5eb; /* dividers, card edges */
+  --color-field: #8f8899; /* input borders (3.3:1 against white) */
+  --color-primary: #43245f; /* primary buttons and the Scan button: flat plum */
   --color-on-primary: #ffffff;
-  --color-focus: #9b5de5;
+  --color-selected: #f1edf5; /* the current place in the side bar, the text thumbnail */
+  --color-focus: #43245f;
+  --color-scan-bg: #151317; /* the Scan screen */
+  --color-scan-line: #77717f; /* chip and button edges on Scan */
+  --color-scan-muted: #aaa4b2; /* hints on Scan */
   --color-error: #9c2f55; /* form errors only, never for over target */
   --color-error-bg: #fde4ee;
 
   /* The four nutrients. Candy tones, none of them red. */
   --color-kcal: #9b5de5; /* lilac */
-  --color-protein: #ec6aa8; /* pink */
-  --color-carbs: #f0ae3c; /* butter */
-  --color-fat: #46b89a; /* mint */
+  --color-protein: #c2477f; /* pink */
+  --color-carbs: #b97d0e; /* butter */
+  --color-fat: #2b8670; /* mint */
   --color-protein-bg: #fde6f1; /* macro card tints */
   --color-carbs-bg: #fff0d2;
   --color-fat-bg: #dff4ec;
@@ -54,45 +58,48 @@
   --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --text-2xs: 11px; /* nav labels */
   --text-xs: 12px; /* card labels, meta */
-  --text-sm: 14px; /* secondary text, field labels */
-  --text-md: 16px; /* body, inputs (16 stops phones zooming in) */
+  --text-sm: 13px; /* secondary text, field labels */
+  --text-md: 15px; /* body */
+  --text-input: 16px; /* inputs (16 stops phones zooming in) */
   --text-lg: 20px; /* card figures, editable targets */
-  --text-xl: 28px; /* page titles */
-  --text-hero: 52px; /* the number in the ring, once per screen */
+  --text-xl: 24px; /* page titles */
+  --text-hero: 44px; /* the number in the ring, once per screen */
   --leading-tight: 1.1;
   --leading-body: 1.5;
   --weight-regular: 400;
-  --weight-bold: 700; /* labels, buttons, links */
-  --weight-heavy: 800; /* titles and figures */
+  --weight-medium: 500; /* names and labels */
+  --weight-bold: 600; /* labels, buttons, links */
+  --weight-heavy: 600; /* titles and figures */
 
   /* Shape: soft and big. */
-  --radius-sm: 10px; /* small pills inside cards */
-  --radius-md: 18px; /* inputs, alerts */
-  --radius-lg: 24px; /* cards */
-  --radius-xl: 32px; /* photos, big illustrations */
+  --radius-sm: 8px; /* small pills inside cards */
+  --radius-md: 10px; /* inputs, alerts */
+  --radius-lg: 12px; /* cards */
+  --radius-xl: 16px; /* photos, big illustrations */
   --radius-round: 999px; /* buttons, chips, rings, bars */
   --ring-size: 96px; /* the small ring in the hero card */
   --ring-stroke: 22px;
-  --bar-height: 8px;
+  --bar-height: 4px; /* macro bars */
+  --bar-height-hero: 8px; /* the kcal bar */
 
   /* Size. */
   --tap: 44px; /* the smallest anything tappable gets */
-  --tap-primary: 52px;
+  --tap-primary: 48px;
   --column: 440px; /* the app column on phones; the page body on tablets */
   --column-wide: 1080px; /* the page body from 960px up, beside the rail */
-  --icon: 24px; /* nav and slot icons (line, 2px stroke) */
-  --icon-sm: 18px; /* icons inside small round chips */
+  --icon: 20px; /* nav and slot icons (line, 2px stroke) */
+  --icon-sm: 16px; /* icons inside small round chips */
   --chip-icon: 32px; /* the round chip behind a nutrient or slot icon */
   --nav-height: 64px; /* the floating nav pill */
   --nav-scan: 62px; /* the round Scan button, rising above the pill */
   --nav-rise: 28px; /* how far the Scan button rises above the pill */
-  --column-side: 420px; /* Today's left column on wide screens */
+  --column-side: 400px; /* Today's left column on wide screens */
   --sheet-max-height: 68dvh; /* the Check meal sheet; the photo shows above it */
   --photo-height: 55dvh; /* the Check meal photo; the sheet slides over its lower part */
   --thumb-large: 400px; /* the thumbnail dialog's image width */
   --dialog-max-height: 70dvh; /* the thumbnail dialog's image height */
-  --rail: 96px; /* the nav as a left rail from 960px up */
-  --thumb: 56px; /* the round meal thumbnail in a meal row */
+  --rail: 200px; /* the nav as a left rail from 960px up */
+  --thumb: 48px; /* the round meal thumbnail in a meal row */
   --thumb-crop: 160px; /* the square window for moving and zooming the thumbnail on Check meal */
   --week-ring: 36px; /* a day's mini ring in the week strip */
   --day-ring: 48px; /* a day's mini ring in History */
@@ -240,7 +247,7 @@ h1 {
   display: grid;
   gap: var(--space-2);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
 }
 
 .field-row {
@@ -257,12 +264,12 @@ select {
   min-height: var(--tap-primary);
   padding: 0 var(--space-4);
   font: inherit;
-  font-size: var(--text-md);
+  font-size: var(--text-input);
   font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 2px solid var(--color-field);
+  border: 1px solid var(--color-field);
   border-radius: var(--radius-md);
   transition: border-color var(--dur-fast) var(--ease);
 }
@@ -276,7 +283,7 @@ select:hover {
 select {
   appearance: none;
   padding-right: var(--space-10);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2333184a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f1a24' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right var(--space-4) center;
 }
@@ -299,7 +306,7 @@ input[type='number']::-webkit-outer-spin-button {
   background: var(--color-error-bg);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
 }
 
 /* ---------- Buttons ---------- */
@@ -310,16 +317,16 @@ button {
   cursor: pointer;
 }
 
-/* The primary button: flat plum, white text, shrinks a little when pressed. */
+/* The primary button: flat accent, white text, shrinks a little when pressed. */
 .button-primary {
   width: 100%;
   min-height: var(--tap-primary);
   padding: 0 var(--space-6);
-  font-weight: var(--weight-heavy);
+  font-weight: var(--weight-bold);
   color: var(--color-on-primary);
   background: var(--color-primary);
   border: 0;
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-md);
   transition: transform var(--dur-fast) var(--ease);
 }
 
@@ -332,22 +339,19 @@ button {
   opacity: 0.6;
 }
 
-/* A quiet action: underlined ink text. */
+/* A quiet action: accent text, no underline. */
 .button-text {
   min-height: var(--tap);
   padding: 0;
   font-weight: var(--weight-bold);
+  color: var(--color-primary);
   background: none;
   border: 0;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-decoration-color: var(--color-field);
-  text-underline-offset: 4px;
-  transition: text-decoration-color var(--dur-fast) var(--ease);
+  text-decoration: none;
 }
 
-.button-text:hover {
-  text-decoration-color: currentColor;
+.button-text:active {
+  transform: scale(0.97);
 }
 
 .center {
@@ -1421,10 +1425,10 @@ main.check {
 .chip-estimate {
   margin-left: var(--space-2);
   padding: var(--space-1) var(--space-2);
-  background: var(--color-chip);
+  background: var(--color-selected);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
   color: var(--color-ink-2);
   display: inline-block;
   white-space: nowrap; /* a chip never splits; several wrap as whole chips */
@@ -1453,11 +1457,11 @@ main.check {
 .chip {
   min-height: var(--tap);
   padding: 0 var(--space-4);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 2px solid var(--color-field);
-  border-radius: var(--radius-round);
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-md);
   transition: transform var(--dur-fast) var(--ease);
 }
 
@@ -1468,7 +1472,7 @@ main.check {
 }
 
 .chip:active {
-  transform: scale(0.97);
+  transform: scale(0.94);
 }
 
 .chip[aria-pressed='true'] {
@@ -1534,24 +1538,33 @@ h1,
   border-radius: var(--radius-round);
 }
 
-/* ---------- Floating nav, and the left rail from 960px ---------- */
+/* ---------- Nav: a bar fixed to the bottom, a side bar from 960px ---------- */
+
+.mark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+}
 
 .nav {
   position: fixed;
   z-index: 10;
-  left: var(--space-5);
-  right: var(--space-5);
-  bottom: var(--space-4);
-  margin-inline: auto; /* centred on the screen, not on a wider page */
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr var(--nav-scan) 1fr 1fr; /* Scan is exactly in the middle */
-  justify-items: center;
+  grid-template-columns: repeat(5, minmax(0, 1fr)); /* Scan is exactly in the middle */
   align-items: center;
-  max-width: var(--column);
-  height: var(--nav-height);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
   background: var(--color-surface);
-  border-radius: var(--radius-round);
-  box-shadow: 0 0 0 1px var(--color-hairline);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.nav .mark {
+  display: none;
 }
 
 .nav-item {
@@ -1562,73 +1575,105 @@ h1,
   width: 100%;
   min-width: 0;
   min-height: var(--tap);
-  padding: 0;
+  padding: var(--space-1) 0;
   font-size: var(--text-2xs);
-  font-weight: var(--weight-bold);
-  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+  color: var(--color-ink-2);
   background: none;
   border: 0;
-  border-radius: var(--radius-round);
-}
-
-.nav-item[aria-current='page'] svg {
-  color: var(--color-kcal);
-}
-
-.nav-scan {
-  flex: none;
-  width: var(--nav-scan);
-  height: var(--nav-scan);
-  transform: translateY(calc(-1 * var(--nav-rise))); /* rises above the pill */
-  color: var(--color-on-primary);
-  background: var(--color-primary);
+  border-radius: var(--radius-lg);
   transition: transform var(--dur-fast) var(--ease);
 }
 
-.nav-scan:active {
-  transform: translateY(calc(-1 * var(--nav-rise))) scale(0.94);
+.nav-item:active {
+  transform: scale(0.94);
+}
+
+.nav-item[aria-current='page'] {
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+}
+
+/* Scan: an accent block inside the bar, not rising above it. */
+.nav-scan,
+.nav-scan[aria-current='page'] {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+.nav-scan:focus-visible {
+  outline-color: var(--color-focus);
+  outline-offset: 2px;
+}
+
+.scan-cta {
+  display: none;
 }
 
 /* Room so the nav never covers the content. */
 body:has(.nav) .shell {
-  padding-bottom: calc(var(--nav-height) + var(--space-4) + var(--space-10));
+  padding-bottom: calc(var(--tap) + var(--space-4) + var(--space-16));
 }
 
 @media (min-width: 960px) {
   body:has(.nav) {
-    padding-left: calc(var(--rail) + 2 * var(--space-5));
+    padding-left: calc(var(--rail) + var(--space-5));
   }
 
   .nav {
-    top: var(--space-5);
-    left: var(--space-5);
+    top: 0;
     right: auto;
-    bottom: auto;
-    margin-inline: 0;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    gap: var(--space-2);
+    gap: var(--space-1);
     width: var(--rail);
-    height: auto;
-    padding: var(--space-4) var(--space-2);
-    border-radius: var(--radius-xl);
+    padding: var(--space-6) var(--space-3);
+    border-top: 0;
+    border-right: 1px solid var(--color-hairline);
+  }
+
+  .nav .mark {
+    display: flex;
+    margin-bottom: var(--space-6);
+    padding: 0 var(--space-3);
   }
 
   .nav-item {
     flex: none;
-    width: 100%;
-    min-height: var(--nav-height);
+    grid-auto-flow: column;
+    justify-content: start;
+    justify-items: start;
+    gap: var(--space-3);
+    min-height: var(--tap);
+    padding: 0 var(--space-3);
+    font-size: var(--text-md);
   }
 
-  .nav-scan {
-    order: -1;
-    transform: none;
-    margin-bottom: var(--space-2);
+  .nav-item[aria-current='page'] {
+    background: var(--color-selected);
   }
 
-  .nav-scan:active {
-    transform: scale(0.94);
+  .scan-cta {
+    position: fixed;
+    z-index: 9;
+    top: var(--space-6);
+    right: var(--space-6);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap-primary);
+    padding: 0 var(--space-5);
+    font-weight: var(--weight-bold);
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    border: 0;
+    border-radius: var(--radius-md);
+    transition: transform var(--dur-fast) var(--ease);
+  }
+
+  .scan-cta:active {
+    transform: scale(0.97);
   }
 
   body:has(.nav) .shell {
@@ -1639,7 +1684,7 @@ body:has(.nav) .shell {
     max-width: calc(var(--column-wide) + 2 * var(--space-5));
   }
 
-  /* Every page beside the rail starts at the same left edge. */
+  /* Every page beside the side bar starts at the same left edge. */
   body:has(.nav) .shell {
     margin-left: 0;
     margin-right: auto;
