@@ -28,24 +28,45 @@ type addMealRequest struct {
 	CarbsG   *float64 `json:"carbs_g"`
 	FatG     *float64 `json:"fat_g"`
 	// Items and Thumbnail come from a checked scan; leave them out for a manual meal.
-	Items     []scannedItem `json:"items"`
-	Origin    originField   `json:"origin"`
-	Thumbnail string        `json:"thumbnail"` // base64 JPEG, as the scan returned it
+	Items   []scannedItem `json:"items"`
+	Origins originsField  `json:"origins"`
+	// Origin is the single origin an app that has not updated yet still sends.
+	Origin    originsField `json:"origin"`
+	Thumbnail string       `json:"thumbnail"` // base64 JPEG, as the scan returned it
 }
 
-// originField tells an origin left out of the JSON from one sent as null:
-// UnmarshalJSON only runs when the key is there.
-type originField struct {
-	Set   bool
-	Value string // "" for null
+// originsField tells origins left out of the JSON from origins sent as null:
+// UnmarshalJSON only runs when the key is there. It reads a list, or one
+// string (the old single "origin").
+type originsField struct {
+	Set    bool
+	Values []string // nil for null
 }
 
-func (o *originField) UnmarshalJSON(b []byte) error {
+func (o *originsField) UnmarshalJSON(b []byte) error {
 	o.Set = true
-	if string(b) == "null" {
+	switch {
+	case string(b) == "null":
 		return nil
+	case len(b) > 0 && b[0] == '[':
+		return json.Unmarshal(b, &o.Values)
 	}
-	return json.Unmarshal(b, &o.Value)
+	var one string
+	if err := json.Unmarshal(b, &one); err != nil {
+		return err
+	}
+	if one != "" {
+		o.Values = []string{one}
+	}
+	return nil
+}
+
+// originsOf picks what the request named: "origins", else the old "origin".
+func (r addMealRequest) originsOf() originsField {
+	if r.Origins.Set {
+		return r.Origins
+	}
+	return r.Origin
 }
 
 // editMealRequest is the slot plus the items to change. Items are matched by
@@ -111,7 +132,9 @@ type mealResponse struct {
 	EatenAt time.Time `json:"eaten_at"`
 	// HasThumbnail tells the app to show /api/meals/{id}/thumbnail.
 	HasThumbnail bool `json:"has_thumbnail"`
-	// Origin is home_cooked, restaurant, packaged or null when unknown.
+	// Origins lists home_cooked, restaurant and packaged: empty when unknown.
+	Origins []string `json:"origins"`
+	// Origin is the first of Origins (or null), for an app that has not updated yet.
 	Origin *string        `json:"origin"`
 	Items  []itemResponse `json:"items"`
 }
@@ -124,12 +147,16 @@ func newMealResponse(m meals.Meal) mealResponse {
 			nutritionResponse: newNutritionResponse(it.Nutrition), Uncertain: it.Uncertain,
 		})
 	}
+	origins := m.Origins
+	if origins == nil {
+		origins = []string{}
+	}
 	var origin *string
-	if m.Origin != "" {
-		origin = &m.Origin
+	if len(origins) > 0 {
+		origin = &origins[0]
 	}
 	return mealResponse{
-		Origin: origin, ID: m.ID, Slot: string(m.Slot), Name: m.Name,
+		Origins: origins, Origin: origin, ID: m.ID, Slot: string(m.Slot), Name: m.Name,
 		nutritionResponse: newNutritionResponse(m.Nutrition), EatenAt: m.EatenAt, HasThumbnail: m.HasThumbnail,
 		Items: items,
 	}
@@ -173,7 +200,7 @@ func handleAddMeal(d Deps) http.HandlerFunc {
 			return
 		}
 		meal := meals.Meal{
-			ID: req.ID, Name: req.Name, Slot: meals.Slot(req.Slot), Origin: req.Origin.Value,
+			ID: req.ID, Name: req.Name, Slot: meals.Slot(req.Slot), Origins: req.originsOf().Values,
 			Nutrition: meals.Nutrition{
 				Kcal: req.Kcal, ProteinTenths: tenths(req.ProteinG),
 				CarbsTenths: optionalTenths(req.CarbsG), FatTenths: optionalTenths(req.FatG),
@@ -320,7 +347,7 @@ func handleEditMeal(d Deps) http.HandlerFunc {
 		// The id in the path wins: an edit never changes it.
 		meal := meals.Meal{
 			ID: r.PathValue("id"), Name: req.Name, Slot: meals.Slot(req.Slot),
-			Origin: req.Origin.Value, SetOrigin: req.Origin.Set,
+			Origins: req.originsOf().Values, SetOrigins: req.originsOf().Set,
 			Nutrition: meals.Nutrition{
 				Kcal: req.Kcal, ProteinTenths: tenths(req.ProteinG),
 				CarbsTenths: optionalTenths(req.CarbsG), FatTenths: optionalTenths(req.FatG),

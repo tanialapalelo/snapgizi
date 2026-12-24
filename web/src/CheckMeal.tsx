@@ -2,7 +2,8 @@ import { X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { addScannedMeal, ApiError, type Origin, type Slot } from './api'
-import { slots, slotForHour, originLabel } from './meals'
+import { OriginTags } from './OriginChips'
+import { slots, slotForHour } from './meals'
 import { formatAmount, leftOrOver, parseAmount } from './nutrients'
 import { applyAnswers, mealTotals, type ScanReply } from './scanReply'
 import { ThumbCrop } from './ThumbCropper'
@@ -15,7 +16,7 @@ type Props = {
   /** Today's kcal so far and the target, for the "Today after this" line. */
   today?: { eaten: number; target: number }
   /** What the user said on the Scan screen, saved with the meal. */
-  origin?: Origin
+  origins?: Origin[]
   onSaved: () => void
   onBack: () => void
 }
@@ -24,7 +25,7 @@ type Edit = { name: string; kcal: string }
 
 // Check meal: the photo fills the top, the result is a sheet over the lower part.
 // Answers and ticks change the numbers here, with no second AI call.
-export function CheckMeal({ reply, photoUrl, today, origin, onSaved, onBack }: Props) {
+export function CheckMeal({ reply, photoUrl, today, origins = [], onSaved, onBack }: Props) {
   // The id is made once, so a retry after a failed save cannot create a second meal.
   const [id] = useState(() => crypto.randomUUID())
   const [slot, setSlot] = useState<Slot>(() => slotForHour(new Date().getHours()))
@@ -71,7 +72,7 @@ export function CheckMeal({ reply, photoUrl, today, origin, onSaved, onBack }: P
     try {
       // Untouched, the thumbnail the scan made is kept; moved or zoomed, it is cut again from the photo in memory.
       const thumbnail = photoUrl && !isDefaultCrop(crop) ? await cropThumbnail(photoUrl, crop) : reply.thumbnail
-      await addScannedMeal({ id, slot, items: chosen, thumbnail, ...(origin && { origin }) })
+      await addScannedMeal({ id, slot, items: chosen, thumbnail, ...(origins.length > 0 && { origins }) })
       onSaved()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
@@ -93,7 +94,7 @@ export function CheckMeal({ reply, photoUrl, today, origin, onSaved, onBack }: P
           </button>
           <p className="check-total">
             {chosen.length} {noun} · {total.kcal} kcal
-            {origin && <span className="chip-origin">{originLabel(origin)}</span>}
+            <OriginTags origins={origins} />
           </p>
           <p className="meal-macros" aria-label="Protein, carbs and fat">
             <span data-macro="protein"><span className="dot" aria-hidden="true" />Protein {formatAmount(total.protein_g)} g</span>

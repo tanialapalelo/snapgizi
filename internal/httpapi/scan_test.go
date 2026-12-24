@@ -57,11 +57,24 @@ func (c *client) scanDo(photos ...[]byte) (*http.Response, string) {
 // scanWith is scanDo plus extra text fields (origin, note).
 func (c *client) scanWith(fields map[string]string, photos ...[]byte) (*http.Response, string) {
 	c.t.Helper()
+	return c.scanWithRepeated(fields, nil, photos...)
+}
+
+// scanWithRepeated also sends each value of repeated as its own field.
+func (c *client) scanWithRepeated(fields map[string]string, repeated map[string][]string, photos ...[]byte) (*http.Response, string) {
+	c.t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for k, v := range fields {
 		if err := mw.WriteField(k, v); err != nil {
 			c.t.Fatal(err)
+		}
+	}
+	for k, vs := range repeated {
+		for _, v := range vs {
+			if err := mw.WriteField(k, v); err != nil {
+				c.t.Fatal(err)
+			}
 		}
 	}
 	for _, p := range photos {
@@ -649,6 +662,27 @@ func TestScan_OriginAndNoteReachThePrompt(t *testing.T) {
 	}
 	if strings.Contains(p.System, "kerupuk") {
 		t.Error("the note leaked into the system part")
+	}
+}
+
+func TestScan_SeveralOriginsGoInOneCall(t *testing.T) {
+	a, c, ai := newRecordingApp(t, nil)
+	resp, body := c.scanWithRepeated(map[string]string{"note": "rice at home, burger from a stall"},
+		map[string][]string{"origins": {"restaurant", "home_cooked", "restaurant"}}, photo(t, 100, 100, false))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("scan = %d %s", resp.StatusCode, body)
+	}
+	if len(ai.prompts) != 1 || scansToday(t, a) != 1 {
+		t.Fatalf("AI calls = %d, scans = %d, want 1 and 1", len(ai.prompts), scansToday(t, a))
+	}
+	p := ai.prompts[0]
+	if !strings.Contains(p.User, "origin: home_cooked, restaurant\n") || !strings.Contains(p.System, "mixed") {
+		t.Errorf("prompt lacks both origins or the mixed-meal rule:\n%+v", p)
+	}
+	// An unknown one among valid ones is refused.
+	resp, body = c.scanWithRepeated(nil, map[string][]string{"origins": {"home_cooked", "street_food"}}, photo(t, 100, 100, false))
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_origin") {
+		t.Errorf("scan = %d %s, want 400 invalid_origin", resp.StatusCode, body)
 	}
 }
 

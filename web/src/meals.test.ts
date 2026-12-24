@@ -3,7 +3,7 @@ import type { Meal } from './api'
 import { bySlot, slotForHour } from './meals'
 
 const meal = (id: string, slot: Meal['slot']): Meal => ({
-  id, slot, name: id, kcal: 1, protein_g: 1, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, origin: null, items: [],
+  id, slot, name: id, kcal: 1, protein_g: 1, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, origins: [], items: [],
 })
 
 describe('bySlot', () => {

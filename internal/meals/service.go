@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -36,14 +37,25 @@ type InvalidError struct{ Message string }
 
 func (e *InvalidError) Error() string { return e.Message }
 
-// validOrigin reports whether origin is unknown ("") or one of the three
-// places a meal can come from.
-func validOrigin(origin string) bool {
-	switch origin {
-	case "", "home_cooked", "restaurant", "packaged":
-		return true
+// origins are the places a meal can come from, in the order they are stored.
+var origins = []string{"home_cooked", "restaurant", "packaged"}
+
+// NormalizeOrigins checks every origin against the three known values and
+// returns them without duplicates, in a fixed order. ok is false for an
+// unknown value. No origins is fine: the origin is unknown.
+func NormalizeOrigins(in []string) (out []string, ok bool) {
+	for _, o := range in {
+		if !slices.Contains(origins, o) {
+			return nil, false
+		}
 	}
-	return false
+	out = []string{}
+	for _, o := range origins {
+		if slices.Contains(in, o) {
+			out = append(out, o)
+		}
+	}
+	return out, true
 }
 
 var errOrigin = &InvalidError{"origin must be home_cooked, restaurant or packaged"}
@@ -88,11 +100,12 @@ type Meal struct {
 	Thumbnail []byte
 	// RemoveItems lists item ids to delete when the meal is edited.
 	RemoveItems []int64
-	// Origin is home_cooked, restaurant, packaged or "" when unknown.
-	Origin string
-	// SetOrigin only matters when editing: the request named the origin (maybe
-	// null, to clear it); without it the stored origin stays.
-	SetOrigin bool
+	// Origins lists home_cooked, restaurant and packaged, as many as apply;
+	// empty when unknown.
+	Origins []string
+	// SetOrigins only matters when editing: the request named the origins
+	// (maybe null, to clear them); without it the stored origins stay.
+	SetOrigins bool
 	// HasThumbnail is set on meals read back: the bytes stay in the database
 	// until GET /api/meals/{id}/thumbnail asks for them.
 	HasThumbnail bool
@@ -125,6 +138,7 @@ func (s *Service) AddManual(ctx context.Context, userID int64, m Meal) (Meal, bo
 		return Meal{}, false, err
 	}
 	m.Name = strings.TrimSpace(m.Name)
+	m.Origins, _ = NormalizeOrigins(m.Origins) // validate accepted them
 	m.EatenAt = s.now()
 	m.Items = []Item{{Name: m.Name, Nutrition: m.Nutrition}}
 	saved, created, err := s.repo.add(ctx, userID, m, "manual")
@@ -144,7 +158,8 @@ func (s *Service) AddScanned(ctx context.Context, userID int64, m Meal) (Meal, b
 	if len(m.Items) == 0 || len(m.Items) > maxItems {
 		return Meal{}, false, &InvalidError{"a meal needs 1 to 20 items"}
 	}
-	if !validOrigin(m.Origin) {
+	var okOrigins bool
+	if m.Origins, okOrigins = NormalizeOrigins(m.Origins); !okOrigins {
 		return Meal{}, false, errOrigin
 	}
 	names := make([]string, 0, len(m.Items))
@@ -248,12 +263,13 @@ var ErrLastItem = errors.New("last item of the meal")
 // Edit changes a meal's slot and the items listed in m.Items (by id); other
 // items stay as they are. Items in m.RemoveItems are deleted in the same
 // transaction (ErrLastItem if none would be left). With neither it edits the meal's only item
-// from m's name and numbers. The id, eaten time and thumbnail never change; the origin changes only when m.SetOrigin.
+// from m's name and numbers. The id, eaten time and thumbnail never change; the origins change only when m.SetOrigins.
 func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
 	if len(m.Items) > maxItems {
 		return Meal{}, &InvalidError{"a meal needs 1 to 20 items"}
 	}
-	if !validOrigin(m.Origin) {
+	var okOrigins bool
+	if m.Origins, okOrigins = NormalizeOrigins(m.Origins); !okOrigins {
 		return Meal{}, errOrigin
 	}
 	if len(m.Items) == 0 && len(m.RemoveItems) == 0 {
@@ -318,7 +334,7 @@ func validate(m Meal) error {
 	default:
 		return &InvalidError{"choose breakfast, lunch, dinner or snack"}
 	}
-	if !validOrigin(m.Origin) {
+	if _, ok := NormalizeOrigins(m.Origins); !ok {
 		return errOrigin
 	}
 	n := m.Nutrition
