@@ -241,7 +241,9 @@ export function Scan({ onSaved, onCancel, today }: Props) {
                 <p className="scan-full">3 of 3 photos</p>
               )}
               <fieldset className="scan-context">
-                <legend>Anything to tell me?</legend>
+                <legend>
+                  Where is it from? <small>pick any</small>
+                </legend>
                 <OriginChips value={origin} onChange={setOrigin} bare />
                 <label className="field">
                   <span className="visually-hidden">Note</span>
