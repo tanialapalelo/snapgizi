@@ -176,7 +176,7 @@ describe('Scan', () => {
     })
   })
 
-  describe('the "Anything to tell me?" step', () => {
+  describe('the "Where is it from?" step', () => {
     async function withPhoto() {
       const fetchMock = mockFetch((path) => (path === '/api/scan' ? Response.json(reply) : Response.json({ id: 'x' }, { status: 201 })))
       render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
@@ -188,9 +188,9 @@ describe('Scan', () => {
 
     it('shows only once a photo is chosen', async () => {
       render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
-      expect(screen.queryByText('Anything to tell me?')).not.toBeInTheDocument()
+      expect(screen.queryByText('Where is it from?')).not.toBeInTheDocument()
       await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
-      expect(screen.getByText('Anything to tell me?')).toBeInTheDocument()
+      expect(screen.getByText('Where is it from?')).toBeInTheDocument()
     })
 
     it('sends every chosen origin and the note with the photos', async () => {

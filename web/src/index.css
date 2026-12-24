@@ -1587,12 +1587,12 @@ body:has(.nav) .shell {
   border-color: var(--color-surface);
 }
 
-/* "Anything to tell me?" under the photos on Scan. */
+/* "Where is it from?" and the note, under the photos on Scan. */
 .scan-context {
   display: grid;
   gap: var(--space-3);
   min-width: 0;
-  margin: 0;
+  margin: var(--space-6) 0 var(--space-4);
   padding: 0;
   border: 0;
 }
@@ -1600,6 +1600,12 @@ body:has(.nav) .shell {
 .scan-context legend {
   padding: 0 0 var(--space-3);
   font-weight: var(--weight-bold);
+}
+
+.scan-context legend small {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--color-scan-muted);
 }
 
 .scan-context textarea {
