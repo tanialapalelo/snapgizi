@@ -76,9 +76,6 @@
   --column-wide: 1080px; /* the page body from 960px up, beside the rail */
   --icon: 20px; /* nav and slot icons (line, 2px stroke) */
   --icon-sm: 16px; /* icons inside small round chips */
-  --nav-height: 64px; /* the floating nav pill */
-  --nav-scan: 62px; /* the round Scan button, rising above the pill */
-  --nav-rise: 28px; /* how far the Scan button rises above the pill */
   --column-side: 400px; /* Today's left column on wide screens */
   --sheet-max-height: 68dvh; /* the Check meal sheet; the photo shows above it */
   --photo-height: 55dvh; /* the Check meal photo; the sheet slides over its lower part */
@@ -196,24 +193,37 @@ h1 {
   text-align: center;
 }
 
-.welcome-plate {
-  display: grid;
-  place-items: center;
-  width: 200px;
-  height: 200px;
-  margin-bottom: var(--space-6);
-  background: var(--color-surface);
-  border-radius: var(--radius-round);
-  box-shadow: 0 6px 0 var(--color-hairline);
+.welcome-photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-bottom: var(--space-5);
 }
 
-.welcome-plate svg {
-  width: 150px;
-  height: 150px;
+.welcome-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
+
+.welcome-photo .corner {
+  width: 32px;
+  height: 32px;
+  margin: var(--space-3);
+}
+
+.welcome .mark {
+  margin-bottom: var(--space-3);
+}
+
+.welcome h1 {
+  margin-bottom: var(--space-2);
 }
 
 .welcome .lede {
-  max-width: 280px;
+  max-width: 320px;
 }
 
 /* ---------- Forms ---------- */
