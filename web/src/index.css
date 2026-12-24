@@ -1616,13 +1616,17 @@ body:has(.nav) .shell {
 }
 
 @media (min-width: 960px) {
+  /* The side bar and the body are centred together, up to --column-wide.
+     --page-side is the empty space left on each side. */
   body:has(.nav) {
-    padding-left: calc(var(--rail) + var(--space-5));
+    --page-side: max(0px, (100% - var(--column-wide)) / 2);
+    padding-inline: calc(var(--page-side) + var(--rail)) var(--page-side);
   }
 
   .nav {
     top: 0;
     right: auto;
+    left: max(0px, (100% - var(--column-wide)) / 2);
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
@@ -1655,10 +1659,11 @@ body:has(.nav) .shell {
   }
 
   .scan-cta {
-    position: fixed;
+    /* Scrolls away with the page, so it never covers a field further down. */
+    position: absolute;
     z-index: 9;
-    top: var(--space-6);
-    right: var(--space-6);
+    top: var(--space-10);
+    right: calc(max(0px, (100% - var(--column-wide)) / 2) + var(--space-5));
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -1681,7 +1686,7 @@ body:has(.nav) .shell {
   }
 
   .shell-wide {
-    max-width: calc(var(--column-wide) + 2 * var(--space-5));
+    max-width: none;
   }
 
   /* Every page beside the side bar starts at the same left edge. */
