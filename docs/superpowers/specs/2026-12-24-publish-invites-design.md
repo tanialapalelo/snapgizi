@@ -47,7 +47,7 @@ Direction (proposed; **the maintainer approves mockups of Today, Scan and login 
 - Calm and exact. White and warm off-white surfaces, plum as the one accent.
 - Nutrient colours only on bars and dots. No tinted card or meal-slot backgrounds.
 - Tighter corners; pills no longer the default shape. Lighter text weights.
-- Real meal photos where pictures are needed, taken by the maintainer. No cartoon plate.
+- Real meal photos where pictures are needed: the maintainer's own, or CC0 / public domain photos of meals. No cartoon plate.
 - Desktop: the content is centred. "Log weight" sits with the day's figures.
 - Every existing screen changes; no screen gains or loses a feature. `docs/design.md` is rewritten to match.
 

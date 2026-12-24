@@ -209,7 +209,7 @@ No charts. Visual style: calm and exact, mobile-first, as `docs/design.md` descr
 - **Why:** the maintainer wants to post Snapgizi, and the "Soft candy" look read as AI-made. Direction and order: `docs/superpowers/specs/2026-12-24-publish-invites-design.md`.
 - **Approved from mockups** of Today, Scan and login. Calories are shown as a number and a bar, not a ring.
 - **Look only:** no screen gains or loses a feature.
-- **Login photo:** a real meal photo taken by the maintainer replaces the drawn plate.
+- **Login photo:** a real meal photo replaces the drawn plate: the maintainer's own, or a CC0 / public domain photo of a meal.
 
 ## 8. Left to the builder
 Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, CSS approach, loopback port number (must not clash with other services on the server), workflow file structure, how the fix-round count is tracked, the PWA icon.
