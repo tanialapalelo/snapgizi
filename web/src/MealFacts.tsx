@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Cookie, Pencil, X } from 'lucide-react'
+import { Pencil, X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
 import { formatTime } from './day'
 import { OriginTags } from './OriginChips'
 import { slots } from './meals'
 import { formatAmount } from './nutrients'
 
-// The picture of a meal row: the scan's thumbnail, or a round chip with a
-// cookie for meals typed in by hand.
+// The picture of a meal row: the scan's thumbnail, or the name's first letter
+// for meals typed in by hand.
 export function MealThumb({ meal }: { meal: Meal }) {
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
@@ -38,8 +38,8 @@ export function MealThumb({ meal }: { meal: Meal }) {
   }, [open])
   if (!meal.has_thumbnail) {
     return (
-      <span className="meal-thumb">
-        <Cookie size={24} strokeWidth={2} aria-hidden="true" />
+      <span className="meal-thumb" aria-hidden="true">
+        {meal.name.trim().charAt(0).toUpperCase()}
       </span>
     )
   }

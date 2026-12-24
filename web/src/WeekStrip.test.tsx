@@ -8,7 +8,7 @@ const week = weekOf(new Date('2026-12-20T05:00:00Z'), 'Asia/Jakarta') // 14 to 2
 
 describe('WeekStrip', () => {
   it('shows seven days Monday to Sunday and marks today', () => {
-    render(<WeekStrip week={week} eaten={{}} target={2000} today="2026-12-20" onOpen={() => undefined} />)
+    render(<WeekStrip week={week} logged={[]} today="2026-12-20" onOpen={() => undefined} />)
     const days = screen.getAllByRole('button')
     expect(days).toHaveLength(7)
     expect(days[0]).toHaveAccessibleName('Monday 14 December')
@@ -16,19 +16,19 @@ describe('WeekStrip', () => {
     expect(screen.getAllByRole('button', { current: 'date' })).toHaveLength(1)
   })
 
-  it('draws each ring from that day kcal, lighter when over target', () => {
-    const { container } = render(<WeekStrip week={week} eaten={{ '2026-12-15': 1000, '2026-12-16': 2600 }} target={2000} today="2026-12-20" onOpen={() => undefined} />)
+  it('puts a dot under each day with something logged, and no ring', () => {
+    const { container } = render(<WeekStrip week={week} logged={['2026-12-15', '2026-12-16']} today="2026-12-20" onOpen={() => undefined} />)
     const [mon, tue, wed] = Array.from(container.querySelectorAll('.week-day'))
-    expect(mon?.querySelector('.ring-fill, .ring-over')).toBeNull() // nothing eaten
-    expect(tue?.querySelector('.ring-fill')).not.toBeNull()
-    expect(tue?.querySelector('.ring-over')).toBeNull()
-    expect(wed?.querySelector('.ring-over')).not.toBeNull()
+    expect(mon?.querySelector('.week-dot')).toBeNull()
+    expect(tue?.querySelector('.week-dot')).not.toBeNull()
+    expect(wed?.querySelector('.week-dot')).not.toBeNull()
+    expect(container.querySelector('svg')).toBeNull()
   })
 
   it('opens the tapped day', async () => {
     const onOpen = vi.fn()
     const user = userEvent.setup()
-    render(<WeekStrip week={week} eaten={{}} target={2000} today="2026-12-20" onOpen={onOpen} />)
+    render(<WeekStrip week={week} logged={[]} today="2026-12-20" onOpen={onOpen} />)
     await user.click(screen.getByRole('button', { name: 'Thursday 17 December' }))
     expect(onOpen).toHaveBeenCalledWith('2026-12-17')
   })

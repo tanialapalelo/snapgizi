@@ -9,13 +9,15 @@ const meal = (id: string, slot: Meal['slot'], kcal: number, name = id): Meal => 
 })
 
 describe('SlotSections', () => {
-  it('shows four tappable rows on an empty day, never a blank card', async () => {
+  it('shows four plain "Add" lines on an empty day, with no drawing', async () => {
     const onAdd = vi.fn()
     const user = userEvent.setup()
-    render(<SlotSections meals={[]} timezone="Asia/Jakarta" onAdd={onAdd} />)
+    const { container } = render(<SlotSections meals={[]} timezone="Asia/Jakarta" onAdd={onAdd} />)
     for (const name of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
       expect(screen.getByRole('region', { name })).toBeInTheDocument()
     }
+    expect(screen.getByRole('region', { name: 'Dinner' })).toHaveTextContent(/^Dinner\s*\+ Add$/)
+    expect(container.querySelector('svg')).toBeNull()
     await user.click(screen.getByRole('button', { name: /Dinner/ }))
     expect(onAdd).toHaveBeenCalledWith('dinner')
   })
@@ -26,9 +28,9 @@ describe('SlotSections', () => {
     expect(lunch).toHaveTextContent('800 kcal')
     expect(within(lunch).getByText('Nasi padang')).toBeInTheDocument()
     expect(within(lunch).getAllByText('Lunch · 12:05')).toHaveLength(2) // 05:05 UTC is 12:05 in Jakarta
-    expect(within(lunch).getByRole('button', { name: 'Add lunch' })).toBeInTheDocument()
+    expect(within(lunch).getByRole('button', { name: 'Add to Lunch' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Snack' })).toHaveTextContent('95 kcal')
-    // the other two slots stay as rows to tap
+    // the other two slots stay as lines to tap
     expect(screen.getByRole('button', { name: /Breakfast/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Dinner/ })).toBeInTheDocument()
   })
@@ -37,7 +39,7 @@ describe('SlotSections', () => {
     const onAdd = vi.fn()
     const user = userEvent.setup()
     render(<SlotSections meals={[meal('a', 'lunch', 100)]} timezone="Asia/Jakarta" onAdd={onAdd} />)
-    await user.click(screen.getByRole('button', { name: 'Add lunch' }))
+    await user.click(screen.getByRole('button', { name: 'Add to Lunch' }))
     expect(onAdd).toHaveBeenCalledWith('lunch')
   })
 

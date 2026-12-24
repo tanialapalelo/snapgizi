@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { DayRing } from './DayRing'
+import { Bar } from './DaySummary'
 import { ApiError, deleteMeal, getDay, getHistory, type DayTotals, type Targets, type Today } from './api'
 import { dayNumber, formatDate, weekdayName } from './day'
 import { filters, rangeFor, summarize, type HistoryFilter } from './historyView'
 import { MealRow } from './MealRow'
-import { formatAmount } from './nutrients'
+import { formatAmount, progress } from './nutrients'
 import { SlotSections } from './SlotSections'
 import { Workouts } from './Workouts'
 
@@ -63,7 +63,7 @@ export function History({ timezone, targets, openDate, onBack, onEditing }: Prop
         </p>
       )}
       {days && (
-        <section aria-label="Average" className="card history-average">
+        <section aria-label="Average" className="panel history-average">
           {summary.average === null ? (
             <p className="history-line">No meals {period}</p>
           ) : (
@@ -79,34 +79,27 @@ export function History({ timezone, targets, openDate, onBack, onEditing }: Prop
       <ul className="day-list">
         {summary.days.map((d) => {
           const over = d.totals.kcal > targets.kcal
-          if (d.meals === 0) {
-            // only workouts that day: listed, but no ring and not in the average
-            return (
-              <li key={d.date}>
-                <button type="button" className="day-row" aria-label={formatDate(d.date)} onClick={() => setOpen(d.date)}>
-                  <DayRing eaten={0} target={targets.kcal} label={dayNumber(d.date)} size="large" />
-                  <span className="day-main">
-                    <span className="day-weekday">{weekdayName(d.date)}</span>
-                    <span className="day-meals">no meals logged</span>
-                  </span>
-                </button>
-              </li>
-            )
-          }
+          // a workouts-only day is listed, but has no bar and is not in the average
           return (
             <li key={d.date}>
               <button type="button" className="day-row" aria-label={formatDate(d.date)} onClick={() => setOpen(d.date)}>
-                <DayRing eaten={d.totals.kcal} target={targets.kcal} label={dayNumber(d.date)} size="large" />
                 <span className="day-main">
-                  <span className="day-weekday">{weekdayName(d.date)}</span>
-                  <span className="day-meals">{d.meals === 1 ? '1 meal' : `${d.meals} meals`}</span>
-                </span>
-                <span className="day-kcal">
-                  <span className="day-eaten">{d.totals.kcal} kcal</span>
-                  <span className="day-of">
-                    of {formatAmount(targets.kcal)} kcal{over ? ', over' : ''}
+                  <span className="day-weekday">
+                    {weekdayName(d.date)} {dayNumber(d.date)}
                   </span>
+                  <span className="day-meals">{d.meals === 0 ? 'no meals logged' : d.meals === 1 ? '1 meal' : `${d.meals} meals`}</span>
                 </span>
+                {d.meals > 0 && (
+                  <>
+                    <span className="day-kcal">
+                      <span className="day-eaten">{d.totals.kcal} kcal</span>
+                      <span className="day-of">
+                        of {formatAmount(targets.kcal)} kcal{over ? ', over' : ''}
+                      </span>
+                    </span>
+                    <Bar share={progress(d.totals.kcal, targets.kcal).share} />
+                  </>
+                )}
               </button>
             </li>
           )

@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
 import { AuthForm } from './AuthForm'
-import { Cookie } from 'lucide-react'
 import { formatDay, localDate, weekOf } from './day'
-import { KcalRing } from './KcalRing'
-import { MacroCard } from './MacroCard'
+import { DaySummary } from './DaySummary'
 import { Nav, type Place } from './Nav'
 import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { Settings } from './Settings'
-import { WeightChip } from './WeightChip'
 import { MealRow } from './MealRow'
 import { SlotSections } from './SlotSections'
 import { useWide } from './useWide'
@@ -132,12 +129,12 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     return () => ctrl.abort()
   }, [])
 
-  // The week strip's rings come from the days with meals; they follow Today.
+  // The week strip's dots come from the days with something logged; they follow Today.
   const loaded = day !== null
   useEffect(() => {
     if (!loaded) return
     const ctrl = new AbortController()
-    getHistory(ctrl.signal).then(setPast).catch(() => undefined) // without them the rings are just empty
+    getHistory(ctrl.signal).then(setPast).catch(() => undefined) // without them the dots are just missing
     return () => ctrl.abort()
   }, [loaded, pastVersion])
 
@@ -195,60 +192,35 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const totals = day?.totals ?? noMeals
   const meals = day?.meals ?? []
   const now = new Date()
-  const eaten = Object.fromEntries(past.map((d) => [d.date, d.totals.kcal]))
   const todayDate = localDate(now, user.timezone)
-  eaten[todayDate] = totals.kcal
+  const logged = past.map((d) => d.date).filter((date) => date !== todayDate)
+  if (meals.length > 0 || (day?.workouts?.length ?? 0) > 0) logged.push(todayDate)
   return (
     <>
       <main className="shell shell-wide">
         <header className="page-head">
           <p className="eyebrow">{formatDay(now, user.timezone)}</p>
-          <div className="title-row">
-            <h1>Today</h1>
-            {meals.length > 0 && (
-              <p className="count-pill">
-                <Cookie size={18} strokeWidth={2} aria-hidden="true" />
-                {meals.length === 1 ? '1 meal today' : `${meals.length} meals today`}
-              </p>
-            )}
-          </div>
+          <h1>Today</h1>
         </header>
-        <WeekStrip
-          week={weekOf(now, user.timezone)}
-          eaten={eaten}
-          target={targets.kcal}
-          today={todayDate}
-          onOpen={(date) => {
-            setOpenDate(date)
-            setHistory(true)
-          }}
-        />
         <div className="today-grid">
           <div className="today-side">
-            <KcalRing eaten={totals.kcal} target={targets.kcal} />
-            <div className="macros">
-              <MacroCard macro="protein" label="Protein" eaten={totals.protein_g} target={targets.protein_g} />
-              <MacroCard macro="carbs" label="Carbs" eaten={totals.carbs_g} target={targets.carbs_g} />
-              <MacroCard macro="fat" label="Fat" eaten={totals.fat_g} target={targets.fat_g} />
-            </div>
+            <WeekStrip
+              week={weekOf(now, user.timezone)}
+              logged={logged}
+              today={todayDate}
+              onOpen={(date) => {
+                setOpenDate(date)
+                setHistory(true)
+              }}
+            />
+            <DaySummary totals={totals} targets={targets} />
             {failed && (
               <p role="alert" className="alert">
                 Today could not be loaded. Reload to try again.
               </p>
             )}
-            <div className="center">
-              <WeightChip />
-            </div>
           </div>
-          <section aria-labelledby="meals-title" className="today-meals">
-            <div className="section-head">
-              <h2 id="meals-title">Meals</h2>
-              {!adding && (
-                <button type="button" className="button-text" onClick={() => setAdding({})}>
-                  + Add manually
-                </button>
-              )}
-            </div>
+          <div className="today-meals">
             {adding && <AddMeal key={adding.slot ?? "any"} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
             <SlotSections loading={day === null && !failed} meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })}
               renderMeal={(m) => (
@@ -265,7 +237,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
               )}
             />
             <Workouts workouts={day?.workouts ?? []} totalKcal={day?.workouts_kcal ?? 0} canAdd={day !== null} onChanged={reload} onBusy={setWorkoutBusy} />
-          </section>
+          </div>
         </div>
         <footer className="account">
           <p>

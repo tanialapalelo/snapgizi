@@ -51,11 +51,11 @@ export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Pro
 
   if (workouts.length === 0 && !canAdd && !busy) return null
   return (
-    <section aria-labelledby="workouts-title" className="workouts">
-      <div className="section-head">
+    <section aria-labelledby="workouts-title" className="slot workouts">
+      <header className="slot-head">
         <h2 id="workouts-title">Workouts</h2>
-        {totalKcal > 0 && <p className="workouts-total">about {totalKcal} kcal burned</p>}
-      </div>
+        {totalKcal > 0 && <p className="slot-kcal">about {totalKcal} kcal burned</p>}
+      </header>
       <ul>
         {workouts.map((w) =>
           mode.kind === 'edit' && mode.id === w.id ? (
@@ -63,7 +63,7 @@ export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Pro
               <EditWorkout workout={w} onSaved={done} onCancel={cancel} />
             </li>
           ) : (
-            <li key={w.id}>
+            <li key={w.id} className="meal-row">
               <button type="button" className="workout-row" disabled={busy} onClick={() => setMode({ kind: 'edit', id: w.id })}>
                 <span className="workout-name">
                   {w.name} · {w.minutes} min
