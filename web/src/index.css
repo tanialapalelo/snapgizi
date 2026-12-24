@@ -73,7 +73,7 @@
   --tap: 44px; /* the smallest anything tappable gets */
   --tap-primary: 48px;
   --column: 440px; /* the app column on phones; the page body on tablets */
-  --column-wide: 1080px; /* the page body from 960px up, beside the rail */
+  --column-wide: 1080px; /* the rail plus the widest page body, from 960px up */
   --icon: 20px; /* nav and slot icons (line, 2px stroke) */
   --icon-sm: 16px; /* icons inside small round chips */
   --column-side: 400px; /* Today's left column on wide screens */
@@ -1461,8 +1461,9 @@ body:has(.nav) .shell {
 }
 
 @media (min-width: 960px) {
-  /* The side bar and the body are centred together, up to --column-wide.
-     --page-side is the empty space left on each side. */
+  /* The side bar sits on the left edge; the body is centred in the space beside
+     it, --column-wide less --rail at most. --page-side is what is left over on
+     each side of the body. */
   body:has(.nav) {
     --page-side: max(0px, (100% - var(--column-wide)) / 2);
     padding-inline: calc(var(--page-side) + var(--rail)) var(--page-side);
@@ -1471,7 +1472,7 @@ body:has(.nav) .shell {
   .nav {
     top: 0;
     right: auto;
-    left: max(0px, (100% - var(--column-wide)) / 2);
+    left: 0;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
