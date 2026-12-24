@@ -45,6 +45,9 @@ describe('History', () => {
     expect(row).toHaveTextContent('300 kcal')
     expect(row).toHaveTextContent('of 2040 kcal')
     expect(row).not.toHaveTextContent('over')
+    // a thin bar, 300 of 2040 kcal, and no mini ring
+    expect(row.querySelector('.bar span')).toHaveStyle({ width: '14.7%' })
+    expect(row.querySelector('svg')).toBeNull()
   })
 
   it('lists a workouts-only day as "no meals logged", and opens it to its workouts', async () => {
@@ -57,6 +60,7 @@ describe('History', () => {
     render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
     const row = await screen.findByRole('button', { name: 'Saturday 19 December' })
     expect(row).toHaveTextContent('no meals logged')
+    expect(row.querySelector('.bar')).toBeNull()
     expect(screen.getByText('No meals this week')).toBeInTheDocument()
     await user.click(row)
     expect(await screen.findByText('Swimming · 30 min')).toBeInTheDocument()
@@ -78,6 +82,8 @@ describe('History', () => {
     expect(await screen.findByText('1400 kcal a day')).toBeInTheDocument()
     expect(screen.getByText('average this week, 69% of target')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Friday 18 December' })).toHaveTextContent('of 2040 kcal, over')
+    // over target the bar stays full
+    expect(screen.getByRole('button', { name: 'Friday 18 December' }).querySelector('.bar span')).toHaveStyle({ width: '100%' })
     expect(screen.queryByRole('button', { name: 'Thursday 10 December' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 

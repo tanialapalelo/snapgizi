@@ -1,19 +1,17 @@
-import { DayRing } from './DayRing'
 import type { weekOf } from './day'
 
 type Props = {
   week: ReturnType<typeof weekOf>
-  /** kcal eaten by local date; days without meals are left out */
-  eaten: Record<string, number>
-  target: number
+  /** local dates that have something logged */
+  logged: string[]
   /** the local date of today */
   today: string
   onOpen: (date: string) => void
 }
 
-// Seven days, Monday to Sunday, each a mini ring. Today sits on a white pill.
-// A tap opens that day.
-export function WeekStrip({ week, eaten, target, today, onOpen }: Props) {
+// Seven days, Monday to Sunday: the weekday letter over the date. A day with
+// something logged has a small dot; today is filled. A tap opens that day.
+export function WeekStrip({ week, logged, today, onOpen }: Props) {
   return (
     <div role="group" aria-label="This week" className="week-strip">
       {week.map((d) => {
@@ -30,7 +28,10 @@ export function WeekStrip({ week, eaten, target, today, onOpen }: Props) {
             <span className="week-weekday" aria-hidden="true">
               {d.weekday}
             </span>
-            <DayRing eaten={eaten[d.date] ?? 0} target={target} label={d.day} size="small" today={isToday} />
+            <span className="week-date" aria-hidden="true">
+              {d.day}
+            </span>
+            {logged.includes(d.date) && <span className="week-dot" aria-hidden="true" />}
           </button>
         )
       })}

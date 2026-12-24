@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const DURATION_MS = 900 // matches --dur-ring
+const DURATION_MS = 900 // matches --dur-fill
 
 function prefersReducedMotion(): boolean {
   // No matchMedia (old browsers, jsdom) counts as "no movement": show the final value.
