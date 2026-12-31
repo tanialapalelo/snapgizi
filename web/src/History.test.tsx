@@ -65,7 +65,7 @@ describe('History', () => {
     await user.click(row)
     expect(await screen.findByText('Swimming · 30 min')).toBeInTheDocument()
     expect(screen.getByText('about 210 kcal burned')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '+ Add workout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add workout' })).not.toBeInTheDocument()
   })
 
   it('shows the average a day against the target, and filters by period', async () => {

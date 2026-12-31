@@ -70,9 +70,11 @@ Weights: 400 for text and the hero figure, 500 for titles, names and buttons, 60
 | `--radius-tile` | 16 | stat and origin tiles |
 | `--radius-lg` | 20 | cards, panels, day rows |
 | `--radius-xl` | 28 | the Check meal sheet's top corners |
+| `--radius-corner` / `--corner` | 44 / 76 | the viewfinder corners: their curve and the length of their arms |
 | `--radius-round` | 999 | buttons, chips, dashed rows, round buttons |
 | `--tap` / `--tap-primary` | 44 / 52 | smallest tappable thing / primary button |
 | `--column` | 440 | the app column on phones |
+| `--nav-height` / `--nav-scan` / `--nav-dip` | 76 / 64 / 132 | the phone nav: the bar, the round Scan button, the width of its dip |
 | `--rail` | 200 | the side bar |
 | `--column-side` | 400 | the left column on wide screens |
 

@@ -70,11 +70,11 @@ export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onL
   }
 
   return (
-    <main className="shell">
+    <main className="shell settings">
       <header className="page-head">
         <h1>Settings</h1>
       </header>
-      <form onSubmit={submitTargets} className="form">
+      <form onSubmit={submitTargets} className="form card">
         <h2>Daily targets</h2>
         <label className="field">
           Calories per day (kcal)
@@ -101,7 +101,7 @@ export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onL
           </button>
         </div>
       </form>
-      <form onSubmit={submitTimezone} className="form">
+      <form onSubmit={submitTimezone} className="form card">
         <h2>Timezone</h2>
         <label className="field">
           Your days start and end in this timezone

@@ -222,7 +222,7 @@ describe('App', () => {
     await user.click(await screen.findByRole('button', { name: 'Log weight' }))
     expect(screen.getByLabelText('Weight today (kg)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: '+ Add workout' }))
+    await user.click(screen.getByRole('button', { name: 'Add workout' }))
     expect(screen.getByLabelText('Workout')).toBeInTheDocument()
     expect(container.querySelector('svg[class*="ring"], .ring, .day-ring')).toBeNull()
   })

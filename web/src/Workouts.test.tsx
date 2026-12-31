@@ -45,9 +45,9 @@ describe('kcalBurned', () => {
 describe('Workouts', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows only "+ Add workout" on a day without workouts', () => {
+  it('shows only "Add workout" on a day without workouts', () => {
     setup()
-    expect(screen.getByRole('button', { name: '+ Add workout' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add workout' })).toBeInTheDocument()
     expect(screen.queryByText(/burned/)).not.toBeInTheDocument()
   })
 
@@ -64,7 +64,7 @@ describe('Workouts', () => {
       'POST /api/workouts': { status: 201, body: swim },
     })
     const { user, onChanged } = setup()
-    await user.click(screen.getByRole('button', { name: '+ Add workout' }))
+    await user.click(screen.getByRole('button', { name: 'Add workout' }))
     expect(screen.getByText(/up to 200 characters/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Workout'), 'swimming')
     await user.type(screen.getByLabelText(/^Minutes/), '30')
@@ -84,7 +84,7 @@ describe('Workouts', () => {
   it('labels minutes taken from a link, and drops the label once edited', async () => {
     mockApi({ 'POST /api/workouts/estimate': { status: 200, body: { ...estimate, video_id: 'wKMy9FEpOhw', had_note: false, minutes: 12, minutes_from_link: true, kcal: 80 } } })
     const { user } = setup()
-    await user.click(screen.getByRole('button', { name: '+ Add workout' }))
+    await user.click(screen.getByRole('button', { name: 'Add workout' }))
     await user.type(screen.getByLabelText('Workout'), 'https://youtu.be/wKMy9FEpOhw?t=720')
     await user.click(screen.getByRole('button', { name: 'Estimate calories with AI' }))
     expect(await screen.findByText('from your link')).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('Workouts', () => {
       'PUT /api/weight': { status: 200, body: { date: '2026-12-19', weight_kg: 70 } },
     })
     const { user } = setup()
-    await user.click(screen.getByRole('button', { name: '+ Add workout' }))
+    await user.click(screen.getByRole('button', { name: 'Add workout' }))
     await user.type(screen.getByLabelText('Workout'), 'swimming')
     await user.type(screen.getByLabelText(/^Minutes/), '30')
     await user.click(screen.getByRole('button', { name: 'Estimate calories with AI' }))
@@ -115,7 +115,7 @@ describe('Workouts', () => {
       'POST /api/workouts': { status: 201, body: swim },
     })
     const { user, onChanged } = setup()
-    await user.click(screen.getByRole('button', { name: '+ Add workout' }))
+    await user.click(screen.getByRole('button', { name: 'Add workout' }))
     await user.type(screen.getByLabelText('Workout'), 'swimming')
     await user.type(screen.getByLabelText(/^Minutes/), '30')
     await user.click(screen.getByRole('button', { name: 'Estimate calories with AI' }))
@@ -157,7 +157,7 @@ describe('Workouts', () => {
 
   async function openAdd() {
     const { user } = setup()
-    await user.click(screen.getByRole('button', { name: '+ Add workout' }))
+    await user.click(screen.getByRole('button', { name: 'Add workout' }))
     return user
   }
 
