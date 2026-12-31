@@ -67,7 +67,7 @@ export function ThumbCrop({ photoUrl, crop, onChange }: Props) {
             onChange={(e) => size && onChange(zoomCrop(size.w, size.h, crop, Number(e.target.value)))}
           />
         </label>
-        <button type="button" className="button-ghost" disabled={isDefaultCrop(crop)} onClick={() => onChange(defaultCrop)}>
+        <button type="button" className="chip thumb-reset" disabled={isDefaultCrop(crop)} onClick={() => onChange(defaultCrop)}>
           Reset
         </button>
       </div>

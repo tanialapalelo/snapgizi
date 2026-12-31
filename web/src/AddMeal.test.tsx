@@ -35,6 +35,19 @@ describe('AddMeal origin', () => {
     expect(sent(fetchMock).origins).toEqual(['home_cooked'])
   })
 
+  it('shows a decorative check mark on the chosen chip only', async () => {
+    render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    const chosen = screen.getByRole('button', { name: 'Home-cooked' })
+    const other = screen.getByRole('button', { name: 'Packaged' })
+    expect(chosen.querySelector('svg')).toBeNull()
+    await userEvent.click(chosen)
+    const mark = chosen.querySelector('svg')
+    expect(mark).not.toBeNull()
+    expect(mark).toHaveAttribute('aria-hidden', 'true')
+    expect(chosen).toHaveAttribute('aria-pressed', 'true')
+    expect(other.querySelector('svg')).toBeNull()
+  })
+
   it('toggles two origins independently on a new meal', async () => {
     const fetchMock = mockApi()
     render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)

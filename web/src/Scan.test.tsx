@@ -54,6 +54,8 @@ describe('Scan', () => {
     await userEvent.upload(input, jpeg('plate.jpg'))
     expect(screen.getAllByRole('img')).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Add photo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Choose from gallery' })).not.toBeInTheDocument()
+    expect(screen.getByText('3 of 3 photos')).toBeInTheDocument()
 
     await userEvent.upload(input, jpeg('fourth.jpg'))
     expect(screen.getAllByRole('img')).toHaveLength(3)
@@ -76,10 +78,10 @@ describe('Scan', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check meal' })).toBeInTheDocument()
     const total = screen.getByRole('region', { name: 'Result' })
-    expect(total).toHaveTextContent('1 item · 90 kcal')
+    expect(total).toHaveTextContent(/^90 kcal1 item/)
     await userEvent.click(screen.getByRole('button', { name: '2 bars' }))
-    expect(total).toHaveTextContent('1 item · 180 kcal')
-    expect(total).toHaveTextContent('Protein 4 g')
+    expect(total).toHaveTextContent(/^180 kcal1 item/)
+    expect(total).toHaveTextContent('Protein4g')
 
     await userEvent.click(screen.getByRole('button', { name: /^Add to .* · 180 kcal$/ }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
@@ -88,6 +90,45 @@ describe('Scan', () => {
     expect(body.items[0]?.kcal).toBe(180)
     expect(body.thumbnail).toBe('dGh1bWI=')
     expect(['breakfast', 'lunch', 'dinner', 'snack']).toContain(body.slot)
+  })
+
+  it('announces "Reading your plate" over the photo while the AI reads', async () => {
+    let answer: (r: Response) => void = () => undefined
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
+    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Reading your plate')
+    expect(screen.getByRole('img', { name: 'Photo 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Analyze' })).not.toBeInTheDocument()
+    answer(Response.json(reply))
+    expect(await screen.findByRole('heading', { name: 'Check meal' })).toBeInTheDocument()
+  })
+
+  it('closing Check meal returns to Scan with the photos, the origins and the note still there', async () => {
+    mockFetch(() => Response.json(reply))
+    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    const input = screen.getByLabelText('Meal photo from camera')
+    await userEvent.upload(input, jpeg('a.jpg'))
+    await userEvent.upload(input, jpeg('b.jpg'))
+    await userEvent.click(screen.getByRole('button', { name: 'Restaurant' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note' }), 'half')
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('heading', { name: 'Scan' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Restaurant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('half')
+  })
+
+  it('every icon-only button has a name', async () => {
+    const onCancel = vi.fn()
+    render(<Scan onSaved={() => undefined} onCancel={onCancel} />)
+    await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
+    for (const b of screen.getAllByRole('button')) expect(b).toHaveAccessibleName()
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Today' }))
+    expect(onCancel).toHaveBeenCalled()
   })
 
   it('shows the manual entry card when the scan fails', async () => {
@@ -146,6 +187,19 @@ describe('Scan', () => {
       expect(stopped).toHaveBeenCalled()
     })
 
+    it('Cancel closes the live view, stops the camera and adds no photo', async () => {
+      setPointer(false)
+      fakeCamera(() => Promise.resolve(stream))
+      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
+      await screen.findByLabelText('Live camera view')
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByLabelText('Live camera view')).not.toBeInTheDocument()
+      expect(stopped).toHaveBeenCalled()
+      expect(screen.queryByRole('img')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Take photo' })).toBeInTheDocument()
+    })
+
     it('stops the camera when leaving Scan', async () => {
       setPointer(false)
       fakeCamera(() => Promise.resolve(stream))
@@ -197,7 +251,7 @@ describe('Scan', () => {
       const fetchMock = await withPhoto()
       await userEvent.click(screen.getByRole('button', { name: 'Restaurant' }))
       await userEvent.click(screen.getByRole('button', { name: 'Home-cooked' }))
-      await userEvent.type(screen.getByPlaceholderText('e.g. only half the rice'), 'only half the rice')
+      await userEvent.type(screen.getByPlaceholderText('Add a note, e.g. only half the rice'), 'only half the rice')
       await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
       await screen.findByRole('heading', { name: 'Check meal' })
       const form = sentForm(fetchMock)
@@ -218,27 +272,14 @@ describe('Scan', () => {
     it('Skip, just analyze sends neither field even when they are filled in', async () => {
       const fetchMock = await withPhoto()
       await userEvent.click(screen.getByRole('button', { name: 'Packaged' }))
-      await userEvent.type(screen.getByPlaceholderText('e.g. only half the rice'), 'x')
+      await userEvent.type(screen.getByPlaceholderText('Add a note, e.g. only half the rice'), 'x')
       await userEvent.click(screen.getByRole('button', { name: 'Skip, just analyze' }))
       await screen.findByRole('heading', { name: 'Check meal' })
       expect(sentForm(fetchMock).has('origins')).toBe(false)
       expect(sentForm(fetchMock).has('note')).toBe(false)
     })
 
-    it('shows a decorative check mark on the chosen chip only', async () => {
-      await withPhoto()
-      const chosen = screen.getByRole('button', { name: 'Home-cooked' })
-      const other = screen.getByRole('button', { name: 'Packaged' })
-      expect(chosen.querySelector('svg')).toBeNull()
-      await userEvent.click(chosen)
-      const mark = chosen.querySelector('svg')
-      expect(mark).not.toBeNull()
-      expect(mark).toHaveAttribute('aria-hidden', 'true')
-      expect(chosen).toHaveAttribute('aria-pressed', 'true')
-      expect(other.querySelector('svg')).toBeNull()
-    })
-
-    it('chips toggle independently and tapping a chosen one again clears it', async () => {
+    it('tiles toggle independently and tapping a chosen one again clears it', async () => {
       const fetchMock = await withPhoto()
       const chip = screen.getByRole('button', { name: 'Home-cooked' })
       await userEvent.click(chip)
@@ -255,18 +296,17 @@ describe('Scan', () => {
       expect(sentForm(fetchMock).has('origins')).toBe(false)
     })
 
-    it('is a multi-line box of at least 3 rows and keeps the note on one line', async () => {
+    it('is a box that grows with the text and keeps the note on one line', async () => {
       await withPhoto()
-      const note = screen.getByPlaceholderText('e.g. only half the rice')
+      const note = screen.getByPlaceholderText('Add a note, e.g. only half the rice')
       expect(note.tagName).toBe('TEXTAREA')
-      expect(note).toHaveAttribute('rows', '3')
       await userEvent.type(note, 'half{Enter}rice')
       expect(note).toHaveValue('half rice')
     })
 
     it('blocks the 201st character and shows a quiet counter near the limit', async () => {
       await withPhoto()
-      const note = screen.getByPlaceholderText('e.g. only half the rice')
+      const note = screen.getByPlaceholderText('Add a note, e.g. only half the rice')
       expect(screen.queryByText(/\/ 200/)).not.toBeInTheDocument()
       await userEvent.click(note)
       await userEvent.paste('a'.repeat(250))

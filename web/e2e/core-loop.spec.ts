@@ -33,20 +33,20 @@ test('scan two photos, check the meal, save it, and Today shows it', async ({ pa
     await expect(today).toBeVisible()
   }
 
-  await page.getByRole('button', { name: 'Snap meal' }).click()
-  await page.getByLabel('Meal photo').setInputFiles(photo)
-  await page.getByRole('button', { name: 'Add photo' }).click()
-  await page.getByLabel('Meal photo').setInputFiles(photo)
+  await page.getByRole('button', { name: 'Scan', exact: true }).click()
+  await page.getByLabel('Meal photo from camera').setInputFiles(photo)
+  await expect(page.getByRole('button', { name: 'Add photo' })).toBeVisible()
+  await page.getByLabel('Meal photo from camera').setInputFiles(photo)
   await expect(page.getByRole('img', { name: 'Photo 2' })).toBeVisible()
-  await page.getByRole('button', { name: 'Analyze' }).click()
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click()
 
   // The recorded label reading: printed numbers, one question about the amount eaten.
   await expect(page.getByRole('heading', { name: 'Check meal' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Total' })).toContainText('90')
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('90')
   await page.getByRole('button', { name: '2 bars' }).click()
-  await expect(page.getByRole('region', { name: 'Total' })).toContainText('180')
-  await page.getByRole('button', { name: 'Snack' }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('180')
+  await page.getByRole('button', { name: 'Snack', exact: true }).click()
+  await page.getByRole('button', { name: 'Add to Snack · 180 kcal' }).click()
 
   await expect(today).toBeVisible()
   const row = page.getByRole('listitem').filter({ hasText: 'Fitbar Choco Delight' }).first()
