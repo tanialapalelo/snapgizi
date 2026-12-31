@@ -19,6 +19,12 @@ type Props = {
   deleteError?: string
 }
 
+/** The form for a saved meal: item by item when it has several, one form otherwise. */
+export function EditMeal({ meal, onSaved, onCancel }: { meal: Meal; onSaved: () => void; onCancel: () => void }) {
+  const Form = meal.items.length > 1 ? EditItems : AddMeal
+  return <Form meal={meal} onSaved={onSaved} onCancel={onCancel} />
+}
+
 // A meal's `<li>`: tap the row to edit it in place. Where deleting is offered,
 // Delete sits under the meal, apart from the row's own tap target.
 export function MealRow(p: Props) {
@@ -26,11 +32,7 @@ export function MealRow(p: Props) {
   if (p.editing) {
     return (
       <li>
-        {m.items.length > 1 ? (
-          <EditItems meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
-        ) : (
-          <AddMeal meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
-        )}
+        <EditMeal meal={m} onSaved={p.onEdited} onCancel={p.onCancelEdit} />
       </li>
     )
   }

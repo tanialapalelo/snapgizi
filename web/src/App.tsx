@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AddMeal } from './AddMeal'
 import { AuthForm } from './AuthForm'
 import { formatDay, localDate, weekOf } from './day'
@@ -8,10 +8,12 @@ import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { Settings } from './Settings'
-import { MealRow } from './MealRow'
-import { SlotSections } from './SlotSections'
+import { EditMeal } from './MealRow'
+import { MealCards } from './MealCards'
+import { TodayHead } from './PageHead'
 import { useWide } from './useWide'
 import { WeekStrip } from './WeekStrip'
+import { WeightChip } from './WeightChip'
 import { Workouts } from './Workouts'
 import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
 
@@ -96,6 +98,13 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [historyKey, setHistoryKey] = useState(0)
   // from 960px the rail stays on forms; on phones it hides so it cannot cover Save
   const wide = useWide()
+  const editing = day?.meals.find((m) => m.id === editingId)
+  const formOpen = adding !== null || editing !== undefined
+  // the form takes the place of the meals, which may have been tapped far down the page
+  const form = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (formOpen) form.current?.scrollIntoView?.()
+  }, [formOpen])
 
   // Meals or the timezone may have changed on another screen, so every move
   // through the nav asks the server for Today again.
@@ -129,12 +138,12 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     return () => ctrl.abort()
   }, [])
 
-  // The week strip's dots come from the days with something logged; they follow Today.
+  // The week strip's circles come from the days with something logged; they follow Today.
   const loaded = day !== null
   useEffect(() => {
     if (!loaded) return
     const ctrl = new AbortController()
-    getHistory(ctrl.signal).then(setPast).catch(() => undefined) // without them the dots are just missing
+    getHistory(ctrl.signal).then(setPast).catch(() => undefined) // without them the circles are just empty
     return () => ctrl.abort()
   }, [loaded, pastVersion])
 
@@ -193,62 +202,58 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const meals = day?.meals ?? []
   const now = new Date()
   const todayDate = localDate(now, user.timezone)
-  const logged = past.map((d) => d.date).filter((date) => date !== todayDate)
-  if (meals.length > 0 || (day?.workouts?.length ?? 0) > 0) logged.push(todayDate)
+  const yesterday = new Date(Date.parse(todayDate) - 86_400_000).toISOString().slice(0, 10)
+  function openDay(date: string) {
+    setOpenDate(date)
+    setHistory(true)
+  }
   return (
     <>
-      <main className="shell shell-wide">
-        <header className="page-head">
-          <p className="eyebrow">{formatDay(now, user.timezone)}</p>
-          <h1>Today</h1>
-        </header>
-        <div className="today-grid">
-          <div className="today-side">
-            <WeekStrip
-              week={weekOf(now, user.timezone)}
-              logged={logged}
-              today={todayDate}
-              onOpen={(date) => {
-                setOpenDate(date)
-                setHistory(true)
-              }}
-            />
-            <DaySummary totals={totals} targets={targets} />
-            {failed && (
-              <p role="alert" className="alert">
-                Today could not be loaded. Reload to try again.
-              </p>
-            )}
-          </div>
-          <div className="today-meals">
-            {adding && <AddMeal key={adding.slot ?? "any"} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
-            <SlotSections loading={day === null && !failed} meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })}
-              renderMeal={(m) => (
-                <MealRow
-                  key={m.id}
-                  meal={m}
-                  timezone={user.timezone}
-                  editing={editingId === m.id}
-                  onEdit={() => setEditingId(m.id)}
-                  // saving changes the totals, so Today loads again
-                  onEdited={() => { setEditingId(null); reload() }}
-                  onCancelEdit={() => setEditingId(null)}
-                />
-              )}
-            />
-            <Workouts workouts={day?.workouts ?? []} totalKcal={day?.workouts_kcal ?? 0} canAdd={day !== null} onChanged={reload} onBusy={setWorkoutBusy} />
-          </div>
+      <main className="shell day-page">
+        <div className="day-side">
+          <TodayHead date={formatDay(now, user.timezone)} onYesterday={() => openDay(yesterday)} onHistory={() => go('history')} />
+          <WeekStrip week={weekOf(now, user.timezone)} past={past} today={todayDate} eaten={totals.kcal} target={targets.kcal} onOpen={openDay} />
+          <DaySummary totals={totals} targets={targets} />
+          <WeightChip />
+          {failed && (
+            <p role="alert" className="alert">
+              Today could not be loaded. Reload to try again.
+            </p>
+          )}
         </div>
-        <footer className="account">
-          <p>
-            Logged in as <span>{user.email}</span>
-          </p>
-          <button type="button" className="button-text" onClick={() => void leave()}>
-            Log out
-          </button>
-        </footer>
+        <div className="day-main">
+          {formOpen ? (
+            <div className="day-form" ref={form}>
+              <h2>{editing ? 'Edit meal' : 'Add meal'}</h2>
+              {editing ? (
+                <EditMeal
+                  key={editing.id}
+                  meal={editing}
+                  // saving changes the totals, so Today loads again
+                  onSaved={() => { setEditingId(null); reload() }}
+                  onCancel={() => setEditingId(null)}
+                />
+              ) : (
+                <AddMeal key={adding?.slot ?? 'any'} slot={adding?.slot} onSaved={saved} onCancel={() => setAdding(null)} />
+              )}
+            </div>
+          ) : (
+            <MealCards meals={meals} timezone={user.timezone} loading={day === null && !failed} onAdd={(slot) => setAdding({ slot })} onEdit={setEditingId} />
+          )}
+        </div>
+        <div className="day-rest">
+          <Workouts workouts={day?.workouts ?? []} totalKcal={day?.workouts_kcal ?? 0} canAdd={day !== null} onChanged={reload} onBusy={setWorkoutBusy} />
+          <footer className="account">
+            <p>
+              Logged in as <span>{user.email}</span>
+            </p>
+            <button type="button" className="button-text" onClick={() => void leave()}>
+              Log out
+            </button>
+          </footer>
+        </div>
       </main>
-      {(wide || (!adding && editingId === null && !workoutBusy)) && <Nav current={current} onGo={go} />}
+      {(wide || (!formOpen && !workoutBusy)) && <Nav current={current} onGo={go} />}
     </>
   )
 }

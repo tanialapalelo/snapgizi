@@ -35,7 +35,7 @@ type Props = {
 type Mode = { kind: 'none' } | { kind: 'add' } | { kind: 'edit'; id: string }
 
 // The Workouts section of a day. Burned kcal are shown, never counted: they do
-// not touch "kcal left" or the targets. A day without workouts shows only "+ Add workout".
+// not touch "kcal left" or the targets. A day without workouts shows only "Add workout".
 export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Props) {
   const [mode, setMode] = useState<Mode>({ kind: 'none' })
   const busy = mode.kind !== 'none'
@@ -52,10 +52,10 @@ export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Pro
 
   if (workouts.length === 0 && !canAdd && !busy) return null
   return (
-    <section aria-labelledby="workouts-title" className="slot workouts">
-      <header className="slot-head">
+    <section aria-labelledby="workouts-title" className="workouts">
+      <header className="section-head">
         <h2 id="workouts-title">Workouts</h2>
-        {totalKcal > 0 && <p className="slot-kcal">about {totalKcal} kcal burned</p>}
+        {totalKcal > 0 && <p className="workouts-total">about {totalKcal} kcal burned</p>}
       </header>
       <ul>
         {workouts.map((w) =>
@@ -64,7 +64,7 @@ export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Pro
               <EditWorkout workout={w} onSaved={done} onCancel={cancel} />
             </li>
           ) : (
-            <li key={w.id} className="meal-row">
+            <li key={w.id} className="workout">
               <button type="button" className="workout-row" disabled={busy} onClick={() => setMode({ kind: 'edit', id: w.id })}>
                 <span className="workout-name">
                   {w.name} · {w.minutes} min
