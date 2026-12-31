@@ -244,6 +244,8 @@ describe('App', () => {
     render(<App />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Today could not be loaded')
     expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add to/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Calories' })).not.toBeInTheDocument() // "2000 left" would be a guess
   })
 
   it('opens yesterday and all days from the head', async () => {
@@ -308,6 +310,7 @@ describe('App', () => {
         },
       },
       'PUT /api/profile': { status: 200, body: { ...targets, kcal: 2100 } },
+      'GET /api/today': { status: 200, body: emptyDay },
     })
     const user = userEvent.setup()
     render(<App />)

@@ -218,7 +218,8 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
         <div className="day-side">
           <TodayHead date={formatDay(now, user.timezone)} onYesterday={() => openDay(yesterday)} onHistory={() => go('history')} />
           <WeekStrip week={weekOf(now, user.timezone)} past={past} today={todayDate} eaten={totals.kcal} target={targets.kcal} onOpen={openDay} />
-          <DaySummary totals={totals} targets={targets} />
+          {/* without the day, "all left" and empty slots would be guesses */}
+          {(day || !failed) && <DaySummary totals={totals} targets={targets} />}
           <WeightChip />
           {failed && (
             <p role="alert" className="alert">
@@ -240,7 +241,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
               <AddMeal key={adding.slot ?? 'any'} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />
             </DayForm>
           ) : (
-            <MealCards meals={meals} timezone={user.timezone} loading={day === null && !failed} onAdd={(slot) => setAdding({ slot })} onEdit={setEditingId} />
+            (day || !failed) && <MealCards meals={meals} timezone={user.timezone} loading={day === null} onAdd={(slot) => setAdding({ slot })} onEdit={setEditingId} />
           )}
         </div>
         <div className="day-rest">

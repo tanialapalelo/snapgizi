@@ -60,13 +60,14 @@ export function Scan({ onSaved, onCancel, today }: Props) {
     return () => live.getTracks().forEach((t) => t.stop())
   }, [live])
 
-  // Grow with the text so the whole note stays visible.
+  // Grow with the text so the whole note stays visible, also when the box comes
+  // back after Check meal or the live camera.
   useEffect(() => {
     const box = noteBox.current
     if (!box) return
     box.style.height = 'auto'
     box.style.height = `${box.scrollHeight}px`
-  }, [note, photos.length])
+  }, [note, photos.length, stage.kind, live])
 
   async function takePhoto() {
     if (!canUseWebcam()) {
