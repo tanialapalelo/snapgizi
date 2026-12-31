@@ -11,7 +11,7 @@ The direction is the maintainer's, built from a set of reference shots of food a
 - **Moments:** the day's ring, and the food itself: the user's own photo gives each meal card its colour.
 - **Signature:** lime on near-black, and the four viewfinder corners (Scan, the login photo).
 
-The page stays dark and quiet; colour belongs to the ring, the three nutrients, the primary button and the food photos. There is one theme. While the "Night and lime" tickets are in progress, a screen may look unfinished until its ticket lands; nothing is deployed before the last one. Until then `docs/night-lime/` holds working reference code for it.
+The page stays dark and quiet; colour belongs to the ring, the three nutrients, the primary button and the food photos. There is one theme.
 
 ## 2. Tokens
 
@@ -75,6 +75,8 @@ Weights: 400 for text and the hero figure, 500 for titles, names and buttons, 60
 | `--tap` / `--tap-primary` | 44 / 52 | smallest tappable thing / primary button |
 | `--column` | 440 | the app column on phones |
 | `--nav-height` / `--nav-scan` / `--nav-dip` | 76 / 64 / 132 | the phone nav: the bar, the round Scan button, the width of its dip |
+| `--tap-scan` / `--shutter` | 56 / 80 | the round buttons and Analyze on Scan / the shutter |
+| `--sheet-width` | 480 | the Check meal result on wide screens |
 | `--ring` | 192 | the day's ring |
 | `--day-circle` / `--day-arc` | 35 / 42 | a day's filled circle / the arc round it |
 | `--card-height` / `--card-photo` | 118 / 102 | a meal card at least, and its photo; 172 / 156 on wide screens |
@@ -89,7 +91,7 @@ One curve, `--ease`. Things move when you touch them, or once when a screen open
 - **Press** (`--dur-fast` 120ms): a small scale down, 0.94 to 0.98.
 - **Sheet** (about 500ms): the Check meal result slides up after a scan.
 - **Page** (`--dur-enter` 360ms): a short fade and rise, once per screen.
-- **Scan line:** while the AI reads, a lime line moves over the photo with the part below it blurred. It is the only motion that repeats, because it shows real waiting.
+- **Scan line** (`--dur-scan` 2400ms one way): while the AI reads, a lime line moves over the photo with the part below it blurred. It is the only motion that repeats, because it shows real waiting.
 
 Reduced motion turns all of it off and shows the final state.
 

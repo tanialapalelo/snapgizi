@@ -71,12 +71,14 @@ describe('CheckMeal', () => {
     const fetchMock = mockSave()
     const onSaved = vi.fn()
     render(<CheckMeal {...props} onSaved={onSaved} />)
-    expect(screen.getByText('3 items · 550 kcal')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(/^550 kcal3 items/)
     expect(screen.getByRole('button', { name: /^Add to .* · 550 kcal$/ })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('checkbox', { name: /Chicken/ }))
-    expect(screen.getByText('2 items · 300 kcal')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(/^300 kcal2 items/)
     const add = screen.getByRole('button', { name: /^Add to .* · 300 kcal$/ })
+    // the nutrients follow the ticks: two items of 20, 10 and 5 g
+    expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['40g', '20g', '10g'])
 
     await userEvent.click(add)
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
@@ -106,7 +108,7 @@ describe('CheckMeal', () => {
   it('cannot save with nothing ticked', async () => {
     render(<CheckMeal {...props} />)
     for (const name of ['Rice', 'Chicken', 'Tempeh']) await userEvent.click(screen.getByRole('checkbox', { name: new RegExp(name) }))
-    expect(screen.getByText('0 items · 0 kcal')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(/^0 kcal0 items/)
     expect(screen.getByRole('button', { name: /^Add to / })).toBeDisabled()
   })
 
@@ -125,7 +127,7 @@ describe('CheckMeal', () => {
     const kcal = screen.getByLabelText('Rice kcal')
     await userEvent.clear(kcal)
     await userEvent.type(kcal, '300')
-    expect(screen.getByText('3 items · 650 kcal')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(/^650 kcal3 items/)
     await userEvent.click(screen.getByRole('button', { name: 'Done' }))
     await userEvent.click(screen.getByRole('button', { name: /^Add to / }))
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { items: { kcal: number }[] }

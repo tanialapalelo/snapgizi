@@ -79,6 +79,9 @@
   --column: 440px; /* the app column on phones */
   --column-wide: 1680px; /* the side bar plus the widest page body, from 960px up */
   --column-side: 400px; /* the left column on wide screens */
+  --tap-scan: 56px; /* the round buttons and Analyze on Scan */
+  --shutter: 80px; /* the round shutter */
+  --sheet-width: 480px; /* the Check meal sheet from 960px up */
   --rail: 200px; /* the side bar from 960px up */
   --icon: 20px;
   --ring: 192px; /* the day's ring */
@@ -97,6 +100,7 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 120ms;
   --dur-enter: 360ms;
+  --dur-scan: 2400ms; /* the scan line, one way */
   --dur-sheet: 500ms; /* the Check meal sheet sliding up */
 
   font-family: var(--font-ui);
@@ -1167,22 +1171,28 @@ select:focus-visible {
   display: none;
 }
 
-.scan .button-text {
-  color: var(--color-ink);
-}
-
 .viewfinder {
   position: relative;
   display: grid;
-  min-height: 320px;
   place-items: center;
-  padding: var(--space-6);
-  text-align: center;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: var(--space-6) auto 0;
 }
 
-.viewfinder p {
+/* An empty plate to aim with. */
+.scan-plate {
+  display: grid;
+  place-items: center;
+  width: 74%;
+  aspect-ratio: 1;
   margin: 0;
+  padding: 0 var(--space-10);
   color: var(--color-ink-2);
+  font-size: var(--text-control);
+  text-align: center;
+  border: 1px dashed var(--color-dash);
+  border-radius: var(--radius-round);
 }
 
 .corner {
@@ -1197,114 +1207,160 @@ select:focus-visible {
 .corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: var(--radius-corner); }
 .corner.br { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: var(--radius-corner); }
 
+/* The camera or the photos fill the space inside the corners. */
+.scan-live,
+.scan-photos {
+  position: absolute;
+  inset: var(--space-3);
+  width: calc(100% - 2 * var(--space-3));
+  height: calc(100% - 2 * var(--space-3));
+  overflow: hidden;
+  border-radius: calc(var(--radius-corner) - var(--space-3));
+}
+
 .scan-live {
-  display: block;
-  width: 100%;
-  max-height: 60vh;
   object-fit: cover;
-  border-radius: var(--radius-md);
 }
 
 .scan-photos {
-  display: flex;
-  gap: var(--space-2);
+  display: grid;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.scan-photos:not([data-count='1']) {
+  grid-template-columns: 1fr 1fr;
+}
+
+.scan-photos[data-count='3'] li:first-child {
+  grid-row: span 2;
+}
+
+.scan-photos li {
+  min-width: 0;
+  min-height: 0;
+}
+
 .scan-photos img {
   display: block;
-  width: 96px;
-  height: 96px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border-radius: var(--radius-md);
+}
+
+/* While the photo is read a lime line moves over it, blurred below. */
+.scan-line {
+  position: absolute;
+  inset: 50% var(--space-3) var(--space-3);
+  border-top: 2px solid var(--color-primary);
+  border-radius: 0 0 calc(var(--radius-corner) - var(--space-3)) calc(var(--radius-corner) - var(--space-3));
+  backdrop-filter: blur(9px);
+  animation: scan-line var(--dur-scan) ease-in-out infinite alternate;
+}
+
+@keyframes scan-line {
+  from {
+    top: var(--space-3);
+  }
+
+  to {
+    top: calc(100% - var(--space-4));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-line {
+    animation: none;
+  }
 }
 
 .scan-full,
 .scan-reading {
   margin: 0;
   text-align: center;
+}
+
+.scan-full {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.scan-reading {
+  font-size: var(--text-lg);
   font-weight: var(--weight-medium);
 }
 
-.scan-actions {
+.scan-panel {
   display: grid;
-  justify-items: center;
+  align-content: center;
   gap: var(--space-4);
   margin-top: var(--space-6);
 }
 
-.scan-actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+.scan-panel .button-text {
+  color: var(--color-muted);
 }
 
-/* The round shutter with its caption underneath. */
+.scan-panel .button-round {
+  width: var(--tap-scan);
+  height: var(--tap-scan);
+}
+
+/* On phones the controls sit in the middle of what the viewfinder leaves. */
+@media (max-width: 959px) {
+  .shell.scan {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: var(--space-6);
+  }
+
+  .scan-panel {
+    flex: 1;
+  }
+}
+
+/* Gallery on the left, the shutter in the middle. */
+.scan-bar {
+  display: grid;
+  grid-template-columns: var(--tap-scan) 1fr var(--tap-scan);
+  align-items: center;
+  justify-items: center;
+  margin: 0 var(--space-6);
+}
+
+/* Gallery, Analyze and camera in one row. */
+.scan-send {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.scan-analyze {
+  flex: 1;
+  min-height: var(--tap-scan);
+}
+
 .shutter {
   display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--color-ink);
-  background: none;
-  border: 0;
-}
-
-.shutter-disc {
-  display: grid;
   place-items: center;
-  width: 72px;
-  height: 72px;
+  width: var(--shutter);
+  height: var(--shutter);
   color: var(--color-on-primary);
   background: var(--color-primary);
-  border: 0;
+  background-clip: content-box;
+  border: 2px solid var(--color-primary);
   border-radius: var(--radius-round);
+  padding: 6px;
   transition: transform var(--dur-fast) var(--ease);
 }
 
-.shutter:active .shutter-disc {
-  transform: scale(0.94);
-}
-
-/* A quiet outlined button for the other ways to add a photo. */
-.scan-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding: 0 var(--space-5);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--color-ink);
-  background: none;
-  border: 1px solid var(--color-dash);
-  border-radius: var(--radius-round);
+.shutter:active {
+  transform: scale(0.96);
 }
 
 /* ---------- Check meal ---------- */
-
-.meal-macros {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  color: var(--color-ink-2);
-  font-size: var(--text-xs);
-}
-
-.meal-macros > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
 
 /* The photo fills the top of the screen; the result is a sheet over the lower
    part (rendered on <body>, see CheckMeal). The page itself never scrolls. */
@@ -1336,7 +1392,8 @@ main.check {
   inset: auto 0 0;
   z-index: 10;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-auto-rows: auto;
   gap: var(--space-3);
   width: 100%;
   max-width: calc(var(--column) + 2 * var(--space-5));
@@ -1362,17 +1419,23 @@ main.check {
 
 .check-close {
   position: absolute;
-  top: calc(-1 * (var(--tap) + var(--space-3)));
-  left: var(--space-4);
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  color: var(--color-ink);
-  background: var(--color-surface);
-  border: 0;
-  border-radius: var(--radius-round);
+  top: calc(var(--space-4) + env(safe-area-inset-top));
+  left: var(--space-5);
+  background: var(--color-bg);
+}
+
+.check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.check-count {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: right;
 }
 
 .check-scroll {
@@ -1386,10 +1449,23 @@ main.check {
 
 .check-total {
   margin: 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
+  font-size: var(--text-hero);
   line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
+}
+
+.check-total span {
+  color: var(--color-muted);
+  font-size: var(--text-md);
+}
+
+/* The items belong to the title above them. */
+.check-scroll .section-head {
+  margin-bottom: calc(-1 * var(--space-4));
+}
+
+.tiles [data-macro] dt {
+  color: var(--tone);
 }
 
 .check-items {
@@ -1404,7 +1480,6 @@ main.check {
   display: grid;
   gap: var(--space-2);
   background: var(--color-surface);
-  border: 1px solid var(--color-hairline);
   border-radius: var(--radius-lg);
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
@@ -1472,8 +1547,8 @@ main.check {
   padding: 0 var(--space-3);
   font: inherit;
   color: var(--color-ink);
-  background: var(--color-surface);
-  border: 2px solid var(--color-field);
+  background: var(--color-bg);
+  border: 1px solid var(--color-field);
   border-radius: var(--radius-md);
 }
 
@@ -1494,21 +1569,6 @@ main.check {
 .check-actions {
   display: grid;
   gap: var(--space-2);
-}
-
-.button-ghost {
-  min-height: var(--tap);
-  padding: 0 var(--space-6);
-  font-weight: var(--weight-medium);
-  color: var(--color-ink);
-  background: none;
-  border: 1px solid var(--color-dash);
-  border-radius: var(--radius-round);
-  transition: transform var(--dur-fast) var(--ease);
-}
-
-.button-ghost:active {
-  transform: scale(0.97);
 }
 
 .check-items small {
@@ -1561,6 +1621,10 @@ main.check {
   border: 1px solid var(--color-dash);
   border-radius: var(--radius-round);
   transition: transform var(--dur-fast) var(--ease);
+}
+
+.chip:disabled {
+  color: var(--color-muted);
 }
 
 .chip:active {
@@ -1853,6 +1917,38 @@ body:has(.nav) .shell {
     padding-top: calc(var(--space-12) + var(--space-3));
   }
 
+  /* Scan: the viewfinder beside its controls, in the middle of the screen. */
+  .shell.scan {
+    display: grid;
+    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 460px) minmax(0, 360px);
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0 var(--space-12);
+    max-width: none;
+  }
+
+  .scan .head {
+    grid-column: 1 / -1;
+  }
+
+  /* Check meal: the photo keeps the left side, the result fills the right. */
+  .check-photo {
+    width: calc(100% - var(--sheet-width));
+    height: 100dvh;
+  }
+
+  .check-sheet {
+    inset: 0 0 0 auto;
+    width: var(--sheet-width);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: var(--space-6) var(--space-8);
+    border-radius: 0;
+  }
+
   /* Settings: its two forms side by side. */
   .settings {
     display: grid;
@@ -1892,12 +1988,42 @@ body:has(.nav) .shell {
   white-space: nowrap; /* a chip never splits; several wrap as whole chips */
 }
 
+.origin-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.origin-tiles button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 78px;
+  padding: 0;
+  font-size: var(--text-sm);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-tile);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.origin-tiles button:active {
+  transform: scale(0.96);
+}
+
+.origin-tiles [aria-pressed='true'] {
+  color: var(--color-on-primary);
+  font-weight: var(--weight-medium);
+  background: var(--color-primary);
+}
+
 /* "Where is it from?" and the note, under the photos on Scan. */
 .scan-context {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
-  margin: var(--space-6) 0 var(--space-4);
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -1959,6 +2085,10 @@ body:has(.nav) .shell {
   gap: var(--space-2);
   min-width: 0;
   flex: 1;
+}
+
+.thumb-reset {
+  justify-self: start;
 }
 
 .thumb-crop-controls label {

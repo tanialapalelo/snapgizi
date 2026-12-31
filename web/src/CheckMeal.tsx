@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Pencil, X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { addScannedMeal, ApiError, type Origin, type Slot } from './api'
@@ -20,6 +20,12 @@ type Props = {
   onSaved: () => void
   onBack: () => void
 }
+
+const macros = [
+  { macro: 'carbs', label: 'Carbs', field: 'carbs_g' },
+  { macro: 'protein', label: 'Protein', field: 'protein_g' },
+  { macro: 'fat', label: 'Fat', field: 'fat_g' },
+] as const
 
 type Edit = { name: string; kcal: string }
 
@@ -85,23 +91,38 @@ export function CheckMeal({ reply, photoUrl, today, origins = [], onSaved, onBac
     <main className="check">
       <h1 className="visually-hidden">Check meal</h1>
       {photo && <img className="check-photo" src={photo} alt="Your meal" />}
+      <button type="button" className="button-round check-close" aria-label="Close" onClick={onBack}>
+        <X size={20} strokeWidth={1.75} aria-hidden="true" />
+      </button>
       {createPortal(
         // Rendered on <body>: `.shell` has an entrance transform, which would
         // make a fixed sheet inside it centre on the page, not the screen.
         <section className="check-sheet" role="region" aria-label="Result">
-          <button type="button" className="check-close" aria-label="Close" onClick={onBack}>
-            <X size={20} strokeWidth={2} aria-hidden="true" />
-          </button>
-          <p className="check-total">
-            {chosen.length} {noun} · {total.kcal} kcal
-            <OriginTags origins={origins} />
-          </p>
-          <p className="meal-macros" aria-label="Protein, carbs and fat">
-            <span data-macro="protein"><span className="dot" aria-hidden="true" />Protein {formatAmount(total.protein_g)} g</span>
-            <span data-macro="carbs"><span className="dot" aria-hidden="true" />Carbs {formatAmount(total.carbs_g)} g</span>
-            <span data-macro="fat"><span className="dot" aria-hidden="true" />Fat {formatAmount(total.fat_g)} g</span>
-          </p>
+          <header className="check-head">
+            <p className="check-total">
+              {total.kcal} <span>kcal</span>
+            </p>
+            <p className="check-count">
+              {chosen.length} {noun}
+              <OriginTags origins={origins} />
+            </p>
+          </header>
+          <dl className="tiles" aria-label="Carbs, protein and fat">
+            {macros.map((m) => (
+              <div key={m.macro} data-macro={m.macro}>
+                <dt>{m.label}</dt>
+                <dd>{formatAmount(total[m.field])}g</dd>
+              </div>
+            ))}
+          </dl>
           <div className="check-scroll">
+            <div className="section-head">
+              <h2>Items</h2>
+              <button type="button" onClick={() => setEditing((e) => !e)}>
+                {editing ? 'Done' : 'Edit items'}
+                {!editing && <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />}
+              </button>
+            </div>
             <ul className="check-items" aria-label="Items">
               {items.map((it, i) => (
                 <li key={i} data-ticked={ticked[i]}>
@@ -180,9 +201,6 @@ export function CheckMeal({ reply, photoUrl, today, origins = [], onSaved, onBac
             </p>
           )}
           <div className="check-actions">
-            <button type="button" className="button-ghost" onClick={() => setEditing((e) => !e)}>
-              {editing ? 'Done' : 'Edit items'}
-            </button>
             <button type="button" className="button-primary" disabled={busy || chosen.length === 0} onClick={() => void save()}>
               Add to {slotLabel} · {total.kcal} kcal
             </button>

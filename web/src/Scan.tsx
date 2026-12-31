@@ -1,9 +1,10 @@
-import { Camera, Images } from 'lucide-react'
+import { Camera, Images, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { AddMeal } from './AddMeal'
 import { ApiError, scanPhotos, type Origin } from './api'
-import { OriginChips } from './OriginChips'
 import { CheckMeal } from './CheckMeal'
+import { OriginTiles } from './OriginChips'
+import { BackHead } from './PageHead'
 import { resizePhoto } from './photo'
 import type { ScanReply } from './scanReply'
 
@@ -161,117 +162,103 @@ export function Scan({ onSaved, onCancel, today }: Props) {
     )
   }
   const reading = stage.kind === 'reading'
+  const full = photos.length >= MAX_PHOTOS
   return (
     <main className="shell scan">
-      <header className="page-head">
-        <button type="button" className="button-text" onClick={onCancel}>
-          ← Today
-        </button>
-        <h1>Scan</h1>
-      </header>
+      <BackHead title="Scan" back="Today" onBack={onCancel} />
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Meal photo from camera" onChange={(e) => void picked(e)} />
       <input ref={gallery} type="file" accept="image/*" multiple hidden aria-label="Meal photo from gallery" onChange={(e) => void picked(e)} />
-      {reading ? (
-        <p role="status" className="scan-reading">
-          Reading your plate
-        </p>
-      ) : (
-        <>
-          <div className="viewfinder">
-            <span className="corner tl" />
-            <span className="corner tr" />
-            <span className="corner bl" />
-            <span className="corner br" />
-            {live && <video ref={video} className="scan-live" aria-label="Live camera view" autoPlay playsInline muted />}
-            {photos.length === 0 && !live && <p>Fit the whole plate inside the corners</p>}
-            <ul className="scan-photos" aria-label="Photos">
-              {photos.map((p, i) => (
-                <li key={p.url}>
-                  <img src={p.url} alt={`Photo ${i + 1}`} />
-                </li>
-              ))}
-            </ul>
+      <div className="viewfinder">
+        <span className="corner tl" />
+        <span className="corner tr" />
+        <span className="corner bl" />
+        <span className="corner br" />
+        {live && <video ref={video} className="scan-live" aria-label="Live camera view" autoPlay playsInline muted />}
+        {photos.length === 0 && !live && <p className="scan-plate">Fit the whole plate inside the corners</p>}
+        {photos.length > 0 && !live && (
+          <ul className="scan-photos" aria-label="Photos" data-count={photos.length}>
+            {photos.map((p, i) => (
+              <li key={p.url}>
+                <img src={p.url} alt={`Photo ${i + 1}`} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {reading && <span className="scan-line" aria-hidden="true" />}
+      </div>
+      <div className="scan-panel">
+        {reading && (
+          <p role="status" className="scan-reading">
+            Reading your plate
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        )}
+        {!reading && (photos.length === 0 || live) && (
+          <div className="scan-bar">
+            {live ? (
+              <button type="button" className="button-round" aria-label="Cancel" onClick={() => setLive(null)}>
+                <X size={22} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="button" className="button-round" aria-label="Choose from gallery" onClick={() => gallery.current?.click()}>
+                <Images size={22} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="shutter" aria-label={live ? 'Capture' : 'Take photo'} onClick={() => void (live ? capture() : takePhoto())}>
+              <Camera size={26} strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </div>
-          {error && (
-            <p role="alert" className="alert">
-              {error}
-            </p>
-          )}
-          {live && (
-            <div className="scan-actions">
-              <button type="button" className="shutter" onClick={() => void capture()}>
-                <span className="shutter-disc">
-                  <Camera size={32} strokeWidth={2} aria-hidden="true" />
-                </span>
-                Capture
-              </button>
-              <button type="button" className="scan-secondary" onClick={() => setLive(null)}>
-                Cancel
-              </button>
-            </div>
-          )}
-          {photos.length === 0 && !live && (
-            <div className="scan-actions">
-              <button type="button" className="shutter" onClick={() => void takePhoto()}>
-                <span className="shutter-disc">
-                  <Camera size={32} strokeWidth={2} aria-hidden="true" />
-                </span>
-                Take photo
-              </button>
-              <button type="button" className="scan-secondary" onClick={() => gallery.current?.click()}>
-                <Images size={18} strokeWidth={2} aria-hidden="true" />
-                Choose from gallery
-              </button>
-            </div>
-          )}
-          {photos.length > 0 && !live && (
-            <>
-              {photos.length < MAX_PHOTOS ? (
-                <div className="scan-actions scan-actions-row">
-                  <button type="button" className="scan-secondary" onClick={() => void takePhoto()}>
-                    <Camera size={18} strokeWidth={2} aria-hidden="true" />
-                    Add photo
-                  </button>
-                  <button type="button" className="scan-secondary" onClick={() => gallery.current?.click()}>
-                    <Images size={18} strokeWidth={2} aria-hidden="true" />
-                    Choose from gallery
-                  </button>
-                </div>
-              ) : (
-                <p className="scan-full">3 of 3 photos</p>
+        )}
+        {!reading && photos.length > 0 && !live && (
+          <>
+            <fieldset className="scan-context">
+              <legend>
+                Where is it from? <small>pick any</small>
+              </legend>
+              <OriginTiles value={origin} onChange={setOrigin} />
+              <label className="field">
+                <span className="visually-hidden">Note</span>
+                <textarea
+                  ref={noteBox}
+                  rows={1}
+                  value={note}
+                  maxLength={NOTE_MAX}
+                  placeholder="Add a note, e.g. only half the rice"
+                  onChange={(e) => setNote(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))}
+                />
+              </label>
+              {note.length >= NOTE_MAX - 40 && (
+                <small className="scan-counter" aria-live="polite">
+                  {note.length} / {NOTE_MAX}
+                </small>
               )}
-              <fieldset className="scan-context">
-                <legend>
-                  Where is it from? <small>pick any</small>
-                </legend>
-                <OriginChips value={origin} onChange={setOrigin} bare />
-                <label className="field">
-                  <span className="visually-hidden">Note</span>
-                  <textarea
-                    ref={noteBox}
-                    rows={3}
-                    value={note}
-                    maxLength={NOTE_MAX}
-                    placeholder="e.g. only half the rice"
-                    onChange={(e) => setNote(e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX))}
-                  />
-                </label>
-                {note.length >= NOTE_MAX - 40 && (
-                  <small className="scan-counter" aria-live="polite">
-                    {note.length} / {NOTE_MAX}
-                  </small>
-                )}
-              </fieldset>
+            </fieldset>
+            <div className="scan-bar scan-send">
+              {!full && (
+                <button type="button" className="button-round" aria-label="Choose from gallery" onClick={() => gallery.current?.click()}>
+                  <Images size={22} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              )}
               <button type="button" className="button-primary scan-analyze" onClick={() => void analyze()}>
                 Analyze
               </button>
-              <button type="button" className="button-text" onClick={() => void analyze(true)}>
-                Skip, just analyze
-              </button>
-            </>
-          )}
-        </>
-      )}
+              {!full && (
+                <button type="button" className="button-round" aria-label="Add photo" onClick={() => void takePhoto()}>
+                  <Camera size={22} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {full && <p className="scan-full">3 of 3 photos</p>}
+            <button type="button" className="button-text" onClick={() => void analyze(true)}>
+              Skip, just analyze
+            </button>
+          </>
+        )}
+      </div>
     </main>
   )
 }
