@@ -111,6 +111,7 @@ Reduced motion turns all of it off and shows the final state.
 - **Chart:** one bar per day in lime, a dashed line at the target. A day over the target simply rises past the line. Hover shows the day and its kcal; the rows below hold the same numbers.
 - **Form field:** `<label className="field">Label <input /></label>`. Short numbers side by side in `.field-row`. Decimal numbers are `type="text" inputMode="decimal"` and read with `parseAmount`.
 - **Error:** `<p role="alert" className="alert">`.
+- **App icon:** the ring of Today in the three nutrient colours round a plate, on `--color-bg` (`web/public/favicon.svg`; the PNGs are drawn from it).
 - **Icons:** lucide only, line style, 1.5 to 1.75 stroke, `currentColor`. An icon-only button always has an `aria-label`.
 - The maths and wording live in `src/nutrients.ts` and the user's local day in `src/day.ts`, each tested on its own.
 
