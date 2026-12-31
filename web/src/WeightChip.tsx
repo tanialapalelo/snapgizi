@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Weight } from 'lucide-react'
 import { ApiError, getWeight, logWeight } from './api'
 import { parseAmount } from './nutrients'
 
-// One tap on the chip opens a field; saving logs today's weight, and logging
+// One tap on the row opens a field; saving logs today's weight, and logging
 // again the same day overwrites it.
 export function WeightChip() {
   const [kg, setKg] = useState<number | null>(null)
@@ -14,7 +15,7 @@ export function WeightChip() {
     const ctrl = new AbortController()
     getWeight(ctrl.signal)
       .then((w) => setKg(w.weight_kg))
-      .catch(() => undefined) // the chip just stays on "Log weight"
+      .catch(() => undefined) // the row just stays on "Log weight"
     return () => ctrl.abort()
   }, [])
 
@@ -38,18 +39,19 @@ export function WeightChip() {
     return (
       <button
         type="button"
-        className="chip"
+        className="dashed"
         onClick={() => {
           setText(kg === null ? '' : String(kg))
           setEditing(true)
         }}
       >
         {kg === null ? 'Log weight' : `Weight ${kg} kg`}
+        <Weight size={20} strokeWidth={1.5} aria-hidden="true" />
       </button>
     )
   }
   return (
-    <form onSubmit={(e) => void submit(e)} className="weight-form">
+    <form onSubmit={(e) => void submit(e)} className="weight-form weight-log">
       <label className="field">
         Weight today (kg)
         <input type="text" inputMode="decimal" autoComplete="off" autoFocus value={text} onChange={(e) => setText(e.target.value)} />

@@ -75,6 +75,9 @@ Weights: 400 for text and the hero figure, 500 for titles, names and buttons, 60
 | `--tap` / `--tap-primary` | 44 / 52 | smallest tappable thing / primary button |
 | `--column` | 440 | the app column on phones |
 | `--nav-height` / `--nav-scan` / `--nav-dip` | 76 / 64 / 132 | the phone nav: the bar, the round Scan button, the width of its dip |
+| `--ring` | 192 | the day's ring |
+| `--day-circle` / `--day-arc` | 35 / 42 | a day's filled circle / the arc round it |
+| `--card-height` / `--card-photo` | 118 / 102 | a meal card at least, and its photo; 172 / 156 on wide screens |
 | `--rail` | 200 | the side bar |
 | `--column-side` | 400 | the left column on wide screens |
 

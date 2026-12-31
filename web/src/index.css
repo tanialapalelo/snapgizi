@@ -69,7 +69,6 @@
   --radius-round: 999px; /* buttons, chips, dashed rows, round buttons */
   --corner: 76px; /* the arms of a viewfinder corner */
   --bar-height: 4px; /* macro bars */
-  --bar-height-hero: 8px; /* the kcal bar */
 
   /* Size. */
   --tap: 44px; /* the smallest anything tappable gets */
@@ -82,6 +81,11 @@
   --column-side: 400px; /* the left column on wide screens */
   --rail: 200px; /* the side bar from 960px up */
   --icon: 20px;
+  --ring: 192px; /* the day's ring */
+  --day-circle: 35px; /* a day's filled circle */
+  --day-arc: 42px; /* the arc round it */
+  --card-height: 118px; /* a meal card at least; 172 on wide screens */
+  --card-photo: 102px; /* the photo on it; 156 on wide screens */
   --sheet-max-height: 68dvh; /* the Check meal sheet; the photo shows above it */
   --photo-height: 55dvh; /* the Check meal photo; the sheet slides over its lower part */
   --thumb-large: 480px; /* the thumbnail dialog's image width */
@@ -94,7 +98,7 @@
   --dur-fast: 120ms;
   --dur-enter: 360ms;
   --dur-sheet: 500ms; /* the Check meal sheet sliding up */
-  --dur-fill: 900ms; /* the kcal and macro bars filling, once */
+  --dur-fill: 900ms; /* bars filling, once */
 
   font-family: var(--font-ui);
   font-size: var(--text-md);
@@ -420,10 +424,6 @@ select:focus-visible {
   border-radius: var(--radius-round);
 }
 
-.bar-hero {
-  height: var(--bar-height-hero);
-}
-
 .bar span {
   display: block;
   height: 100%;
@@ -446,88 +446,410 @@ select:focus-visible {
   border-radius: var(--radius-round);
 }
 
-/* ---------- Day summary (Today) ---------- */
+/* ---------- Heads ---------- */
 
-.day-summary {
+/* A centred title between two round buttons. */
+.head {
   display: grid;
-  gap: var(--space-5);
-  padding: var(--space-4);
-  font-variant-numeric: tabular-nums;
-}
-
-.day-hero {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
-}
-
-.day-hero-figure {
-  font-size: var(--text-hero);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-tight);
-}
-
-.day-eaten-of {
-  margin: 0 0 var(--space-3);
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-}
-
-.macros {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.macro {
-  min-width: 0;
-}
-
-.macro p {
-  margin: 0;
-}
-
-.macro-name {
-  display: flex;
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.head h1 {
+  font-size: var(--text-title);
   font-weight: var(--weight-medium);
 }
 
-.macro-figure {
-  margin-top: var(--space-1) !important;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-
-.macro .bar {
-  margin: var(--space-2) 0;
-}
-
-.macro-left {
-  color: var(--color-ink-2);
+.head p {
+  margin: 0;
+  color: var(--color-muted);
   font-size: var(--text-xs);
 }
 
-.day-weight {
+.button-round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-round);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.button-round:active {
+  transform: scale(0.94);
+}
+
+/* A section's title on the left; its action or its total on the right. */
+.section-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+
+.section-head button {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
-  padding-top: var(--space-3);
+  min-height: var(--tap);
+  padding: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  background: none;
+  border: 0;
+}
+
+/* ---------- A day: Today ---------- */
+
+.day-side {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.day-main,
+.day-rest {
+  margin-top: var(--space-5);
+}
+
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: var(--space-2) calc(-1 * var(--space-1)) 0;
+}
+
+.week-day {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.week-day:active {
+  transform: scale(0.94);
+}
+
+.week-weekday {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+/* The number in its circle, and the arc round it. */
+.day-circle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--day-arc);
+  height: var(--day-arc);
+  font-size: var(--text-sm);
+}
+
+.day-circle svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.day-circle circle {
+  fill: none;
+  stroke: var(--color-track);
+  stroke-width: 1.75;
+}
+
+.day-circle circle + circle {
+  stroke: var(--color-carbs);
+  stroke-linecap: round;
+}
+
+.day-number {
+  display: grid;
+  place-items: center;
+  width: var(--day-circle);
+  height: var(--day-circle);
+  border-radius: var(--radius-round);
+}
+
+[data-state='logged'] .day-number {
+  color: var(--color-on-primary);
+  background: linear-gradient(color-mix(in srgb, var(--color-carbs), var(--color-primary) 65%), var(--color-carbs));
+}
+
+[data-state='today'] .day-number {
+  color: var(--color-on-primary);
+  font-weight: var(--weight-bold);
+  background: var(--color-primary);
+}
+
+[data-state='today'] circle + circle {
+  stroke: var(--color-primary);
+}
+
+.day-summary {
+  display: grid;
+  grid-template-columns: var(--ring) auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-strip + .day-summary {
   border-top: 1px solid var(--color-hairline);
+}
+
+.day-summary p {
+  margin: 0;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: var(--ring);
+  height: var(--ring);
+}
+
+.ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ring > svg path {
+  fill: none;
+  stroke: var(--color-track);
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+
+.ring > svg .ring-fill {
+  stroke: var(--tone);
+}
+
+.ring p {
+  position: relative;
+}
+
+.ring-left {
+  padding: 6px var(--space-3);
+  font-size: var(--text-xs);
+  background: var(--color-surface);
+  border-radius: var(--radius-round);
+}
+
+.ring .ring-kcal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--text-hero);
+  line-height: var(--leading-tight);
+}
+
+.ring-of {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.meters {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.meter-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.meter-row b {
+  font-weight: var(--weight-bold);
+}
+
+.meter-name {
+  display: block;
+  color: var(--tone);
+  font-size: var(--text-control);
+}
+
+/* A stack of thin lines, lit from the bottom up to the share eaten. */
+.meter {
+  --lines: 0 1.25px, transparent 1.25px 2.83px;
+  position: relative;
+  flex: none;
+  width: 12px;
+  height: 38px;
+  background: repeating-linear-gradient(to top, var(--color-dash) var(--lines));
+}
+
+.meter span {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to top, var(--tone) var(--lines));
+}
+
+/* A form takes the place of the meals; on phones it has the page to itself. */
+.day-form {
+  display: grid;
+  gap: var(--space-3);
+  scroll-margin-top: var(--space-3);
+}
+
+.day-form h2 {
+  font-size: var(--text-title);
+}
+
+@media (max-width: 959px) {
+  .day-page:has(.day-form) :is(.day-side, .day-rest) {
+    display: none;
+  }
+
+  .day-page:has(.day-form) .day-main {
+    margin-top: 0;
+  }
+}
+
+/* ---------- Meal cards ---------- */
+
+.meal-cards {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meal-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: var(--card-height);
+  overflow: hidden;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+
+.meal-skeleton {
+  min-height: var(--card-height);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+
+/* The card takes its colour from the food on it. */
+.meal-glow {
+  position: absolute;
+  z-index: -1;
+  inset: -30px;
+  background-position: center;
+  background-size: cover;
+  opacity: 0.42;
+  filter: blur(34px) saturate(1.5);
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.35), #000);
+}
+
+.meal-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-lg);
+}
+
+.meal-text .meal-when {
   color: var(--color-ink-2);
   font-size: var(--text-sm);
 }
 
-.day-weight .weight-form {
-  flex-basis: 100%;
+.meal-when b {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
 }
 
-/* ---------- Sections and cards ---------- */
+.meal-text .meal-name {
+  display: -webkit-box;
+  margin-top: var(--space-1);
+  font-size: var(--text-md);
+  line-height: 1.35;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meal-grams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  color: var(--tone);
+  font-size: var(--text-xs);
+}
+
+.meal-grams span {
+  color: var(--tone);
+  white-space: nowrap;
+}
+
+.meal-card .meal-thumb {
+  position: relative;
+  width: var(--card-photo);
+  height: auto;
+  margin: var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+/* The photo fills the card's height and never makes the card taller. */
+.meal-card .meal-thumb img {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- Workouts: nothing here is red ---------- */
+
+.workouts ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workouts ul:not(:empty) {
+  margin-bottom: var(--space-2);
+}
+
+.workouts-total {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.workout {
+  display: flex;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- Cards ---------- */
 
 .card {
   display: grid;
@@ -546,10 +868,6 @@ select:focus-visible {
 
 .slot {
   margin-top: var(--space-6);
-}
-
-.today-meals > .slot:first-child {
-  margin-top: 0;
 }
 
 .slot-head {
@@ -702,68 +1020,6 @@ button.slot-empty {
 
 .account .button-text {
   color: var(--color-ink);
-}
-
-/* ---------- Week strip ---------- */
-
-.week-strip {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-1);
-  max-width: 520px;
-}
-
-.week-day {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: var(--space-1);
-  flex: 1 1 0;
-  min-width: var(--tap);
-  min-height: 64px;
-  padding: var(--space-2) 0;
-  color: var(--color-ink);
-  font: inherit;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease);
-}
-
-.week-day:active {
-  transform: scale(0.94);
-}
-
-.week-day-today {
-  color: var(--color-on-primary);
-  background: var(--color-primary);
-}
-
-.week-weekday {
-  color: var(--color-ink-2);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-}
-
-.week-day-today .week-weekday {
-  color: var(--color-on-primary);
-}
-
-.week-date {
-  font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
-}
-
-.week-dot {
-  width: 6px;
-  height: 6px;
-  background: var(--color-primary);
-  border-radius: var(--radius-round);
-}
-
-.week-day-today .week-dot {
-  background: var(--color-on-primary);
 }
 
 /* ---------- History ---------- */
@@ -1376,6 +1632,13 @@ main.check {
   gap: var(--space-2);
 }
 
+/* On Today the form keeps the dashed edge of the row it opened from. */
+.weight-log {
+  padding: var(--space-4);
+  border: 1px dashed var(--color-dash);
+  border-radius: var(--radius-lg);
+}
+
 .weight-form > :is(.button-text, .alert) {
   grid-column: 1 / -1;
 }
@@ -1586,6 +1849,49 @@ body:has(.nav) .shell {
     padding: var(--space-6) var(--space-10) var(--space-16);
   }
 
+  /* A day: the head, the ring and the workouts on the left, meals beside them. */
+  .day-page {
+    --card-height: 172px;
+    --card-photo: 156px;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: var(--column-side) minmax(0, 1fr);
+    gap: 0 var(--space-12);
+    align-items: start;
+    max-width: none;
+  }
+
+  .day-main {
+    grid-area: 1 / 2 / span 2;
+    margin-top: 0;
+  }
+
+  /* Room for "Scan a meal" at the top right. */
+  .day-main .section-head {
+    min-height: var(--space-12);
+    padding-right: 190px;
+  }
+
+  .day-main .meal-cards {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .day-main .meal-cards .dashed {
+    height: 100%;
+    min-height: var(--space-16);
+    border-radius: var(--radius-lg);
+  }
+
+  .meal-text .meal-name {
+    font-size: var(--text-lg);
+  }
+
+  .day-form {
+    max-width: var(--column);
+  }
+
   /* Settings: its two forms side by side. */
   .settings {
     display: grid;
@@ -1599,42 +1905,16 @@ body:has(.nav) .shell {
     grid-column: 1 / -1;
   }
 
-  .shell-wide {
-    max-width: none;
-  }
-
   /* Every page beside the side bar starts at the same left edge. */
   body:has(.nav) .shell {
     margin-left: 0;
     margin-right: auto;
   }
 
-  body:has(.nav) .week-strip {
-    margin-left: 0;
-  }
-
   body:has(.nav) .day-list {
     max-width: 720px;
   }
 
-  .today-grid {
-    display: grid;
-    grid-template-columns: var(--column-side) minmax(0, 1fr);
-    gap: var(--space-8);
-    align-items: start;
-  }
-}
-
-.today-side {
-  display: grid;
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
-}
-
-@media (min-width: 960px) {
-  .today-side {
-    margin-bottom: 0;
-  }
 }
 
 /* ---------- Origin ---------- */
@@ -1739,34 +2019,18 @@ body:has(.nav) .shell {
   overflow-wrap: anywhere;
 }
 
-/* Workouts: a quiet section under the meals. Rows are full tap targets; nothing here is red. */
-.workouts {
-  margin-top: var(--space-6);
-}
-
-.workouts ul:not(:empty) + .dashed {
-  margin-top: var(--space-2);
-}
-
-.workouts-total {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--color-ink-2);
-}
-
 .workout-row {
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: var(--tap);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+  min-height: var(--space-12);
+  padding: var(--space-3) var(--space-4);
   text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-lg);
 }
 
 .workout-kcal {

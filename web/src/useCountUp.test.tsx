@@ -49,6 +49,6 @@ describe('useCountUp', () => {
     act(() => {
       vi.advanceTimersByTime(2000)
     })
-    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent(/^1180\s*kcal left\s*860 eaten of 2040$/)
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent(/^1180 left\s*860\s*of 2040 kcal$/)
   })
 })

@@ -42,10 +42,10 @@ describe('App', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     expect(screen.getByText('a@example.com')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent(/^2040\s*kcal left\s*0 eaten of 2040$/)
-    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('0 / 126 g126 g left')
-    expect(screen.getByRole('group', { name: 'Carbs' })).toHaveTextContent('0 / 243.8 g243.8 g left')
-    expect(screen.getByRole('group', { name: 'Fat' })).toHaveTextContent('0 / 62.3 g62.3 g left')
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent(/^2040 left\s*0\s*of 2040 kcal$/)
+    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('0/126gProtein')
+    expect(screen.getByRole('group', { name: 'Carbs' })).toHaveTextContent('0/244gCarbs')
+    expect(screen.getByRole('group', { name: 'Fat' })).toHaveTextContent('0/62gFat')
   })
 
   it('shows the nav on Today and Settings, and hides it on Scan and Add meal', async () => {
@@ -120,13 +120,13 @@ describe('App', () => {
     const user = userEvent.setup()
     render(<App />)
     await screen.findByRole('heading', { name: 'Today' })
-    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent(/^2040\s*kcal left/)
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent(/^2040 left/)
 
     await user.click(screen.getByRole('button', { name: 'History' }))
     await screen.findByRole('heading', { name: 'History' })
     await user.click(screen.getByRole('button', { name: 'Today' }))
 
-    expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent(/^1740\s*kcal left\s*300 eaten of 2040/)
+    expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent(/^1740 left\s*300\s*of 2040 kcal/)
   })
 
   it('shows no empty slot rows until Today has loaded', async () => {
@@ -143,12 +143,12 @@ describe('App', () => {
     render(<App />)
     await screen.findByRole('heading', { name: 'Today' })
     expect(screen.getByRole('status', { name: 'Loading meals' })).toBeInTheDocument()
-    expect(screen.queryByText('+ Add')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add to/ })).not.toBeInTheDocument()
 
     answer(Response.json(lunchDay))
     expect(await screen.findByText('Soto')).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Dinner/ })).toHaveTextContent('+ Add')
+    expect(screen.getByRole('button', { name: 'Add to Dinner' })).toBeInTheDocument()
   })
 
   it('keeps the meals on screen while Today refreshes, and does not refetch History on every reload', async () => {
@@ -194,50 +194,73 @@ describe('App', () => {
     const user = userEvent.setup()
     render(<App />)
     await screen.findByRole('heading', { name: 'Today' })
-    await screen.findByRole('button', { name: /Breakfast/ })
-    expect(screen.queryByText(/meals? today/)).not.toBeInTheDocument()
+    await screen.findByRole('button', { name: 'Add to Breakfast' })
     for (const name of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
-      expect(screen.getByRole('button', { name: new RegExp(name) })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: `Add to ${name}` })).toBeInTheDocument()
     }
-    await user.click(screen.getByRole('button', { name: /Dinner/ }))
+    await user.click(screen.getByRole('button', { name: 'Add to Dinner' }))
     expect(screen.getByLabelText('Slot')).toHaveValue('dinner')
   })
 
-  it('opens Add meal on the slot from a filled slot\'s plus button', async () => {
+  it('has no plus on a filled slot; "Add by hand" opens Add meal with the slot free to choose', async () => {
     mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: lunchDay } })
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Add to Lunch' }))
+    await screen.findByText('Soto')
+    expect(screen.queryByRole('button', { name: 'Add to Lunch' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add by hand' }))
+    await user.selectOptions(screen.getByLabelText('Slot'), 'lunch')
     expect(screen.getByLabelText('Slot')).toHaveValue('lunch')
   })
 
-  it('keeps Log weight and Add workout on Today, and shows no ring', async () => {
+  it('shows the form in place of the meals, and brings them back on Cancel', async () => {
+    mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: lunchDay } })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Edit Soto' }))
+    expect(screen.getByRole('heading', { name: 'Edit meal' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Meals' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('heading', { name: 'Meals' })).toBeInTheDocument()
+  })
+
+  it('keeps Log weight and Add workout on Today', async () => {
     mockApi({
       'GET /api/auth/session': { status: 200, body: { user: me } },
       'GET /api/today': { status: 200, body: emptyDay },
       'GET /api/weight': { status: 200, body: { weight_kg: null } },
     })
     const user = userEvent.setup()
-    const { container } = render(<App />)
+    render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Log weight' }))
     expect(screen.getByLabelText('Weight today (kg)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     await user.click(screen.getByRole('button', { name: 'Add workout' }))
     expect(screen.getByLabelText('Workout')).toBeInTheDocument()
-    expect(container.querySelector('svg[class*="ring"], .ring, .day-ring')).toBeNull()
   })
 
-  it('shows each meal under its slot with the slot kcal, and no meal count pill or Meals heading', async () => {
-    const meal = (id: string, slot: string, kcal: number) => ({ id, slot, name: id, kcal, protein_g: 1, carbs_g: 1, fat_g: 1, eaten_at: '2026-12-19T05:00:00Z', has_thumbnail: false, origins: [], items: [] })
-    const day = { date: '2026-12-19', totals: { kcal: 900, protein_g: 3, carbs_g: 3, fat_g: 3 }, meals: [meal('a', 'breakfast', 300), meal('b', 'lunch', 400), meal('c', 'lunch', 200)] }
-    mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/today': { status: 200, body: day } })
+  it('says Today could not be loaded, and offers no empty slots then', async () => {
+    mockApi({ 'GET /api/auth/session': { status: 200, body: { user: me } }, 'GET /api/history': { status: 200, body: { days: [] } } })
     render(<App />)
-    await screen.findByRole('region', { name: 'Breakfast' })
-    expect(screen.queryByText(/meals today/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Meals' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '+ Add manually' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Breakfast' })).toHaveTextContent('300 kcal')
-    expect(screen.getByRole('region', { name: 'Lunch' })).toHaveTextContent('600 kcal')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Today could not be loaded')
+    expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
+  })
+
+  it('opens yesterday and all days from the head', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T18:00:00Z') }) // 1 January in Jakarta
+    mockApi({
+      'GET /api/auth/session': { status: 200, body: { user: me } },
+      'GET /api/today': { status: 200, body: { ...emptyDay, date: '2027-01-01' } },
+      'GET /api/history': { status: 200, body: { days: [] } },
+      'GET /api/days/2026-12-31': { status: 200, body: { ...emptyDay, date: '2026-12-31' } },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Yesterday' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Thursday 31 December' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Today' }))
+    await user.click(await screen.findByRole('button', { name: 'All days' }))
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument()
   })
 
   it('marks today in the week strip and opens the tapped day', async () => {
@@ -319,7 +342,7 @@ describe('App', () => {
     expect(screen.getByLabelText(/Carbs per day/)).toHaveValue('243.8')
     await user.click(screen.getByRole('button', { name: 'Save targets' }))
 
-    expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent('eaten of 2100')
+    expect(await screen.findByRole('group', { name: 'Calories' })).toHaveTextContent('of 2100 kcal')
     const save = fetchMock.mock.calls.find(([path]) => path === '/api/profile')
     expect(JSON.parse(String(save?.[1]?.body))).toEqual({
       sex: 'male', age: 30, height_cm: 175, activity: 'light', goal: 'lose_fat',
@@ -423,11 +446,11 @@ describe('App', () => {
     expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ name: 'Nasi padang', slot: 'lunch', kcal: 2300, protein_g: 130 })
     expect(JSON.parse(String(post?.[1]?.body)).id).toMatch(/^[0-9a-f-]{36}$/)
 
-    const lunch = await screen.findByRole('region', { name: 'Lunch' })
-    expect(lunch).toHaveTextContent('Nasi padang')
+    const card = await screen.findByRole('button', { name: 'Edit Nasi padang' })
+    expect(card).toHaveTextContent('Lunch 15:00 • 2300 kcal')
     // Over target stays neutral: the words say "over", there is no alert.
-    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('260 kcal over')
-    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('130 / 126 g4 g over')
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('260 over')
+    expect(screen.getByRole('group', { name: 'Protein' })).toHaveTextContent('130/126g')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
