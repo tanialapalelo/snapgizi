@@ -33,8 +33,9 @@ the maintainer reads the comments, merges (or not)
 - **A human starts every run.** Only the label or a `/develop` comment from a user with write access starts the Developer. No scheduled runs.
 - **One ticket at a time.** The Developer refuses to start while any `agent/*` PR is open, and runs are serialized (`concurrency: factory-developer`).
 - **At most 2 automatic fix rounds per PR** (labels `fix-round-1`, `fix-round-2`). Then `needs-human` and the factory ignores the PR. To restart: remove `needs-human` and the `fix-round-*` labels, then push.
-- **Agents can't write code to GitHub themselves.** Claude always runs with a *read-only* App token. Only workflow steps push, after `scripts/check-commits.sh` passes (Conventional Commits, no Co-Authored-By, nothing under `.github/`).
-- **Agents can't change the factory.** Changes under `.github/` are refused, and the App has no `workflows` permission. If a ticket needs a workflow change, the Developer writes it in the PR body for the maintainer.
+- **Agents can't write code to GitHub themselves.** Claude always runs in a job whose token can only read, without the App's private key. Its commits go to a second job on a clean machine, which checks them with `main`'s own `scripts/check-commits.sh` (Conventional Commits, no Co-Authored-By, no forbidden files) and only then pushes.
+- **Strangers can't instruct agents.** The repo is public and anyone can comment, so `scripts/fetch-ticket.sh` gives agents only tickets and comments written by people with write access. A ticket from someone else stops the run: copy what you need into your own.
+- **Agents can't change the factory.** Changes to `.github/`, `.githooks/`, `.claude/` or `.mcp.json` are refused, and the App has no `workflows` permission. If a ticket needs a workflow change, the Developer writes it in the PR body for the maintainer.
 - **Model:** Sonnet. Opus when the ticket has the label `hard`.
 - Timeouts: Developer 60 min, QA 30, Reviewer 30, fix round 60.
 

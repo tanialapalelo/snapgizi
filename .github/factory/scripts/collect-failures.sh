@@ -6,7 +6,7 @@
 set -euo pipefail
 mkdir -p .factory
 
-gh issue view "$ISSUE" --json number,title,body,labels,comments > .factory/issue.json
+"$(dirname "$0")/fetch-ticket.sh"
 
 {
   echo "# What failed on PR #$PR"

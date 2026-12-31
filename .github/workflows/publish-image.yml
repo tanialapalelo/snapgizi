@@ -1,26 +1,57 @@
 name: publish-image
+
+# Builds the image the server runs, only from a commit on main that passed CI.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
+
 permissions:
   contents: read
-  packages: write
+
+concurrency:
+  group: publish-image
+  cancel-in-progress: false
+
 jobs:
   publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      # A re-run of an older commit's CI must not put old code behind `latest`.
+      - id: tags
+        run: |
+          {
+            echo "list<<EOF"
+            echo "ghcr.io/tanialapalelo/snapgizi:$SHA"
+            if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$SHA" ]]; then
+              echo "ghcr.io/tanialapalelo/snapgizi:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
-          build-args: VERSION=${{ github.sha }}
-          tags: |
-            ghcr.io/tanialapalelo/snapgizi:latest
-            ghcr.io/tanialapalelo/snapgizi:${{ github.sha }}
+          build-args: VERSION=${{ env.SHA }}
+          tags: ${{ steps.tags.outputs.list }}
