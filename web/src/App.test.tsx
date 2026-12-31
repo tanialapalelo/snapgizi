@@ -244,6 +244,8 @@ describe('App', () => {
     render(<App />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Today could not be loaded')
     expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add to/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Calories' })).not.toBeInTheDocument() // "2000 left" would be a guess
   })
 
   it('opens yesterday and all days from the head', async () => {
@@ -308,6 +310,7 @@ describe('App', () => {
         },
       },
       'PUT /api/profile': { status: 200, body: { ...targets, kcal: 2100 } },
+      'GET /api/today': { status: 200, body: emptyDay },
     })
     const user = userEvent.setup()
     render(<App />)
@@ -348,6 +351,18 @@ describe('App', () => {
       sex: 'male', age: 30, height_cm: 175, activity: 'light', goal: 'lose_fat',
       target_kcal: 2100, target_protein_g: 126, target_carbs_g: 243.8, target_fat_g: 70.5,
     })
+  })
+
+  it('stays logged in and says so when logging out fails', async () => {
+    mockApi({
+      'GET /api/auth/session': { status: 200, body: { user: me } },
+      'POST /api/auth/logout': { status: 500, body: { error: 'internal', message: 'something went wrong' } },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText(/You are still logged in/)).toHaveAttribute('role', 'alert')
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
   })
 
   it('logs in and then logs out', async () => {

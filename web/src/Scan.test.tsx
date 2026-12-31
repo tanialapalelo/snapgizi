@@ -187,6 +187,18 @@ describe('Scan', () => {
       expect(stopped).toHaveBeenCalled()
     })
 
+    it('shows the whole note again after the live view closes', async () => {
+      setPointer(false)
+      fakeCamera(() => Promise.resolve(stream))
+      vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockReturnValue(136)
+      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      await userEvent.upload(screen.getByLabelText('Meal photo from gallery'), new File(['a'], 'a.jpg', { type: 'image/jpeg' }))
+      await userEvent.type(await screen.findByRole('textbox'), 'half the rice')
+      await userEvent.click(screen.getByRole('button', { name: /^(Take|Add).*photo/i }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+      expect(await screen.findByRole('textbox')).toHaveStyle({ height: '136px' })
+    })
+
     it('Cancel closes the live view, stops the camera and adds no photo', async () => {
       setPointer(false)
       fakeCamera(() => Promise.resolve(stream))

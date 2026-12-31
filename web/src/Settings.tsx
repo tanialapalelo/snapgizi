@@ -11,12 +11,21 @@ type Props = {
   onTimezone: (timezone: string) => void
   onBack: () => void
   onLogOut: () => void
+  logOutFailed: boolean
 }
 
 const notANumber = 'Write carbs and fat as plain numbers, like 62.5'
 
+export function StillLoggedIn() {
+  return (
+    <p role="alert" className="alert">
+      Logging out did not work. You are still logged in, so try again.
+    </p>
+  )
+}
+
 // Settings: edit the targets, re-run the suggestion, change the timezone, log out.
-export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onLogOut }: Props) {
+export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onLogOut, logOutFailed }: Props) {
   const [rerun, setRerun] = useState(false)
   const [kcal, setKcal] = useState(String(targets.kcal))
   const [protein, setProtein] = useState(String(targets.protein_g))
@@ -134,6 +143,7 @@ export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onL
         <button type="button" className="button-text" onClick={onLogOut}>
           Log out
         </button>
+        {logOutFailed && <StillLoggedIn />}
       </footer>
     </main>
   )
