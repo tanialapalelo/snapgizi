@@ -83,7 +83,7 @@ export function Onboarding({ onDone }: Props) {
           <h1>Your targets</h1>
           <p className="lede">Suggested from your details. Change any number that does not feel right.</p>
         </header>
-        <form onSubmit={submitTargets} className="form">
+        <form onSubmit={submitTargets} className="form card">
           <div className="targets">
             <Target nutrient="kcal" label="Calories per day (kcal)" why={suggestion.kcal_why}>
               {(props) => <input {...props} type="number" inputMode="numeric" value={kcal} required min={800} max={6000} onChange={(e) => setKcal(e.target.value)} />}
@@ -124,7 +124,7 @@ export function Onboarding({ onDone }: Props) {
         <h1>About you</h1>
         <p className="lede">A few details to suggest your daily targets</p>
       </header>
-      <form onSubmit={submitStats} className="form">
+      <form onSubmit={submitStats} className="form card">
         <label className="field">
           Sex
           <select value={form.sex} onChange={(e) => set('sex', e.target.value as Stats['sex'])}>
@@ -177,14 +177,14 @@ export function Onboarding({ onDone }: Props) {
 
 type InputProps = { id: string; 'aria-describedby': string }
 
-// One editable target in its own card: a dot in the nutrient's tone, the number, and why.
+// One editable target: a dot in the nutrient's tone (kcal has none), the number, and why.
 function Target({ nutrient, label, why, children }: { nutrient: Nutrient; label: string; why: string; children: (props: InputProps) => ReactNode }) {
   const id = useId()
   const tone = { '--tone': `var(--color-${nutrient})` } as CSSProperties
   return (
-    <div className="card target" style={tone}>
+    <div className="target" style={tone}>
       <label className="target-label" htmlFor={id}>
-        <span className="dot" />
+        {nutrient !== 'kcal' && <span className="dot" />}
         {label}
       </label>
       {children({ id, 'aria-describedby': `${id}-why` })}

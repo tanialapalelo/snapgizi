@@ -17,7 +17,7 @@ type Props = { current: Place | null; onGo: (place: Place) => void }
 export function Mark() {
   return (
     <span className="mark">
-      <Scan size={20} strokeWidth={2} aria-hidden="true" />
+      <Scan size={20} strokeWidth={1.75} aria-hidden="true" />
       Snapgizi
     </span>
   )
@@ -42,14 +42,14 @@ export function Nav({ current, onGo }: Props) {
               aria-current={place === current ? 'page' : undefined}
               onClick={() => onGo(place)}
             >
-              <Icon size={20} strokeWidth={2} aria-hidden="true" />
-              <span>{label}</span>
+              <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
+              <span className={place === 'scan' ? 'visually-hidden' : undefined}>{label}</span>
             </button>
           ))}
       </nav>
       {wide && (
         <button type="button" className="scan-cta" onClick={() => onGo('scan')}>
-          <Camera size={20} strokeWidth={2} aria-hidden="true" />
+          <Camera size={20} strokeWidth={1.75} aria-hidden="true" />
           Scan a meal
         </button>
       )}

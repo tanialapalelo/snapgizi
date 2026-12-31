@@ -3,6 +3,7 @@ import {
   addWorkout, ApiError, deleteWorkout, estimateWorkout, logWeight, updateWorkout,
   type Workout, type WorkoutEstimate,
 } from './api'
+import { Plus } from 'lucide-react'
 import { DeleteConfirm } from './DeleteConfirm'
 import { parseAmount } from './nutrients'
 import { kcalBurned, parseMinutes } from './workoutMath'
@@ -76,8 +77,9 @@ export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Pro
       </ul>
       {mode.kind === 'add' && <AddWorkout onSaved={done} onCancel={cancel} />}
       {canAdd && mode.kind === 'none' && (
-        <button type="button" className="button-text" onClick={() => setMode({ kind: 'add' })}>
-          + Add workout
+        <button type="button" className="dashed" onClick={() => setMode({ kind: 'add' })}>
+          Add workout
+          <Plus size={20} strokeWidth={1.5} aria-hidden="true" />
         </button>
       )}
     </section>
