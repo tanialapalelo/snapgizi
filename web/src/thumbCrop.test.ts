@@ -1,4 +1,4 @@
-import { cropSquare, defaultCrop, dragCrop, isDefaultCrop, zoomCrop } from './thumbCrop'
+import { cropSquare, cropThumbnail, defaultCrop, dragCrop, isDefaultCrop, zoomCrop } from './thumbCrop'
 
 describe('cropSquare', () => {
   it('defaults to the largest centred square', () => {
@@ -41,4 +41,29 @@ describe('zoomCrop', () => {
 it('knows the default crop', () => {
   expect(isDefaultCrop(defaultCrop)).toBe(true)
   expect(isDefaultCrop({ ...defaultCrop, zoom: 1.5 })).toBe(false)
+})
+
+describe('cropThumbnail', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('cuts the chosen square into a 480 px JPEG at quality 0.78', async () => {
+    const drawImage = vi.fn()
+    const bitmap = { width: 1600, height: 1200, close: vi.fn() }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('photo')))
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as unknown as null)
+    const toBlob = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+      .mockImplementation((done) => done({ arrayBuffer: async () => new TextEncoder().encode('cut').buffer } as unknown as Blob))
+
+    expect(await cropThumbnail('blob:photo', { zoom: 2, cx: 0.5, cy: 0.5 })).toBe('Y3V0')
+
+    expect(drawImage).toHaveBeenCalledWith(bitmap, 500, 300, 600, 600, 0, 0, 480, 480)
+    const canvas = toBlob.mock.contexts[0] as HTMLCanvasElement
+    expect([canvas.width, canvas.height]).toEqual([480, 480])
+    expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.78)
+  })
 })

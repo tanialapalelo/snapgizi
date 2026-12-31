@@ -11,6 +11,7 @@ import (
 	"image/jpeg"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"mime/multipart"
 	"net/http"
 	"strconv"
@@ -147,8 +148,27 @@ func TestScan_OnePhotoReturnsRecordedMealAndThumbnail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("thumbnail is not a JPEG: %v", err)
 	}
-	if cfg.Width != 200 || cfg.Height != 150 {
-		t.Errorf("thumbnail = %dx%d, want 200x150 (the long side is 200 px)", cfg.Width, cfg.Height)
+	if cfg.Width != 480 || cfg.Height != 360 {
+		t.Errorf("thumbnail = %dx%d, want 480x360 (the long side is 480 px)", cfg.Width, cfg.Height)
+	}
+}
+
+func TestScan_SmallPhotoIsNotEnlarged(t *testing.T) {
+	_, c := loggedIn(t)
+	resp, body := c.scanDo(photo(t, 320, 240, false))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("scan = %d %s", resp.StatusCode, body)
+	}
+	raw, err := base64.StdEncoding.DecodeString(decodeScan(t, body).Thumbnail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("thumbnail is not a JPEG: %v", err)
+	}
+	if cfg.Width != 320 || cfg.Height != 240 {
+		t.Errorf("thumbnail = %dx%d, want the photo's own 320x240", cfg.Width, cfg.Height)
 	}
 }
 
@@ -263,7 +283,7 @@ func TestScan_SavedMealShowsOnTodayWithItsThumbnailOnlyForItsOwner(t *testing.T)
 		t.Errorf("items = %d, want 2", items)
 	}
 
-	// The stored thumbnail: a JPEG of at most 200 px with no EXIF or GPS.
+	// The stored thumbnail: a JPEG of at most 480 px with no EXIF or GPS.
 	var stored []byte
 	if err := a.pool.QueryRow(context.Background(), `SELECT thumbnail FROM meals WHERE id = $1`, mealA).Scan(&stored); err != nil {
 		t.Fatal(err)
@@ -272,8 +292,8 @@ func TestScan_SavedMealShowsOnTodayWithItsThumbnailOnlyForItsOwner(t *testing.T)
 	if err != nil {
 		t.Fatalf("stored thumbnail is not a JPEG: %v", err)
 	}
-	if max(cfg.Width, cfg.Height) > 200 {
-		t.Errorf("stored thumbnail is %dx%d, want at most 200 px on the long side", cfg.Width, cfg.Height)
+	if max(cfg.Width, cfg.Height) > 480 {
+		t.Errorf("stored thumbnail is %dx%d, want at most 480 px on the long side", cfg.Width, cfg.Height)
 	}
 	if bytes.Contains(stored, []byte("Exif")) || bytes.Contains(stored, []byte(gpsMarker)) {
 		t.Error("the stored thumbnail still carries EXIF or GPS data")
@@ -298,6 +318,69 @@ func TestScan_SavedMealShowsOnTodayWithItsThumbnailOnlyForItsOwner(t *testing.T)
 	c.do("DELETE", "/api/meals/"+mealA, nil)
 	if resp, _ := c.do("GET", "/api/meals/"+mealA+"/thumbnail", nil); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("thumbnail after delete = %d, want 404", resp.StatusCode)
+	}
+}
+
+// detailedJPEG returns a side x side JPEG of random pixels: the largest file a
+// thumbnail of that size can be, unlike the smooth gradient photo draws.
+func detailedJPEG(t *testing.T, side int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, side, side))
+	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // repeatable test pixels, not a secret
+	for i := range img.Pix {
+		img.Pix[i] = uint8(rng.UintN(256)) //nolint:gosec // below 256 fits uint8
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 78}); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestScan_RecutThumbnailIsSavedAt480(t *testing.T) {
+	a, c := loggedIn(t)
+	thumb := base64.StdEncoding.EncodeToString(detailedJPEG(t, 480))
+	if len(thumb) <= 64<<10 {
+		t.Fatalf("test thumbnail is %d bytes, want one the old 64 KiB limit refused", len(thumb))
+	}
+	if resp, body := c.do("POST", "/api/meals", scannedMeal(mealA, thumb)); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("save = %d %s, want 201", resp.StatusCode, body)
+	}
+	var stored []byte
+	if err := a.pool.QueryRow(context.Background(), `SELECT thumbnail FROM meals WHERE id = $1`, mealA).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(stored))
+	if err != nil {
+		t.Fatalf("stored thumbnail is not a JPEG: %v", err)
+	}
+	if cfg.Width != 480 || cfg.Height != 480 {
+		t.Errorf("stored thumbnail = %dx%d, want 480x480", cfg.Width, cfg.Height)
+	}
+}
+
+func TestScan_SaveOverTheBodyLimitIsRefused(t *testing.T) {
+	_, c := loggedIn(t)
+	// A valid meal except for its size, so only the limit can refuse it.
+	m := scannedMeal(mealA, "")
+	m["padding"] = strings.Repeat("a", 1<<20)
+	if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "bad_request") {
+		t.Errorf("save over 1 MiB = %d %s, want 400 bad_request", resp.StatusCode, body)
+	}
+}
+
+func TestScan_EarlierSmallThumbnailIsStillServed(t *testing.T) {
+	a, c := loggedIn(t)
+	if resp, body := c.do("POST", "/api/meals", scannedMeal(mealA, "")); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("save = %d %s", resp.StatusCode, body)
+	}
+	// Written straight to the row, as a meal saved before the limit was raised.
+	old := photo(t, 200, 150, false)
+	if _, err := a.pool.Exec(context.Background(), `UPDATE meals SET thumbnail = $1 WHERE id = $2`, old, mealA); err != nil {
+		t.Fatal(err)
+	}
+	if resp, got := c.do("GET", "/api/meals/"+mealA+"/thumbnail", nil); resp.StatusCode != http.StatusOK || got != string(old) {
+		t.Errorf("earlier thumbnail = %d, %d bytes, want 200 and the stored %d bytes", resp.StatusCode, len(got), len(old))
 	}
 }
 

@@ -1,14 +1,14 @@
 // The square that becomes the meal's thumbnail. The crop happens in the browser,
 // on the photo the user already holds in memory; the server then re-encodes
-// whatever it gets, so no EXIF or GPS survives and the size stays ~200 px.
+// whatever it gets, so no EXIF or GPS survives and the size stays at most 480 px.
 
 /** Where the square sits: `cx`/`cy` are its centre as a share (0 to 1) of the photo, `zoom` 1 is the largest square. */
 export type Crop = { zoom: number; cx: number; cy: number }
 
 export const defaultCrop: Crop = { zoom: 1, cx: 0.5, cy: 0.5 }
 export const MAX_ZOOM = 4
-export const THUMB_PX = 200
-const THUMB_QUALITY = 0.7
+export const THUMB_PX = 480
+const THUMB_QUALITY = 0.78
 
 export function isDefaultCrop(c: Crop): boolean {
   return c.zoom === defaultCrop.zoom && c.cx === defaultCrop.cx && c.cy === defaultCrop.cy
@@ -45,7 +45,7 @@ function normalise(width: number, height: number, crop: Crop): Crop {
   return { zoom, cx: (sx + side / 2) / width, cy: (sy + side / 2) / height }
 }
 
-/** Cuts the square out of the photo and returns a ~200 px JPEG as base64 (the form the API takes). */
+/** Cuts the square out of the photo and returns a 480 px JPEG as base64 (the form the API takes). */
 export async function cropThumbnail(photoUrl: string, crop: Crop): Promise<string> {
   const bitmap = await createImageBitmap(await (await fetch(photoUrl)).blob(), { imageOrientation: 'from-image' })
   const { sx, sy, side } = cropSquare(bitmap.width, bitmap.height, crop)
