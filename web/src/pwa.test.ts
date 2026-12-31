@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import manifestText from '../public/manifest.webmanifest?raw'
+import faviconSvg from '../public/favicon.svg?raw'
 import swText from '../public/sw.js?raw'
 import indexHtml from '../index.html?raw'
 import packageJson from '../package.json?raw'
 import mainSource from './main.tsx?raw'
 
+const css = readFileSync('src/index.css', 'utf8')
 const manifest = JSON.parse(manifestText)
 const publicFiles = Object.keys(import.meta.glob('../public/*', { query: '?url' }))
 
@@ -27,6 +30,14 @@ describe('PWA install files', () => {
     expect(indexHtml).toContain('name="theme-color" content="#1b191a"')
     expect(manifest.theme_color).toBe('#1b191a')
     expect(manifest.background_color).toBe('#1b191a')
+  })
+
+  it('has the ring of the three nutrients as its icon, in the colours of the app', () => {
+    for (const name of ['bg', 'carbs', 'protein', 'fat']) {
+      const colour = css.match(new RegExp(`--color-${name}: (#[0-9a-f]{6})`))?.[1]
+      expect(colour).toBeDefined()
+      expect(faviconSvg).toContain(colour)
+    }
   })
 
   it('bundles Work Sans, and Figtree is gone', () => {
