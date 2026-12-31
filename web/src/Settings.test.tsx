@@ -95,6 +95,16 @@ describe('Settings', () => {
     expect(await screen.findByRole('button', { name: 'See my targets' })).toBeInTheDocument()
   })
 
+  it('stays logged in and says so when logging out fails', async () => {
+    mockApi({ ...base, 'POST /api/auth/logout': { status: 500, body: { error: 'internal', message: 'something went wrong' } } })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are still logged in')
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+  })
+
   it('logs out', async () => {
     mockApi({ ...base, 'POST /api/auth/logout': { status: 204 } })
     const user = userEvent.setup()

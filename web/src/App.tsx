@@ -7,7 +7,7 @@ import { Nav, type Place } from './Nav'
 import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
-import { Settings } from './Settings'
+import { Settings, StillLoggedIn } from './Settings'
 import { DayForm, EditMeal } from './EditMeal'
 import { MealCards } from './MealCards'
 import { TodayHead } from './PageHead'
@@ -96,6 +96,8 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [pastVersion, setPastVersion] = useState(0)
   // History starts again from its list when its own place is chosen while a day is open
   const [historyKey, setHistoryKey] = useState(0)
+  // logging out failed
+  const [stayed, setStayed] = useState(false)
   // from 960px the rail stays on forms; on phones it hides so it cannot cover Save
   const wide = useWide()
   const editing = day?.meals.find((m) => m.id === editingId)
@@ -149,9 +151,16 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     reload()
   }
 
+  // When the server cannot be reached the session still works, so say that
+  // instead of showing the login form.
   async function leave() {
-    await logOut().catch(() => undefined)
-    onLogOut()
+    setStayed(false)
+    try {
+      await logOut()
+      onLogOut()
+    } catch {
+      setStayed(true)
+    }
   }
   if (scanning) {
     return (
@@ -173,6 +182,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           onTimezone={onTimezone}
           onBack={() => { setSettings(false); saved() }}
           onLogOut={() => void leave()}
+          logOutFailed={stayed}
         />
         <Nav current={current} onGo={go} />
       </>
@@ -242,6 +252,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
             <button type="button" className="button-text" onClick={() => void leave()}>
               Log out
             </button>
+            {stayed && <StillLoggedIn />}
           </footer>
         </div>
       </main>

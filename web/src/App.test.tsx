@@ -350,6 +350,18 @@ describe('App', () => {
     })
   })
 
+  it('stays logged in and says so when logging out fails', async () => {
+    mockApi({
+      'GET /api/auth/session': { status: 200, body: { user: me } },
+      'POST /api/auth/logout': { status: 500, body: { error: 'internal', message: 'something went wrong' } },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText(/You are still logged in/)).toHaveAttribute('role', 'alert')
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+  })
+
   it('logs in and then logs out', async () => {
     const fetchMock = mockApi({
       'GET /api/auth/session': { status: 200, body: { user: null } },
