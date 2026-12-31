@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Weight } from 'lucide-react'
 import { AddMeal } from './AddMeal'
 import { AuthForm } from './AuthForm'
 import { formatDay, localDate, weekOf } from './day'
-import { DaySummary } from './DaySummary'
+import { NightHead, NightMeals, NightSummary, NightWeek } from './Night'
+import { WeightChip } from './WeightChip'
 import { Nav, type Place } from './Nav'
 import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { Settings } from './Settings'
 import { MealRow } from './MealRow'
-import { SlotSections } from './SlotSections'
 import { useWide } from './useWide'
-import { WeekStrip } from './WeekStrip'
 import { Workouts } from './Workouts'
 import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
 
@@ -96,6 +96,12 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [historyKey, setHistoryKey] = useState(0)
   // from 960px the rail stays on forms; on phones it hides so it cannot cover Save
   const wide = useWide()
+  // the form replaces the meals, which may have been tapped far down the page
+  const form = useRef<HTMLDivElement>(null)
+  const formOpen = adding !== null || editingId !== null
+  useEffect(() => {
+    if (formOpen) form.current?.scrollIntoView?.()
+  }, [formOpen])
 
   // Meals or the timezone may have changed on another screen, so every move
   // through the nav asks the server for Today again.
@@ -193,60 +199,42 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const meals = day?.meals ?? []
   const now = new Date()
   const todayDate = localDate(now, user.timezone)
-  const logged = past.map((d) => d.date).filter((date) => date !== todayDate)
-  if (meals.length > 0 || (day?.workouts?.length ?? 0) > 0) logged.push(todayDate)
+  const editingMealRow = meals.find((m) => m.id === editingId)
   return (
     <>
-      <main className="shell shell-wide">
-        <header className="page-head">
-          <p className="eyebrow">{formatDay(now, user.timezone)}</p>
-          <h1>Today</h1>
-        </header>
-        <div className="today-grid">
-          <div className="today-side">
-            <WeekStrip
-              week={weekOf(now, user.timezone)}
-              logged={logged}
-              today={todayDate}
-              onOpen={(date) => {
-                setOpenDate(date)
-                setHistory(true)
-              }}
-            />
-            <DaySummary totals={totals} targets={targets} />
-            {failed && (
-              <p role="alert" className="alert">
-                Today could not be loaded. Reload to try again.
-              </p>
-            )}
-          </div>
-          <div className="today-meals">
-            {adding && <AddMeal key={adding.slot ?? "any"} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
-            <SlotSections loading={day === null && !failed} meals={meals} timezone={user.timezone} onAdd={(slot) => setAdding({ slot })}
-              renderMeal={(m) => (
-                <MealRow
-                  key={m.id}
-                  meal={m}
-                  timezone={user.timezone}
-                  editing={editingId === m.id}
-                  onEdit={() => setEditingId(m.id)}
-                  // saving changes the totals, so Today loads again
-                  onEdited={() => { setEditingId(null); reload() }}
-                  onCancelEdit={() => setEditingId(null)}
-                />
-              )}
-            />
-            <Workouts workouts={day?.workouts ?? []} totalKcal={day?.workouts_kcal ?? 0} canAdd={day !== null} onChanged={reload} onBusy={setWorkoutBusy} />
-          </div>
+      <main className="shell night">
+        <div className="n-side">
+          <NightHead date={formatDay(now, user.timezone)} onHistory={() => go('history')}
+            onYesterday={() => { setOpenDate(localDate(new Date(now.getTime() - 86_400_000), user.timezone)); setHistory(true) }} />
+          <NightWeek week={weekOf(now, user.timezone)} past={past} today={todayDate} eaten={totals.kcal} target={targets.kcal}
+            onOpen={(date) => { setOpenDate(date); setHistory(true) }} />
+          <NightSummary totals={totals} targets={targets} />
+          <div className="n-weight"><WeightChip /><Weight size={20} strokeWidth={1.5} aria-hidden="true" /></div>
+          {failed && (
+            <p role="alert" className="alert">
+              Today could not be loaded. Reload to try again.
+            </p>
+          )}
         </div>
-        <footer className="account">
-          <p>
-            Logged in as <span>{user.email}</span>
-          </p>
-          <button type="button" className="button-text" onClick={() => void leave()}>
-            Log out
-          </button>
-        </footer>
+        <div className="n-main">
+          {formOpen ? (
+            <div className="n-edit" ref={form}>
+              <h2>{adding ? 'Add meal' : 'Edit meal'}</h2>
+              {adding && <AddMeal key={adding.slot ?? 'any'} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
+              {editingMealRow && (
+                <ul>
+                  <MealRow meal={editingMealRow} timezone={user.timezone} editing onEdit={() => undefined}
+                    onEdited={() => { setEditingId(null); reload() }} onCancelEdit={() => setEditingId(null)} />
+                </ul>
+              )}
+            </div>
+          ) : (
+            <NightMeals meals={meals} timezone={user.timezone} loading={day === null && !failed} onAdd={(slot) => setAdding({ slot })} onEdit={setEditingId} />
+          )}
+        </div>
+        <div className="n-work">
+          <Workouts workouts={day?.workouts ?? []} totalKcal={day?.workouts_kcal ?? 0} canAdd={day !== null} onChanged={reload} onBusy={setWorkoutBusy} />
+        </div>
       </main>
       {(wide || (!adding && editingId === null && !workoutBusy)) && <Nav current={current} onGo={go} />}
     </>

@@ -11,8 +11,8 @@ import (
 
 const (
 	// ThumbnailSide is the longest side of a stored thumbnail, in pixels.
-	ThumbnailSide    = 200
-	thumbnailQuality = 70
+	ThumbnailSide = 480
+	thumbnailQuality = 78
 	maxPixels        = 40_000_000 // refuse decompression bombs before decoding
 )
 

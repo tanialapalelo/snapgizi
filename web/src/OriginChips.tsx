@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, House, Package, Store } from 'lucide-react'
 import type { Origin } from './api'
 import { origins, originLabel } from './meals'
 
@@ -10,6 +10,25 @@ type Props = { value: Origin[]; onChange: (o: Origin[]) => void; /** no "Where f
 function toggle(value: Origin[], origin: Origin): Origin[] {
   const next = value.includes(origin) ? value.filter((v) => v !== origin) : [...value, origin]
   return origins.map((o) => o.origin).filter((o) => next.includes(o))
+}
+
+const icons = { home_cooked: House, restaurant: Store, packaged: Package }
+
+/** The same choice as big tiles, on Scan. */
+export function OriginTiles({ value, onChange }: Props) {
+  return (
+    <div className="n-options">
+      {origins.map((o) => {
+        const Icon = icons[o.origin]
+        return (
+          <button key={o.origin} type="button" aria-pressed={value.includes(o.origin)} onClick={() => onChange(toggle(value, o.origin))}>
+            <Icon size={22} strokeWidth={1.5} aria-hidden="true" />
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 export function OriginChips({ value, onChange, bare }: Props) {

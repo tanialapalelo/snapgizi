@@ -7,8 +7,8 @@ export type Crop = { zoom: number; cx: number; cy: number }
 
 export const defaultCrop: Crop = { zoom: 1, cx: 0.5, cy: 0.5 }
 export const MAX_ZOOM = 4
-export const THUMB_PX = 200
-const THUMB_QUALITY = 0.7
+export const THUMB_PX = 480
+const THUMB_QUALITY = 0.78
 
 export function isDefaultCrop(c: Crop): boolean {
   return c.zoom === defaultCrop.zoom && c.cx === defaultCrop.cx && c.cy === defaultCrop.cy

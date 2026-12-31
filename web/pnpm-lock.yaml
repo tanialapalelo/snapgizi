@@ -11,6 +11,9 @@ importers:
       '@fontsource-variable/figtree':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource-variable/work-sans':
+        specifier: ^6.0.0
+        version: 6.0.0
       lucide-react:
         specifier: ^1.94.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -208,6 +211,9 @@ packages:
 
   '@fontsource-variable/figtree@5.3.1':
     resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
+
+  '@fontsource-variable/work-sans@6.0.0':
+    resolution: {integrity: sha512-j7fAwDnO5i9Vbtr9oSCNrUyPn7ANMaRO/p3kDq7u2+m7072x3BuMrCWnBCTJc65DeaZaeU6ZPLeuYLTdzEjuSw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1462,6 +1468,8 @@ snapshots:
   '@exodus/bytes@1.16.0': {}
 
   '@fontsource-variable/figtree@5.3.1': {}
+
+  '@fontsource-variable/work-sans@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

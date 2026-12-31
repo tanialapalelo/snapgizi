@@ -15,7 +15,7 @@ import (
 	"github.com/tanialapalelo/snapgizi/internal/workouts"
 )
 
-const maxMealBody = 64 << 10 // a scanned meal carries its ~15 KB thumbnail as base64
+const maxMealBody =  1 << 20 // a scanned meal carries its ~15 KB thumbnail as base64
 
 // addMealRequest is a hand-entered meal. Carbs and fat are optional and count
 // as 0 when left out.
