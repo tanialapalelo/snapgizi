@@ -81,6 +81,22 @@ jobs:
       - run: pnpm build
         working-directory: web
 
+  vulnerabilities:
+    name: Known vulnerabilities (govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      # Only vulnerable code the server really calls fails this job, in Go itself
+      # or in a dependency. The fix is nearly always a newer version.
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
   docker:
     name: Docker image + smoke test
     runs-on: ubuntu-latest
@@ -124,6 +140,8 @@ jobs:
 
   factory:
     name: Factory
+    # Without `vulnerabilities`: a new advisory is rarely the ticket's fault, so
+    # it must not use up fix rounds. The red check still tells the maintainer.
     needs: [go, web, docker, secrets]
     # Only agent PRs from this repository (never forks). factory-pr.yml checks
     # again that the PR's author is the factory's GitHub App.
