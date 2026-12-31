@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 
 	"github.com/tanialapalelo/snapgizi/internal/auth"
@@ -64,8 +65,10 @@ func handleSignUp(d Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		sess, err := d.Auth.SignUp(r.Context(), c.Email, c.Password)
+		sess, err := d.Auth.SignUp(r.Context(), c.Email, c.Password, clientIP(r, d.TrustProxy))
 		switch {
+		case errors.Is(err, auth.ErrRateLimited):
+			writeRateLimited(w)
 		case errors.Is(err, auth.ErrInvalidEmail):
 			writeError(w, http.StatusBadRequest, "invalid_email", "that does not look like an email address")
 		case errors.Is(err, auth.ErrWeakPassword):
@@ -84,6 +87,11 @@ func handleSignUp(d Deps) http.HandlerFunc {
 	}
 }
 
+func writeRateLimited(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "600")
+	writeError(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again in a few minutes")
+}
+
 func handleLogin(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, ok := readCredentials(w, r)
@@ -93,8 +101,7 @@ func handleLogin(d Deps) http.HandlerFunc {
 		sess, err := d.Auth.Login(r.Context(), c.Email, c.Password, clientIP(r, d.TrustProxy))
 		switch {
 		case errors.Is(err, auth.ErrRateLimited):
-			w.Header().Set("Retry-After", "600")
-			writeError(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again in a few minutes")
+			writeRateLimited(w)
 		case errors.Is(err, auth.ErrInvalidCredentials):
 			writeError(w, http.StatusUnauthorized, "invalid_credentials", "wrong email or password")
 		case err != nil:
@@ -123,6 +130,8 @@ func handleLogout(d Deps) http.HandlerFunc {
 			}
 		}
 		http.SetCookie(w, newCookie("", -1))
+		// Meal thumbnails are cached for a day; the next user of this browser must not find them.
+		w.Header().Set("Clear-Site-Data", `"cache"`)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -221,17 +230,23 @@ func newCookie(value string, maxAge int) *http.Cookie {
 }
 
 // clientIP is the caller's address for rate limiting. Behind nginx the last
-// X-Forwarded-For entry is the one nginx itself appended.
+// X-Forwarded-For entry is the one nginx itself appended. An IPv6 address
+// counts as its /64 network, because one home or server gets that whole range.
 func clientIP(r *http.Request, trustProxy bool) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
 	if trustProxy {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			parts := strings.Split(xff, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
+			host = strings.TrimSpace(parts[len(parts)-1])
 		}
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+	if addr, err := netip.ParseAddr(host); err == nil && addr.Is6() && !addr.Is4In6() {
+		if network, err := addr.WithZone("").Prefix(64); err == nil {
+			return network.String()
+		}
 	}
 	return host
 }

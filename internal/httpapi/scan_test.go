@@ -359,6 +359,25 @@ func TestScan_RecutThumbnailIsSavedAt480(t *testing.T) {
 	}
 }
 
+// A few hundred KB of JPEG can unpack to hundreds of MB, so the size in pixels
+// is checked before decoding. The app sends 1600 px photos and 480 px thumbnails.
+func TestScan_RefusesImagesWithTooManyPixels(t *testing.T) {
+	a, c := loggedIn(t)
+	if resp, body := c.scanDo(photo(t, 1600, 1600, false)); resp.StatusCode != http.StatusOK {
+		t.Errorf("1600x1600 photo = %d %s, want 200", resp.StatusCode, body)
+	}
+	if resp, body := c.scanDo(photo(t, 2400, 2000, false)); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_photo") {
+		t.Errorf("2400x2000 photo = %d %s, want 400 invalid_photo", resp.StatusCode, body)
+	}
+	if n := scansToday(t, a); n != 1 {
+		t.Errorf("scans used = %d, want 1", n)
+	}
+	big := base64.StdEncoding.EncodeToString(photo(t, 1200, 1000, false))
+	if resp, body := c.do("POST", "/api/meals", scannedMeal(mealA, big)); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_thumbnail") {
+		t.Errorf("1200x1000 thumbnail = %d %s, want 400 invalid_thumbnail", resp.StatusCode, body)
+	}
+}
+
 func TestScan_SaveOverTheBodyLimitIsRefused(t *testing.T) {
 	_, c := loggedIn(t)
 	// A valid meal except for its size, so only the limit can refuse it.

@@ -20,7 +20,20 @@ const (
 	argonThreads   = 1
 	argonKeyLen    = 32
 	argonSaltLen   = 16
+
+	// maxHashes is how many passwords are hashed at once. Each takes 19 MiB, so
+	// a burst of logins waits instead of using up the server's memory.
+	maxHashes = 4
 )
+
+var hashSlots = make(chan struct{}, maxHashes)
+
+// argonKey is argon2.IDKey with at most maxHashes running at once.
+func argonKey(password string, salt []byte, time, memory uint32, threads uint8, keyLen uint32) []byte {
+	hashSlots <- struct{}{}
+	defer func() { <-hashSlots }()
+	return argon2.IDKey([]byte(password), salt, time, memory, threads, keyLen)
+}
 
 // hashPassword returns "argon2id$m=..,t=..,p=..$salt$key" (base64, unpadded).
 func hashPassword(password string) (string, error) {
@@ -28,7 +41,7 @@ func hashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("generate salt: %w", err)
 	}
-	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	key := argonKey(password, salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
 	return fmt.Sprintf("argon2id$m=%d,t=%d,p=%d$%s$%s", argonMemoryKiB, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
 }
@@ -54,6 +67,6 @@ func verifyPassword(password, encoded string) (bool, error) {
 	if err != nil || len(want) == 0 {
 		return false, errBadHash
 	}
-	got := argon2.IDKey([]byte(password), salt, t, m, p, uint32(len(want))) //nolint:gosec // G115: length of a decoded 32-byte key
+	got := argonKey(password, salt, t, m, p, uint32(len(want))) //nolint:gosec // G115: length of a decoded 32-byte key
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }

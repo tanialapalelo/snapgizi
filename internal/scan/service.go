@@ -80,7 +80,7 @@ func (s *Service) Scan(ctx context.Context, userID int64, timezone string, photo
 			return Outcome{}, ErrNotJPEG
 		}
 	}
-	thumb, err := Thumbnail(photos[0])
+	thumb, err := Thumbnail(photos[0], MaxPhotoPixels)
 	if err != nil {
 		return Outcome{}, err
 	}

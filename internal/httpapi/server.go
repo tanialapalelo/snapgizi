@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/tanialapalelo/snapgizi/internal/auth"
 	"github.com/tanialapalelo/snapgizi/internal/meals"
@@ -87,7 +88,13 @@ func New(d Deps) http.Handler {
 	})
 	mux.Handle("/", spaHandler(d.Static))
 
-	return securityHeaders(requireSession(d, mux))
+	// Browsers say where a request comes from; one that changes something must
+	// come from this site, not another one using the visitor's cookie.
+	sameOrigin := http.NewCrossOriginProtection()
+	sameOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "cross_origin", "open Snapgizi itself to do that")
+	}))
+	return securityHeaders(sameOrigin.Handler(requireSession(d, mux)))
 }
 
 // errorBody is the shape of every API error response.
@@ -106,12 +113,25 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, errorBody{Error: code, Message: message})
 }
 
+// contentPolicy lets the page run only its own files and the maintainer's
+// Umami (see web/index.html), so injected markup cannot run code. data: and
+// blob: are photos in the browser's memory: previews, and the photo a new
+// thumbnail is cut from (web/src/thumbCrop.ts fetches it).
+const contentPolicy = "default-src 'self'; script-src 'self' https://stats.madebytl.com; " +
+	"connect-src 'self' blob: https://stats.madebytl.com; img-src 'self' data: blob:; " +
+	"object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("X-Frame-Options", "DENY")
+		h.Set("Content-Security-Policy", contentPolicy)
+		h.Set("Strict-Transport-Security", "max-age=31536000")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store") // personal data; the thumbnail handler sets its own
+		}
 		next.ServeHTTP(w, r)
 	})
 }

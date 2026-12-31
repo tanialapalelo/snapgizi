@@ -21,10 +21,17 @@ const SessionLifetime = 30 * 24 * time.Hour
 const (
 	minPasswordLen = 8
 	maxPasswordLen = 128
+	maxEmailLen    = 254 // the longest address mail servers accept
 
-	loginWindow      = 10 * time.Minute
+	limitWindow      = 10 * time.Minute
 	loginLimitPerIP  = 20
-	loginLimitPerKey = 8 // per email
+	loginLimitPerKey = 8 // per email from one address
+	// loginLimitPerEmail counts one email from every address together. It is
+	// higher, so guessing from one address does not lock the owner out. Someone
+	// with five or more addresses still can: that is the price of stopping them
+	// from guessing without limit. Devices already logged in keep working.
+	loginLimitPerEmail = 40
+	signUpLimitPerIP   = 10
 )
 
 // Domain errors; handlers map them to status codes.
@@ -34,7 +41,7 @@ var (
 	ErrNotAllowed         = errors.New("email is not on the invite list")
 	ErrEmailTaken         = errors.New("email already has an account")
 	ErrInvalidCredentials = errors.New("wrong email or password")
-	ErrRateLimited        = errors.New("too many login attempts")
+	ErrRateLimited        = errors.New("too many attempts")
 	ErrNoSession          = errors.New("no valid session")
 	ErrInvalidTimezone    = errors.New("unknown timezone")
 
@@ -54,8 +61,9 @@ type Service struct {
 	repo    repository
 	allowed map[string]bool
 	now     func() time.Time
-	byIP    *limiter
-	byEmail *limiter
+	// Attempts per address, per email from one address, and per email overall.
+	byIP, byIPEmail, byEmail *limiter
+	signUps                  *limiter
 	// dummyHash is checked when the email is unknown, so a login takes about
 	// as long whether or not the account exists.
 	dummyHash string
@@ -81,8 +89,10 @@ func New(db *pgxpool.Pool, opts Options) (*Service, error) {
 		repo:      repository{db: db},
 		allowed:   allowed,
 		now:       now,
-		byIP:      newLimiter(loginLimitPerIP, loginWindow),
-		byEmail:   newLimiter(loginLimitPerKey, loginWindow),
+		byIP:      newLimiter(loginLimitPerIP, limitWindow),
+		byIPEmail: newLimiter(loginLimitPerKey, limitWindow),
+		byEmail:   newLimiter(loginLimitPerEmail, limitWindow),
+		signUps:   newLimiter(signUpLimitPerIP, limitWindow),
 		dummyHash: dummy,
 	}, nil
 }
@@ -94,10 +104,14 @@ type Session struct {
 	Expires time.Time
 }
 
-// SignUp creates an account for an allow-listed email and logs it in.
-func (s *Service) SignUp(ctx context.Context, email, password string) (Session, error) {
+// SignUp creates an account for an allow-listed email and logs it in. ip is the
+// client address, used only for rate limiting.
+func (s *Service) SignUp(ctx context.Context, email, password, ip string) (Session, error) {
+	if !s.signUps.allow(ip, s.now()) {
+		return Session{}, ErrRateLimited
+	}
 	email = normalizeEmail(email)
-	if _, err := mail.ParseAddress(email); err != nil || strings.ContainsAny(email, " <>") {
+	if _, err := mail.ParseAddress(email); err != nil || strings.ContainsAny(email, " <>") || !storable(email) {
 		return Session{}, ErrInvalidEmail
 	}
 	if n := utf8.RuneCountInString(password); n < minPasswordLen || n > maxPasswordLen {
@@ -122,11 +136,13 @@ func (s *Service) SignUp(ctx context.Context, email, password string) (Session, 
 func (s *Service) Login(ctx context.Context, email, password, ip string) (Session, error) {
 	email = normalizeEmail(email)
 	now := s.now()
-	// Evaluate both so each limiter counts the attempt.
-	okIP := s.byIP.allow(ip, now)
-	okEmail := s.byEmail.allow(email, now)
-	if !okIP || !okEmail {
+	// In this order, so an address over its own limit does not use up the
+	// email's budget as well.
+	if !s.byIP.allow(ip, now) || (storable(email) && (!s.byIPEmail.allow(ip+" "+email, now) || !s.byEmail.allow(email, now))) {
 		return Session{}, ErrRateLimited
+	}
+	if !storable(email) {
+		return Session{}, ErrInvalidCredentials // no account can have it
 	}
 
 	row, err := s.repo.userByEmail(ctx, email)
@@ -189,6 +205,12 @@ func (s *Service) startSession(ctx context.Context, user User) (Session, error) 
 func hashToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
+}
+
+// storable reports whether an account could have this email: Postgres text
+// cannot hold a NUL, and sign-up refuses longer addresses.
+func storable(email string) bool {
+	return len(email) <= maxEmailLen && !strings.ContainsRune(email, 0)
 }
 
 func normalizeEmail(email string) string {

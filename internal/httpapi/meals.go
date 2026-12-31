@@ -425,7 +425,7 @@ func cleanThumbnail(b64 string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode thumbnail: %w", err)
 	}
-	clean, err := scan.Thumbnail(raw)
+	clean, err := scan.Thumbnail(raw, scan.MaxThumbnailPixels)
 	if err != nil {
 		return nil, fmt.Errorf("clean thumbnail: %w", err)
 	}

@@ -12,6 +12,7 @@ type limiter struct {
 	limit   int
 	window  time.Duration
 	entries map[string]*window
+	swept   time.Time
 }
 
 type window struct {
@@ -28,14 +29,18 @@ func (l *limiter) allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	// Drop expired windows so the map cannot grow without bound.
-	for k, w := range l.entries {
-		if now.Sub(w.start) >= l.window {
-			delete(l.entries, k)
+	// Drop expired windows once per window, so the map cannot grow without
+	// bound and an attempt does not walk all of it.
+	if now.Sub(l.swept) >= l.window {
+		for k, w := range l.entries {
+			if now.Sub(w.start) >= l.window {
+				delete(l.entries, k)
+			}
 		}
+		l.swept = now
 	}
 	w, ok := l.entries[key]
-	if !ok {
+	if !ok || now.Sub(w.start) >= l.window {
 		w = &window{start: now}
 		l.entries[key] = w
 	}
