@@ -22,7 +22,7 @@
 - Self-hosted at `snapgizi.madebytl.com`.
 - The factory builds the tickets; every merge is a human's.
 
-**Non-goals (v1)**: dashboards and charts, calibrating targets from the weight trend, data export, storing full meal photos (only a small thumbnail is kept, see section 5), streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
+**Non-goals (v1)**: dashboards and charts (except the day's ring on Today and one bar chart of kcal a day on History, see 7g), calibrating targets from the weight trend, data export, storing full meal photos (only a small thumbnail is kept, see section 5), streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
 
 **Anti-goals: failure even if it technically works**
 - Logging feels like a chore (more than 2 questions, or typing needed in the normal case). The optional context step must never be required: Analyze works with it empty, and "Skip" is always one tap.
@@ -90,7 +90,7 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
   The server passes both to the same single AI call, in a clearly marked block of **untrusted user text**: the note may change portions and items, and the AI says so in the item's portion text (for example "½ cup, from your note"); it can never change the answer format, other users' data or the rules above. With more than one origin the meal is mixed: the AI matches each origin to the items it fits, using the note when it says which is which, and never applies one assumption to every item; origins belong to the meal, not to each item, and there is no separate "Mixed" chip. Home-cooked means the AI should assume home portions and typical home recipes (less oil and sugar than a restaurant, no hidden restaurant sauces); restaurant means larger portions and richer cooking; packaged means look for a label. A question the note already answers is not asked again. A note longer than 200 characters is rejected with a 400 and a plain message; an unknown origin is a 400. **The note is never logged.** The note is **not stored** (it only shapes this scan's numbers); the `origins` **are stored** on the meal (see Data), so lists can show it. Manual meals can set the origins too, with no AI call. No extra AI call and no extra scan against the daily cap.
 - **Printed label wins:** when a nutrition facts label is readable in any photo, the AI uses its printed numbers (per serving or per 100 g) instead of estimating, and marks those items not uncertain. Its question is then about the amount eaten (for example 1 serving / half pack / whole pack), with options that scale the numbers.
 - The full photos are **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
-- **Thumbnail:** the server makes it from the **first** photo in memory: about 200 px on the long side, JPEG, about 15 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
+- **Thumbnail:** the server makes it from the **first** photo in memory: at most 480 px on the long side, JPEG, about 35 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
 - **Failure path:** if the AI call fails or the photos aren't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user.
 - **Daily scan cap:** 15 AI scans per user per local day (a scan is one meal, however many photos it has); the 16th returns a friendly "limit reached, add it manually".
 - The Claude API key lives only in the server's environment.
@@ -132,7 +132,7 @@ Workouts                      about 340 kcal burned
 4. **Check meal:** items with numbers, one small chip per origin when set, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
 5. **History:** list of past days with totals; tap a day to see its meals; edit or delete a meal or item.
 6. **Settings:** targets (edit, or re-run the suggestion), timezone, log out.
-No charts. Visual style: calm and exact, mobile-first, as `docs/design.md` describes; from 960px a side bar and two columns on Today, centred. Over-target is shown neutrally, never in red.
+One chart, on History (7g). Visual style: dark and lime, mobile-first, as `docs/design.md` describes; from 960px a side bar and two columns on Today, centred. Over-target is shown neutrally, never in red.
 
 ### Testing (seams)
 - **Backend:** tests through the HTTP API (handler level) against **real Postgres** in Docker. Only the Claude client and the YouTube title lookup are faked, using **recorded real responses** as fixtures; the maintainer records and approves the Claude ones. Table-driven tests for the target calculation and the adjustment math.
@@ -214,6 +214,14 @@ No charts. Visual style: calm and exact, mobile-first, as `docs/design.md` descr
 ## 7f. Decisions on visitor analytics (2026-12-24)
 - **Umami**, self-hosted by the maintainer at `stats.madebytl.com`, counts visits: page, referrer, country, device and browser. It loads only on the live domain.
 - **It never receives** anything a user typed, meals, photos, weight or email, and never the query or `#fragment` of an address. No custom events, session replays or heatmaps without a new decision.
+
+## 7g. Decisions on "Night and lime" (2026-12-27)
+- The maintainer chose a dark look after three trials in a throwaway copy of the app. `docs/design.md` describes it and replaces "Calm and exact". There is one theme: no light version and no switch.
+- **Bigger thumbnail:** food photos are now a large part of Today, and 200 px looked soft there. New thumbnails are at most 480 px on the long side (JPEG quality 78, about 35 KB). Everything else about them stays: made from the first photo, re-encoded so no EXIF or GPS survives, owner only, deleted with the meal. Thumbnails saved before this stay at 200 px, because the full photos were never kept.
+- **One chart:** History shows kcal a day against the target as bars, from the same days its rows list. No other charts, trends or streaks.
+- **Past days look like Today:** the ring, then a card per meal. Deleting a meal is in its edit form, still with a confirm step; the separate Delete on each row goes away.
+- **Adding to a slot that already has a meal** is done with "Add by hand" (the slot can be chosen in the form) or Scan. Empty slots keep their own add row.
+- Home-cooked, Restaurant and Packaged show on past days and Check meal, not on Today.
 
 ## 8. Left to the builder
 Exact AI JSON schema and prompt wording (within section 5's rules), target constants, Go package layout, CSS approach, loopback port number (must not clash with other services on the server), workflow file structure, how the fix-round count is tracked, the PWA icon.
