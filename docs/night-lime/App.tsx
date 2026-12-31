@@ -1,0 +1,242 @@
+import { useEffect, useRef, useState } from 'react'
+import { Weight } from 'lucide-react'
+import { AddMeal } from './AddMeal'
+import { AuthForm } from './AuthForm'
+import { formatDay, localDate, weekOf } from './day'
+import { NightHead, NightMeals, NightSummary, NightWeek } from './Night'
+import { WeightChip } from './WeightChip'
+import { Nav, type Place } from './Nav'
+import { Scan } from './Scan'
+import { History } from './History'
+import { Onboarding } from './Onboarding'
+import { Settings } from './Settings'
+import { MealRow } from './MealRow'
+import { useWide } from './useWide'
+import { Workouts } from './Workouts'
+import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
+
+type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
+
+export function App() {
+  const [state, setState] = useState<State>({ kind: 'loading' })
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    getMe(ctrl.signal)
+      .then((user) => setState(user ? { kind: 'in', user } : { kind: 'out' }))
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setState({ kind: 'error' })
+      })
+    return () => ctrl.abort()
+  }, [])
+
+  if (state.kind === 'loading') {
+    return (
+      <main className="shell">
+        <p role="status" className="status">Loading…</p>
+      </main>
+    )
+  }
+  if (state.kind === 'error') {
+    return (
+      <main className="shell">
+        <p role="status" className="status">The server is not reachable</p>
+      </main>
+    )
+  }
+  if (state.kind === 'out') {
+    return <AuthForm onDone={(user) => setState({ kind: 'in', user })} />
+  }
+  const { user } = state
+  if (!user.targets) {
+    return <Onboarding onDone={(targets) => setState({ kind: 'in', user: { ...user, targets } })} />
+  }
+  return (
+    <Today
+      user={user}
+      targets={user.targets}
+      onTargets={(targets) => setState({ kind: 'in', user: { ...user, targets } })}
+      onTimezone={(timezone) => setState({ kind: 'in', user: { ...user, timezone } })}
+      onLogOut={() => setState({ kind: 'out' })}
+    />
+  )
+}
+
+const noMeals: TodayData['totals'] = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }
+
+// Today: the day's totals against the targets, and its meals by slot.
+type TodayProps = {
+  user: User
+  targets: Targets
+  onTargets: (targets: Targets) => void
+  onTimezone: (timezone: string) => void
+  onLogOut: () => void
+}
+
+function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
+  const [day, setDay] = useState<TodayData | null>(null)
+  const [failed, setFailed] = useState(false)
+  // adding a meal by hand; `slot` is the slot row that was tapped, if any
+  const [adding, setAdding] = useState<{ slot?: Slot } | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const [history, setHistory] = useState(false)
+  // a day the week strip opened straight into History
+  const [openDate, setOpenDate] = useState<string | undefined>(undefined)
+  const [past, setPast] = useState<DayTotals[]>([])
+  const [settings, setSettings] = useState(false)
+  const [editingMeal, setEditingMeal] = useState(false)
+  // a meal on Today being edited in place, by id
+  const [editingId, setEditingId] = useState<string | null>(null)
+  // a workout form or confirm is open: the nav hides so it cannot cover the buttons
+  const [workoutBusy, setWorkoutBusy] = useState(false)
+  // Bumped when History is left: only then can the past days have changed.
+  const [pastVersion, setPastVersion] = useState(0)
+  // History starts again from its list when its own place is chosen while a day is open
+  const [historyKey, setHistoryKey] = useState(0)
+  // from 960px the rail stays on forms; on phones it hides so it cannot cover Save
+  const wide = useWide()
+  // the form replaces the meals, which may have been tapped far down the page
+  const form = useRef<HTMLDivElement>(null)
+  const formOpen = adding !== null || editingId !== null
+  useEffect(() => {
+    if (formOpen) form.current?.scrollIntoView?.()
+  }, [formOpen])
+
+  // Meals or the timezone may have changed on another screen, so every move
+  // through the nav asks the server for Today again.
+  function reload() {
+    getToday().then(setDay).catch(() => setFailed(true))
+  }
+
+  function go(place: Place) {
+    if (history && place !== 'history') setPastVersion((v) => v + 1) // meals may have been edited there
+    setScanning(place === 'scan')
+    setHistory(place === 'history')
+    setSettings(place === 'settings')
+    setAdding(place === 'manual' ? {} : null)
+    setOpenDate(undefined)
+    setEditingId(null)
+    setWorkoutBusy(false)
+    setEditingMeal(false)
+    setHistoryKey((k) => k + 1)
+    if (place === 'today') reload()
+  }
+  const current: Place = settings ? 'settings' : history ? 'history' : 'today'
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    getToday(ctrl.signal)
+      .then(setDay)
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setFailed(true)
+      })
+    return () => ctrl.abort()
+  }, [])
+
+  // The week strip's dots come from the days with something logged; they follow Today.
+  const loaded = day !== null
+  useEffect(() => {
+    if (!loaded) return
+    const ctrl = new AbortController()
+    getHistory(ctrl.signal).then(setPast).catch(() => undefined) // without them the dots are just missing
+    return () => ctrl.abort()
+  }, [loaded, pastVersion])
+
+  // The saved meal is already counted by the server, so reload the day.
+  function saved() {
+    setAdding(null)
+    setScanning(false)
+    reload()
+  }
+
+  async function leave() {
+    await logOut().catch(() => undefined)
+    onLogOut()
+  }
+  if (scanning) {
+    return (
+      <Scan
+        onSaved={saved}
+        onCancel={() => setScanning(false)}
+        today={day ? { eaten: day.totals.kcal, target: targets.kcal } : undefined}
+      />
+    )
+  }
+  if (settings) {
+    return (
+      <>
+        <Settings
+          timezone={user.timezone}
+          targets={targets}
+          onTargets={onTargets}
+          // The days moved with the timezone, so Today loads again when it comes back.
+          onTimezone={onTimezone}
+          onBack={() => { setSettings(false); saved() }}
+          onLogOut={() => void leave()}
+        />
+        <Nav current={current} onGo={go} />
+      </>
+    )
+  }
+  if (history) {
+    return (
+      <>
+        <History
+          timezone={user.timezone}
+          targets={targets}
+          key={historyKey}
+          openDate={openDate}
+          onBack={() => { setHistory(false); setPastVersion((v) => v + 1); saved() }}
+          onEditing={setEditingMeal}
+        />
+        {(wide || !editingMeal) && <Nav current={current} onGo={go} />}
+      </>
+    )
+  }
+  const totals = day?.totals ?? noMeals
+  const meals = day?.meals ?? []
+  const now = new Date()
+  const todayDate = localDate(now, user.timezone)
+  const editingMealRow = meals.find((m) => m.id === editingId)
+  return (
+    <>
+      <main className="shell night">
+        <div className="n-side">
+          <NightHead date={formatDay(now, user.timezone)} onHistory={() => go('history')}
+            onYesterday={() => { setOpenDate(localDate(new Date(now.getTime() - 86_400_000), user.timezone)); setHistory(true) }} />
+          <NightWeek week={weekOf(now, user.timezone)} past={past} today={todayDate} eaten={totals.kcal} target={targets.kcal}
+            onOpen={(date) => { setOpenDate(date); setHistory(true) }} />
+          <NightSummary totals={totals} targets={targets} />
+          <div className="n-weight"><WeightChip /><Weight size={20} strokeWidth={1.5} aria-hidden="true" /></div>
+          {failed && (
+            <p role="alert" className="alert">
+              Today could not be loaded. Reload to try again.
+            </p>
+          )}
+        </div>
+        <div className="n-main">
+          {formOpen ? (
+            <div className="n-edit" ref={form}>
+              <h2>{adding ? 'Add meal' : 'Edit meal'}</h2>
+              {adding && <AddMeal key={adding.slot ?? 'any'} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />}
+              {editingMealRow && (
+                <ul>
+                  <MealRow meal={editingMealRow} timezone={user.timezone} editing onEdit={() => undefined}
+                    onEdited={() => { setEditingId(null); reload() }} onCancelEdit={() => setEditingId(null)} />
+                </ul>
+              )}
+            </div>
+          ) : (
+            <NightMeals meals={meals} timezone={user.timezone} loading={day === null && !failed} onAdd={(slot) => setAdding({ slot })} onEdit={setEditingId} />
+          )}
+        </div>
+        <div className="n-work">
+          <Workouts workouts={day?.workouts ?? []} totalKcal={day?.workouts_kcal ?? 0} canAdd={day !== null} onChanged={reload} onBusy={setWorkoutBusy} />
+        </div>
+      </main>
+      {(wide || (!adding && editingId === null && !workoutBusy)) && <Nav current={current} onGo={go} />}
+    </>
+  )
+}

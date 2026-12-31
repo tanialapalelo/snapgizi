@@ -2,19 +2,16 @@
 
 How every screen looks. The tokens live as CSS custom properties in `web/src/index.css`; this file says what they mean and how to use them. Every UI change follows it, and the Reviewer checks against it.
 
-The direction is the maintainer's, built from a set of reference shots of friendly food and fitness apps (kept outside the repo). Only qualities were taken from them, never assets, art or branding. The working method (the five-line direction, the 4px grid, the copy rules, tabular numbers) comes from unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0.
+The direction is the maintainer's, built from a set of reference shots of food and fitness apps (kept outside the repo). Layout, sizes and spacing follow them closely; assets, illustrations, photos and branding are never taken. The working method (the 4px grid, the copy rules, tabular numbers) comes from unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0.
 
-## 1. Direction: "Calm and exact"
+## 1. Direction: "Night and lime"
 
 - **Product:** a photo-first calorie and protein tracker for one person's own meals, mostly Indonesian food, logged in a few taps.
-- **Character:** calm, exact, kind. It never scolds.
-- **World:** a well kept food diary: warm white paper, hairline rules, figures that line up.
-- **Moments:** the day's "kcal left" figure, and the food itself: the user's own photo while scanning, a thumbnail after.
-- **Signature:** one plum accent on white, and the four viewfinder corners (the mark, Scan, the login photo).
+- **Character:** dark, bright where it counts, kind. It never scolds.
+- **Moments:** the day's ring, and the food itself: the user's own photo gives each meal card its colour.
+- **Signature:** lime on near-black, and the four viewfinder corners (Scan, the login photo).
 
-Colour is rare. Nutrient colours appear only on bars and dots; no card or meal slot has a tinted background. Keep the craft: AA contrast, the 4px grid, one font, tabular numbers where numbers line up. Pass 3 (December 2026) replaced "Soft candy", which the maintainer found AI-made and like a school project.
-
-While the pass 3 tickets are in progress, a screen keeps the old look until its ticket lands.
+The page stays dark and quiet; colour belongs to the ring, the three nutrients, the primary button and the food photos. There is one theme. While the "Night and lime" tickets are in progress, a screen may look unfinished until its ticket lands; nothing is deployed before the last one. Until then `docs/night-lime/` holds working reference code for it.
 
 ## 2. Tokens
 
@@ -22,128 +19,122 @@ While the pass 3 tickets are in progress, a screen keeps the old look until its 
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-bg` | `#faf9f7` | page (warm off-white) |
-| `--color-surface` | `#ffffff` | panels, rows, inputs, nav |
-| `--color-track` | `#ece9ef` | the empty part of bars |
-| `--color-selected` | `#f1edf5` | the current place in the side bar, the text thumbnail |
-| `--color-ink` | `#1f1a24` | primary text |
-| `--color-ink-2` | `#575160` | secondary text |
-| `--color-muted` | `#726c79` | meta, captions (not on `--color-selected`) |
-| `--color-hairline` | `#e8e5eb` | panel and row edges, dividers |
-| `--color-field` | `#8f8899` | input borders (3:1 or more on white) |
-| `--color-primary` / `--color-on-primary` | `#43245f` / `#ffffff` | the accent: primary buttons, links, the current place, progress |
-| `--color-focus` | `#43245f` | focus ring (white on Scan) |
-| `--color-scan-bg` | `#151317` | the Scan screen |
-| `--color-scan-line` | `#77717f` | chip and button edges on Scan |
-| `--color-scan-muted` | `#aaa4b2` | hints on Scan |
-| `--color-error` / `--color-error-bg` | `#9c2f55` / `#fde4ee` | form errors only. Never for over target |
+| `--color-bg` | `#1b191a` | page |
+| `--color-surface` | `#242122` | cards, tiles, inputs, round buttons |
+| `--color-deep` | `#121112` | the nav and the Scan screen |
+| `--color-selected` | `#403c3e` | the chosen part of a segmented control, tooltips |
+| `--color-track` | `#383637` | the empty part of rings and meters |
+| `--color-ink` | `#f6f4f5` | primary text |
+| `--color-ink-2` | `#bdb8ba` | secondary text |
+| `--color-muted` | `#979294` | meta, captions, nav labels |
+| `--color-hairline` | `#2d2a2b` | dividers |
+| `--color-dash` | `#4a4647` | dashed rows, chip edges, chart lines |
+| `--color-field` | `#7b7678` | input borders (3:1 or more) |
+| `--color-primary` / `--color-on-primary` | `#cefb0f` / `#161415` | the accent: primary buttons, today, chosen chips, bars, the current place |
+| `--color-focus` | `#cefb0f` | focus ring |
+| `--color-error` / `--color-error-bg` | `#ff9bb4` / `#3a2229` | form errors only. Never for over target |
+| `--color-carbs` | `#23f266` | carbs; also a logged day |
+| `--color-protein` | `#cefb0f` | protein |
+| `--color-fat` | `#e67bff` | fat |
 
-Nutrient tones are fills (bars, dots), never text. The kcal bar is `--color-primary`.
-
-| Token | Value |
-|---|---|
-| `--color-protein` | `#c2477f` |
-| `--color-carbs` | `#b97d0e` |
-| `--color-fat` | `#2b8670` |
+Carbs green and protein lime are close for some eyes, so a nutrient is never shown by colour alone: its name stands beside it, always in the order carbs, protein, fat. Text on lime is always `--color-on-primary`.
 
 ### Space (4px grid)
 
-`--space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48, `-16` 64. Page edges 20, card padding 12 to 16, gaps between cards 8 to 12, between sections 32.
+`--space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48, `-16` 64. Page edges 20, card padding 12 to 16, gaps between cards 8 on phones and 16 on wide screens.
 
 ### Type
 
-One family: **Figtree** (`@fontsource-variable/figtree`, bundled, never loaded from Google). Anything that lines up in a column or counts up uses `tabular-nums`.
+One family: **Work Sans** (`@fontsource-variable/work-sans`, bundled, never loaded from Google). Anything that lines up in a column uses `tabular-nums`.
 
 | Token | Size | Use |
 |---|---|---|
-| `--text-2xs` | 11 | nav labels |
-| `--text-xs` | 12 | tags on photos |
-| `--text-sm` | 13 | meta, field labels |
-| `--text-md` | 15 | body |
+| `--text-2xs` | 11 | chart scale |
+| `--text-xs` | 12 | meta, weekdays, nav labels |
+| `--text-sm` | 13 | a card's first line, field labels |
+| `--text-control` | 14 | chips, dashed rows |
+| `--text-md` | 15 | body, meal names |
 | `--text-input` | 16 | inputs (16 stops phones zooming in) |
-| `--text-lg` | 20 | section titles |
-| `--text-xl` | 24 | page titles and headlines |
-| `--text-hero` | 44 | the "kcal left" figure, once per screen |
+| `--text-lg` | 17 | section titles, tile figures |
+| `--text-title` | 19 | a centred page title (Today, a past day, Scan) |
+| `--text-xl` | 24 | the title of a nav place (History, Settings), login headline |
+| `--text-hero` | 31 | the kcal figure in the ring and on Check meal |
 
-Weights: `--weight-regular` 400 for text, `--weight-medium` 500 for names and labels, `--weight-bold` 600 for titles, figures and buttons. Nothing heavier.
+Weights: 400 for text and the hero figure, 500 for titles, names and buttons, 600 only for page titles at 24 and today's number. Nothing heavier.
 
 ### Shape and size
 
 | Token | Value | Use |
 |---|---|---|
-| `--radius-sm` | 8 | tags |
-| `--radius-md` | 10 | buttons, chips, inputs, thumbnails |
-| `--radius-lg` | 12 | panels, rows, photos |
-| `--radius-xl` | 16 | the Check meal sheet's top corners |
-| `--radius-round` | 999 | bars, dots and the shutter only |
-| `--bar-height` / `--bar-height-hero` | 4 / 8 | macro bars / the kcal bar |
-| `--tap` / `--tap-primary` | 44 / 48 | smallest tappable thing / primary button |
+| `--radius-md` | 14 | inputs, meal photos |
+| `--radius-tile` | 16 | stat and origin tiles |
+| `--radius-lg` | 20 | cards, panels, day rows |
+| `--radius-xl` | 28 | the Check meal sheet's top corners |
+| `--radius-round` | 999 | buttons, chips, dashed rows, round buttons |
+| `--tap` / `--tap-primary` | 44 / 52 | smallest tappable thing / primary button |
 | `--column` | 440 | the app column on phones |
-| `--column-wide` | 1080 | the side bar plus the widest body, from 960px up |
 | `--rail` | 200 | the side bar |
-| `--column-side` | 400 | Today's left column on wide screens |
-| `--icon` / `--icon-sm` | 20 / 16 | nav icons / inline icons |
-| `--thumb` | 48 | the meal thumbnail, a rounded square |
+| `--column-side` | 400 | the left column on wide screens |
 
 ### Motion
 
-One curve, `--ease`. Things move when you touch them, or once when a screen opens, and never on their own afterwards.
+One curve, `--ease`. Things move when you touch them, or once when a screen opens.
 
-- **Press** (`--dur-fast` 120ms): buttons, rows, chips and the week days shrink a little (scale 0.94 for small round controls, 0.97 for wide buttons, 0.98 for rows). Nothing sinks, nothing has a lip.
-- **Fill** (`--dur-fill` 900ms, once on opening Today): the kcal bar and the three macro bars fill, and the big kcal figure counts up to the real number. Counting figures use `tabular-nums`.
-- **Sheet** (about 500ms): the Check meal result slides up from the bottom after a scan, so the answer feels like it arrives.
+- **Press** (`--dur-fast` 120ms): a small scale down, 0.94 to 0.98.
+- **Sheet** (about 500ms): the Check meal result slides up after a scan.
 - **Page** (`--dur-enter` 360ms): a short fade and rise, once per screen.
+- **Scan line:** while the AI reads, a lime line moves over the photo with the part below it blurred. It is the only motion that repeats, because it shows real waiting.
 
-Reduced motion turns all of it off and shows the final state. No looping, pulsing, staggered entrances on every card, bounce or confetti.
+Reduced motion turns all of it off and shows the final state.
 
 ## 3. Building blocks
 
-- **Page:** `<main className="shell">`, then `<header className="page-head">` with one `<h1>` and an optional date, step or lede.
-- **Mark:** the viewfinder icon and "Snapgizi", in the accent.
-- **Form field:** `<label className="field">Label <input /></label>`, `--radius-md`, `--color-field` border. Short numbers side by side in `.field-row`. Decimal numbers are `type="text" inputMode="decimal"` and read with `parseAmount`, which takes "62,5" or "62.5".
-- **Primary button:** `className="button-primary"`, one per screen, full width on phones, flat accent, `--radius-md`, `--tap-primary` tall.
-- **Quiet action:** `className="button-text"`, accent text at 600, no underline.
+- **Centred head:** a 44 round button, the title, and an optional second round button. A plain arrow means back; a chevron on Today means yesterday.
+- **Place head:** the title at 24 on the left (History, Settings).
+- **Primary button:** `className="button-primary"`, one per screen, full width on phones, lime pill, `--tap-primary` tall.
+- **Quiet action:** `className="button-text"`, no underline.
+- **Dashed row:** a pill with a dashed edge, name on the left, icon on the right: Log weight, an empty slot, Add workout.
+- **Chip:** a pill with a `--color-dash` edge; chosen = lime.
+- **Segmented control:** a `--color-surface` pill; the chosen part `--color-selected`. For History's period only.
+- **Tile:** `--color-surface`, a figure over its label. Three in a row.
+- **Day circle:** the date in a filled circle: green when something is logged, lime for today, no fill when empty. The arc round it is that day's kcal against the target.
+- **Ring:** 192 wide, stroke 11, three equal thirds clockwise from the top (carbs, protein, fat), each filled by its own share of its target. In the middle: "555 left" or "445 over", the kcal, "of 1500 kcal". The same three nutrients stand beside it as meters with their names and grams.
+- **Meal card:** at least 118 tall on phones and 172 on wide screens. "Lunch 12:40 • 640 kcal", the name (two lines at most), the three nutrients in their colours; the photo fills the right side. The card's background is a blurred copy of that photo. No photo: a plain card. Tapping the text edits; tapping the photo opens it large.
+- **Chart:** one bar per day in lime, a dashed line at the target. A day over the target simply rises past the line. Hover shows the day and its kcal; the rows below hold the same numbers.
+- **Form field:** `<label className="field">Label <input /></label>`. Short numbers side by side in `.field-row`. Decimal numbers are `type="text" inputMode="decimal"` and read with `parseAmount`.
 - **Error:** `<p role="alert" className="alert">`.
-- **Panel:** white, `--radius-lg`, hairline edge, no shadow.
-- **Day summary:** one panel. "380 kcal left" (the hero figure), "1120 eaten of 1500", a `--bar-height-hero` bar; then three macro columns (dot, name, "54 / 95 g", bar, "41 g left"); then a hairline and the "Weight today" row with **Log weight**. Past the target the bar stays full and the words say "over". No ring.
-- **Week strip:** seven day buttons Mon to Sun (letter over date). A day with something logged has a small accent dot. Today is filled with the accent.
-- **Slot:** a plain heading (name, the slot's kcal) over its meal rows, no tint and no slot icon. A filled slot keeps a `--tap` plus button, named "Add to Lunch" and so on. An empty slot is one line: its name and "+ Add".
-- **Meal row:** a panel row: `--thumb` thumbnail (or the name's first letter for a manual meal), name (one line, ellipsis), "P 14 · C 52 · F 17" in muted, kcal on the right. Origin chips stay where they are shown today.
-- **Workouts:** a slot of its own under the meals: "about 190 kcal burned", one row per workout, **+ Add workout**.
-- **Empty state:** one plain line, no drawing.
-- **Icons:** lucide only, line style, `currentColor`. Meaning is fixed: Home = Today, History = History, scan frame = Scan, Pencil = Manual, Settings = Settings. Icons never stand alone as the only label for an action.
+- **Icons:** lucide only, line style, 1.5 to 1.75 stroke, `currentColor`. An icon-only button always has an `aria-label`.
 - The maths and wording live in `src/nutrients.ts` and the user's local day in `src/day.ts`, each tested on its own.
 
 ## 4. Screens
 
-- **Nav, phones:** a white bar fixed to the bottom edge with a hairline on top. Five places: Today, History, **Scan** in the middle, Manual, Settings; icon over label. The current place is accent. Scan is an accent block with white icon and label, `--radius-lg`, inside the bar (it does not rise above it). Hidden on Scan, Check meal, Add meal and Edit screens.
-- **Nav, 960px and up:** a `--rail` wide white side bar with the mark, then the places as icon beside label; the current one on `--color-selected`. Scan is not in the side bar: it is a **Scan a meal** button at the top right of the page. The side bar stays while adding or editing a meal or workout. Scan and Check meal have no side bar. From 600px to 960px the phone layout stays, centred at `--column`.
-- **Body, 960px and up:** the side bar sits on the left edge of the window; the body is centred in the space beside it, at most `--column-wide` less `--rail` wide. Today is two columns: week strip and day summary at `--column-side`, the diary beside them. History's day rows are at most 720px wide. Forms keep one column of `--column`.
-- **Today:** mark and date, week strip, day summary, the four slots, workouts.
-- **History:** title, filter chips (chosen = accent), one panel with the average, one row per day: weekday and date, "N meals", kcal "of N kcal" and a thin accent bar. No mini rings.
-- **Login and sign up:** a real meal photo with four white viewfinder corners, the mark, the headline "Snap your plate, see the calories", the line "Calories and protein for Indonesian food, from one photo", the fields and the button. The photo is the maintainer's own, or a CC0 / public domain photo of a meal with its source page recorded next to it, stored in the repo with no EXIF or GPS data.
-- **Scan:** `--color-scan-bg`. **Today** back link; the viewfinder with four white corners (the photo once taken); **Take photo** and **Choose from gallery** as two separate actions; "Where is it from?" with "pick any" and the three origin chips, which toggle on their own (chosen = solid white, ink text, check mark); the note box; **Analyze** (solid white, ink text) and "Skip, just analyze". The webcam flow on computers and the three-photo limit work as before. While the AI reads: "Reading your plate" and a soft progress.
-- **Check meal:** the photo at `--photo-height`, a close button back to Scan, and the result as a sheet over its lower part, rendered with `createPortal` on `document.body`, at most `--sheet-max-height` tall with the item list scrolling inside and the page behind never scrolling. Items as rows with a check (an unticked item is not counted), a small "estimate" tag on uncertain ones, at most two questions as chips, slot chips, **Edit items**, the primary "Add to Dinner · 450 kcal", and a neutral "Today after this" line.
-- **Forms** (Onboarding, Add meal, Edit, workouts, Settings): the fields, buttons and panels above; targets are panels with a nutrient dot.
+- **Nav, phones:** a `--color-deep` bar on the bottom edge: Today, History, Scan, Manual, Settings. Scan is a 64 round button with a 12 lime ring, sitting in a dip in the bar. The current place is lime. Hidden on Scan, Check meal, Add meal and Edit.
+- **Nav, 960px and up:** a `--rail` wide `--color-deep` side bar, and **Scan a meal** as a lime pill at the top right. Scan and Check meal have no side bar.
+- **Today:** centred head (yesterday, title and date, all days), the week as day circles, the ring and meters, Log weight, Meals with "Add by hand", a card per meal in the order of the day, a dashed row per empty slot, Workouts. Wide: head to Log weight and Workouts in the left column, meals as a grid of cards beside it.
+- **History:** place head with the segmented control (on its own line under 380px), three tiles (kcal a day, percent of target, days logged), the chart, then a row per day: day circle, weekday, "N meals", kcal "of 1500". Wide: the rows sit beside the chart.
+- **A past day:** centred head, ring and meters, a card per meal with where the food was from. No add rows. Back returns to where the day was opened from.
+- **Add and edit:** the form has the page to itself on phones, under "Add meal" or "Edit meal". Delete is in the edit form and asks first.
+- **Scan:** `--color-deep`, centred head, the viewfinder: four thin lime corners round a dashed plate, or round the photos (one fills it, two or three share it). Before a photo: a round gallery button and the large lime shutter. After: "Where is it from?" as three tiles that toggle on their own, the note, then gallery, **Analyze** and camera in one row, and "Skip, just analyze". The webcam flow on computers and the three-photo limit work as before.
+- **Check meal:** the photo on top with a round close button; the result as a sheet over its lower part: kcal, item count and origins, three nutrient tiles, Items with "Edit items", questions, thumbnail, meal slot, "Today after this", and "Add to Dinner · 450 kcal" fixed at the bottom. Rendered with `createPortal` on `document.body`; only the list scrolls. Wide: the photo keeps the left side and the sheet becomes a 480 column on the right.
+- **Settings and Onboarding:** each form in its own card; two cards side by side on wide screens.
+- **Login and sign up:** a real meal photo with the four corners, the mark, "Snap your plate, see the calories", the fields and the button. The photo is the maintainer's own, or a CC0 / public domain photo with its source recorded next to it, with no EXIF or GPS data.
 
 ## 5. Do and don't
 
 Do:
-- Let colour mean something: the accent is kcal and what you can tap; pink protein, amber carbs, green fat.
-- Say what is left or over in plain words. Use `leftOrOver`.
+- Say what is left or over in plain words.
 - Use sentence case and plain words.
-- Show numbers one way: kcal whole, no thousands separator (`1410`); grams with one decimal only when needed. Use `formatAmount`.
-- Separate with space and hairlines. The only shadow is the one that lifts the Check meal sheet.
-- Edit and Delete sit apart (at least `--space-2`), each at least `--tap`; Delete asks first.
+- Show numbers one way: kcal whole, no thousands separator (`1410`); grams whole on cards and the ring, one decimal at most elsewhere. Use `formatAmount`.
+- Delete asks first.
 - Give every tappable thing at least `--tap` height, a real `<button>` or `<label>`, and the visible focus ring.
-- Check every screen at 390px (no sideways scroll) and 1440px (side bar on the left edge, content centred beside it).
+- Check every screen at 360 and 390px (nothing cut off or scrolling sideways) and at 1512px.
 
 Don't:
 - No red, warning icons or "you failed" for over target.
-- No tinted card or slot backgrounds, pills as a default shape, rings, gradients, glows, glass or drop shadows.
+- No gradients or glow other than a meal card's own photo and the day circles.
 - No drawn food, stock avatars or emoji. A picture of food is a real photo.
 - No second primary button on a screen.
 - No uppercase tracked labels, italic for emphasis, or second font.
 - No "!" anywhere, and no trailing period on titles, labels, buttons or one-line ledes.
 - No new colour, size or radius without adding a token here and in `index.css` first.
-- No looping animation, bounce, `transition: all`, or hover that moves things.
+- No bounce, `transition: all`, or hover that moves things.
