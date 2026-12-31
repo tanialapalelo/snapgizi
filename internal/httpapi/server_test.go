@@ -169,6 +169,41 @@ func TestSecurityHeaders(t *testing.T) {
 	if got := resp.Header.Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
 	}
+	if got := resp.Header.Get("Strict-Transport-Security"); !strings.HasPrefix(got, "max-age=") {
+		t.Errorf("Strict-Transport-Security = %q, want a max-age", got)
+	}
+	csp := resp.Header.Get("Content-Security-Policy")
+	for _, want := range []string{"default-src 'self'", "script-src 'self' https://stats.madebytl.com;", "connect-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("Content-Security-Policy = %q, want it to have %q", csp, want)
+		}
+	}
+	if strings.Contains(csp, "unsafe") {
+		t.Errorf("Content-Security-Policy = %q allows inline or eval code", csp)
+	}
+	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control of the API = %q, want no-store", got)
+	}
+}
+
+// Another site, or another app on the same domain, cannot write with (or
+// change) this browser's session.
+func TestWritesFromOtherOriginsAreRefused(t *testing.T) {
+	_, c := loggedIn(t)
+	for _, site := range []string{"cross-site", "same-site"} {
+		for path, body := range map[string]any{
+			"/api/meals":      manualMeal(mealA, "Soto", "lunch", 300, 12),
+			"/api/auth/login": creds(invited, password),
+		} {
+			resp, got := c.do("POST", path, body, "Sec-Fetch-Site", site)
+			if resp.StatusCode != http.StatusForbidden || !strings.Contains(got, "cross_origin") {
+				t.Errorf("%s from %s = %d %s, want 403 cross_origin", path, site, resp.StatusCode, got)
+			}
+		}
+	}
+	if resp, body := c.do("POST", "/api/meals", manualMeal(mealA, "Soto", "lunch", 300, 12), "Sec-Fetch-Site", "same-origin"); resp.StatusCode != http.StatusCreated {
+		t.Errorf("from the app itself = %d %s, want 201", resp.StatusCode, body)
+	}
 }
 
 func webFiles() fstest.MapFS {

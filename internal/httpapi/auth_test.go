@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -383,6 +384,80 @@ func TestClientIP_BehindProxy(t *testing.T) {
 	resp, _ = c.do("POST", "/api/auth/login", creds("d@example.com", password), "X-Forwarded-For", "9.9.9.9, 10.0.0.2")
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("status = %d, want 401 (different address)", resp.StatusCode)
+	}
+}
+
+// proxied is an app behind the proxy, so a test can come from several addresses.
+func proxied(t *testing.T) *client {
+	t.Helper()
+	pool := testdb.New(t)
+	svc, err := auth.New(pool, auth.Options{AllowedEmails: []string{invited}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: pool, Auth: svc, Profile: profile.New(pool), TrustProxy: true}))
+	t.Cleanup(srv.Close)
+	return &client{t: t, base: srv.URL}
+}
+
+func TestLogin_AStrangerCannotLockTheOwnerOut(t *testing.T) {
+	c := proxied(t)
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+	for range 15 {
+		c.do("POST", "/api/auth/login", creds(invited, "wrong password"), "X-Forwarded-For", "10.0.0.1")
+	}
+	if resp, body := c.do("POST", "/api/auth/login", creds(invited, password), "X-Forwarded-For", "10.0.0.2"); resp.StatusCode != http.StatusOK {
+		t.Errorf("the owner from another address = %d %s, want 200", resp.StatusCode, body)
+	}
+}
+
+func TestLogin_GuessesFromManyAddressesAreLimited(t *testing.T) {
+	c := proxied(t)
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+	for i := range 40 {
+		c.do("POST", "/api/auth/login", creds(invited, "wrong password"), "X-Forwarded-For", fmt.Sprintf("10.0.1.%d", i))
+	}
+	if resp, _ := c.do("POST", "/api/auth/login", creds(invited, "wrong password"), "X-Forwarded-For", "10.0.2.1"); resp.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("guess 41 from a new address = %d, want 429", resp.StatusCode)
+	}
+}
+
+func TestLogin_UnusableEmailIsAWrongLoginNotAnError(t *testing.T) {
+	c := newApp(t).client(t)
+	for name, email := range map[string]string{"NUL": "a\x00@example.com", "too long": strings.Repeat("a", 300) + "@example.com"} {
+		if resp, body := c.do("POST", "/api/auth/login", creds(email, password)); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("%s = %d %s, want 401", name, resp.StatusCode, body)
+		}
+		if resp, body := c.do("POST", "/api/auth/signup", creds(email, password)); resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("sign up, %s = %d %s, want 400", name, resp.StatusCode, body)
+		}
+	}
+}
+
+// Guessing which emails are invited is slowed down like guessing passwords.
+func TestSignUp_RateLimitedPerIP(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+	for i := 1; i <= 10; i++ {
+		if resp, _ := c.do("POST", "/api/auth/signup", creds(fmt.Sprintf("guess%d@example.com", i), password)); resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("attempt %d = %d, want 403", i, resp.StatusCode)
+		}
+	}
+	resp, body := c.do("POST", "/api/auth/signup", creds(invited, password))
+	if resp.StatusCode != http.StatusTooManyRequests || !strings.Contains(body, "rate_limited") {
+		t.Fatalf("attempt 11 = %d %s, want 429", resp.StatusCode, body)
+	}
+	a.clk.advance(10 * time.Minute)
+	if resp, body = c.do("POST", "/api/auth/signup", creds(invited, password)); resp.StatusCode != http.StatusCreated {
+		t.Errorf("after the window = %d %s, want 201", resp.StatusCode, body)
+	}
+}
+
+func TestLogout_ClearsTheBrowserCache(t *testing.T) {
+	_, c := loggedIn(t)
+	resp, _ := c.do("POST", "/api/auth/logout", nil)
+	if got := resp.Header.Get("Clear-Site-Data"); got != `"cache"` {
+		t.Errorf("Clear-Site-Data = %q, want \"cache\"", got)
 	}
 }
 

@@ -13,20 +13,35 @@ const (
 	// ThumbnailSide is the longest side of a stored thumbnail, in pixels.
 	ThumbnailSide    = 480
 	thumbnailQuality = 78
-	maxPixels        = 40_000_000 // refuse decompression bombs before decoding
+
+	// A small JPEG can unpack to a huge picture, so its size is checked before
+	// decoding. The app sends photos of at most 1600 px and thumbnails of 480 px.
+
+	// MaxPhotoPixels is the largest photo a scan reads.
+	MaxPhotoPixels = 4_000_000
+	// MaxThumbnailPixels is the largest thumbnail a save accepts.
+	MaxThumbnailPixels = 1_000_000
+
+	maxDecodes = 2
 )
+
+// decodeSlots limits how many pictures are unpacked in memory at once.
+var decodeSlots = make(chan struct{}, maxDecodes)
 
 // ErrNotJPEG means the bytes are not a JPEG the server can read.
 var ErrNotJPEG = errors.New("not a readable JPEG")
 
 // Thumbnail decodes a JPEG and encodes a new one at most ThumbnailSide px on
 // the long side. The new file is written from the decoded pixels only, so no
-// EXIF, GPS or other metadata of the original survives.
-func Thumbnail(jpegBytes []byte) ([]byte, error) {
+// EXIF, GPS or other metadata of the original survives. A picture of more than
+// maxPixels is refused.
+func Thumbnail(jpegBytes []byte, maxPixels int) ([]byte, error) {
 	cfg, err := jpeg.DecodeConfig(bytes.NewReader(jpegBytes))
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > maxPixels {
 		return nil, ErrNotJPEG
 	}
+	decodeSlots <- struct{}{}
+	defer func() { <-decodeSlots }()
 	img, err := jpeg.Decode(bytes.NewReader(jpegBytes))
 	if err != nil {
 		return nil, ErrNotJPEG
