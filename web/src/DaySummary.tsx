@@ -63,12 +63,3 @@ export function DaySummary({ totals, targets }: Props) {
     </section>
   )
 }
-
-/** A thin bar; `share` is 0 to 1 and stays at 1 past the target. */
-export function Bar({ share }: { share: number }) {
-  return (
-    <div className="bar" aria-hidden="true">
-      <span style={{ width: `${Math.round(share * 1000) / 10}%` }} />
-    </div>
-  )
-}

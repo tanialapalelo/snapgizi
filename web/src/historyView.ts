@@ -30,6 +30,13 @@ export function rangeFor(filter: HistoryFilter, at: Date, timeZone: string): Dat
   return { from: iso(start), to: iso(start + 6 * DAY_MS) }
 }
 
+/** Every date of a range, oldest first. */
+export function datesOf({ from, to }: DateRange): string[] {
+  const dates = []
+  for (let t = Date.parse(from); t <= Date.parse(to); t += DAY_MS) dates.push(iso(t))
+  return dates
+}
+
 export type Summary = {
   /** the days inside the range that have meals or workouts, newest first */
   days: DayTotals[]

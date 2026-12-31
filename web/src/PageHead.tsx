@@ -24,7 +24,7 @@ export function TodayHead({ date, onYesterday, onHistory }: DayHeadProps) {
 export function BackHead({ title, back, onBack }: { title: string; back: string; onBack: () => void }) {
   return (
     <header className="head">
-      <button type="button" className="button-round" aria-label={back} onClick={onBack}>
+      <button type="button" className="button-round" aria-label={`Back to ${back}`} onClick={onBack}>
         <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <h1>{title}</h1>

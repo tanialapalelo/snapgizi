@@ -78,6 +78,7 @@ Weights: 400 for text and the hero figure, 500 for titles, names and buttons, 60
 | `--ring` | 192 | the day's ring |
 | `--day-circle` / `--day-arc` | 35 / 42 | a day's filled circle / the arc round it |
 | `--card-height` / `--card-photo` | 118 / 102 | a meal card at least, and its photo; 172 / 156 on wide screens |
+| `--chart-height` | 124 | the chart's plot; 220 on wide screens |
 | `--rail` | 200 | the side bar |
 | `--column-side` | 400 | the left column on wide screens |
 

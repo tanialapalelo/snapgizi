@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
 import { AuthForm } from './AuthForm'
 import { formatDay, localDate, weekOf } from './day'
@@ -8,7 +8,7 @@ import { Scan } from './Scan'
 import { History } from './History'
 import { Onboarding } from './Onboarding'
 import { Settings } from './Settings'
-import { EditMeal } from './MealRow'
+import { DayForm, EditMeal } from './EditMeal'
 import { MealCards } from './MealCards'
 import { TodayHead } from './PageHead'
 import { useWide } from './useWide'
@@ -100,11 +100,6 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const wide = useWide()
   const editing = day?.meals.find((m) => m.id === editingId)
   const formOpen = adding !== null || editing !== undefined
-  // the form takes the place of the meals, which may have been tapped far down the page
-  const form = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (formOpen) form.current?.scrollIntoView?.()
-  }, [formOpen])
 
   // Meals or the timezone may have changed on another screen, so every move
   // through the nav asks the server for Today again.
@@ -222,21 +217,18 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           )}
         </div>
         <div className="day-main">
-          {formOpen ? (
-            <div className="day-form" ref={form}>
-              <h2>{editing ? 'Edit meal' : 'Add meal'}</h2>
-              {editing ? (
-                <EditMeal
-                  key={editing.id}
-                  meal={editing}
-                  // saving changes the totals, so Today loads again
-                  onSaved={() => { setEditingId(null); reload() }}
-                  onCancel={() => setEditingId(null)}
-                />
-              ) : (
-                <AddMeal key={adding?.slot ?? 'any'} slot={adding?.slot} onSaved={saved} onCancel={() => setAdding(null)} />
-              )}
-            </div>
+          {editing ? (
+            <EditMeal
+              key={editing.id}
+              meal={editing}
+              // saving changes the totals, so Today loads again
+              onSaved={() => { setEditingId(null); reload() }}
+              onCancel={() => setEditingId(null)}
+            />
+          ) : adding ? (
+            <DayForm title="Add meal">
+              <AddMeal key={adding.slot ?? 'any'} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />
+            </DayForm>
           ) : (
             <MealCards meals={meals} timezone={user.timezone} loading={day === null && !failed} onAdd={(slot) => setAdding({ slot })} onEdit={setEditingId} />
           )}
