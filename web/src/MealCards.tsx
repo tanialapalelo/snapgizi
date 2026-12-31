@@ -1,31 +1,36 @@
 import { Pencil, Plus } from 'lucide-react'
 import { thumbnailUrl, type Meal, type Slot } from './api'
 import { formatTime } from './day'
-import { MealThumb } from './MealFacts'
-import { bySlot } from './meals'
+import { MealThumb } from './MealThumb'
+import { bySlot, originLabel } from './meals'
 
 type Props = {
   meals: Meal[]
   timezone: string
   /** the first response has not arrived: quiet placeholders instead of empty slots */
   loading?: boolean
-  /** starts adding a meal, on a slot when an empty one was tapped */
-  onAdd: (slot?: Slot) => void
+  /**
+   * Starts adding a meal, on a slot when an empty one was tapped. Left out for a
+   * past day, whose cards also say where the food was from.
+   */
+  onAdd?: (slot?: Slot) => void
   onEdit: (id: string) => void
 }
 
 // A card per meal in the order of the day, then a dashed row for each slot that
-// is still empty.
+// is still empty, where a meal can be added.
 export function MealCards({ meals, timezone, loading, onAdd, onEdit }: Props) {
   const groups = bySlot(meals)
   return (
     <section aria-labelledby="meals-title" className="meals">
       <header className="section-head">
         <h2 id="meals-title">Meals</h2>
-        <button type="button" onClick={() => onAdd()}>
-          Add by hand
-          <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        {onAdd && (
+          <button type="button" onClick={() => onAdd()}>
+            Add by hand
+            <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
       </header>
       {loading ? (
         <div role="status" aria-busy="true" aria-label="Loading meals" className="meal-cards">
@@ -35,17 +40,19 @@ export function MealCards({ meals, timezone, loading, onAdd, onEdit }: Props) {
         </div>
       ) : (
         <ul className="meal-cards">
-          {groups.flatMap((g) => g.meals.map((m) => <MealCard key={m.id} meal={m} slot={g.label} timezone={timezone} onEdit={() => onEdit(m.id)} />))}
-          {groups
-            .filter((g) => g.meals.length === 0)
-            .map((g) => (
-              <li key={g.slot}>
-                <button type="button" className="dashed" aria-label={`Add to ${g.label}`} onClick={() => onAdd(g.slot)}>
-                  {g.label}
-                  <Plus size={20} strokeWidth={1.5} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+          {groups.flatMap((g) => g.meals.map((m) => <MealCard key={m.id} meal={m} slot={g.label} timezone={timezone} withOrigins={!onAdd} onEdit={() => onEdit(m.id)} />))}
+          {onAdd &&
+            groups
+              .filter((g) => g.meals.length === 0)
+              .map((g) => (
+                <li key={g.slot}>
+                  <button type="button" className="dashed" aria-label={`Add to ${g.label}`} onClick={() => onAdd(g.slot)}>
+                    {g.label}
+                    <Plus size={20} strokeWidth={1.5} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+          {!onAdd && meals.length === 0 && <li className="meals-none">No meals logged</li>}
         </ul>
       )}
     </section>
@@ -54,7 +61,9 @@ export function MealCards({ meals, timezone, loading, onAdd, onEdit }: Props) {
 
 // One meal: the text edits it, the photo opens large. The card takes its colour
 // from a blurred copy of that photo.
-function MealCard({ meal: m, slot, timezone, onEdit }: { meal: Meal; slot: string; timezone: string; onEdit: () => void }) {
+type CardProps = { meal: Meal; slot: string; timezone: string; withOrigins: boolean; onEdit: () => void }
+
+function MealCard({ meal: m, slot, timezone, withOrigins, onEdit }: CardProps) {
   return (
     <li className="meal-card">
       {m.has_thumbnail && <span className="meal-glow" aria-hidden="true" style={{ backgroundImage: `url(${thumbnailUrl(m.id)})` }} />}
@@ -63,6 +72,7 @@ function MealCard({ meal: m, slot, timezone, onEdit }: { meal: Meal; slot: strin
           {slot} {formatTime(m.eaten_at, timezone)} <span aria-hidden="true">•</span> <b>{m.kcal} kcal</b>
         </span>
         <span className="meal-name">{m.name}</span>
+        {withOrigins && m.origins.length > 0 && <span className="meal-origins">{m.origins.map(originLabel).join(', ')}</span>}
         <span className="meal-grams">
           <span data-macro="carbs">{Math.round(m.carbs_g)}g carbs</span>
           <span data-macro="protein">{Math.round(m.protein_g)}g protein</span>

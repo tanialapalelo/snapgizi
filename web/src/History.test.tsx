@@ -43,11 +43,11 @@ describe('History', () => {
     expect(row).toHaveTextContent('Saturday')
     expect(row).toHaveTextContent('1 meal')
     expect(row).toHaveTextContent('300 kcal')
-    expect(row).toHaveTextContent('of 2040 kcal')
+    expect(row).toHaveTextContent('of 2040')
     expect(row).not.toHaveTextContent('over')
-    // a thin bar, 300 of 2040 kcal, and no mini ring
-    expect(row.querySelector('.bar span')).toHaveStyle({ width: '14.7%' })
-    expect(row.querySelector('svg')).toBeNull()
+    // the day in its circle, with an arc for 300 of 2040 kcal
+    expect(row).toHaveTextContent(/^19/)
+    expect(Number(row.querySelector('circle + circle')?.getAttribute('stroke-dasharray')?.split(' ')[0])).toBeCloseTo(14.7, 1)
   })
 
   it('lists a workouts-only day as "no meals logged", and opens it to its workouts', async () => {
@@ -60,39 +60,55 @@ describe('History', () => {
     render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
     const row = await screen.findByRole('button', { name: 'Saturday 19 December' })
     expect(row).toHaveTextContent('no meals logged')
-    expect(row.querySelector('.bar')).toBeNull()
+    expect(row.querySelector('circle')).toBeNull()
+    expect(document.querySelector('.chart-bar')).toBeNull()
     expect(screen.getByText('No meals this week')).toBeInTheDocument()
     await user.click(row)
     expect(await screen.findByText('Swimming · 30 min')).toBeInTheDocument()
     expect(screen.getByText('about 210 kcal burned')).toBeInTheDocument()
+    expect(screen.getByText('No meals logged')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add workout' })).not.toBeInTheDocument()
   })
 
-  it('shows the average a day against the target, and filters by period', async () => {
+  it('changes the tiles, the chart and the rows together with the period', async () => {
     const days = [
       { date: '2026-12-19', meals: 2, totals: dayBody.totals },
       { date: '2026-12-18', meals: 1, totals: { ...dayBody.totals, kcal: 2500 } },
       { date: '2026-12-10', meals: 1, totals: { ...dayBody.totals, kcal: 1000 } },
     ]
+    // a workouts-only day, listed but outside the average and the count
+    days.push({ date: '2026-12-16', meals: 0, totals: { ...dayBody.totals, kcal: 0 } })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ days }))))
+    const tiles = (period: string) => within(screen.getByLabelText(`Average ${period}`)).getAllByRole('definition').map((d) => d.textContent)
+    const bars = () => Array.from(document.querySelectorAll<HTMLElement>('.chart-bar')).map((b) => [b.parentElement?.dataset.date, b.style.height])
     const user = userEvent.setup()
     render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
 
     // This week: 300 and 2500 kcal, so 1400 a day, 69% of 2040. Over target stays neutral.
-    expect(await screen.findByText('1400 kcal a day')).toBeInTheDocument()
-    expect(screen.getByText('average this week, 69% of target')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Friday 18 December' })).toHaveTextContent('of 2040 kcal, over')
-    // over target the bar stays full
-    expect(screen.getByRole('button', { name: 'Friday 18 December' }).querySelector('.bar span')).toHaveStyle({ width: '100%' })
+    expect(await screen.findByRole('button', { name: 'Saturday 19 December' })).toBeInTheDocument()
+    expect(tiles('this week')).toEqual(['1400', '69%', '2'])
+    expect(screen.getByRole('button', { name: 'Wednesday 16 December' })).toHaveTextContent('no meals logged')
+    expect(screen.getByRole('button', { name: 'Friday 18 December' })).toHaveTextContent('of 2040, over')
+    // over target the arc is just full, and the bar rises past the target line
+    expect(screen.getByRole('button', { name: 'Friday 18 December' }).querySelector('circle + circle')).toHaveAttribute('stroke-dasharray', '100 100')
+    expect(bars()).toEqual([['2026-12-18', '100%'], ['2026-12-19', '12%']])
+    expect(document.querySelector('.chart-line[data-target]')).toHaveStyle({ bottom: '81.6%' })
+    expect(document.querySelectorAll('.chart-day')).toHaveLength(7)
+    // one image to a screen reader
+    expect(screen.getByRole('img', { name: 'Calories a day against a target of 2040 kcal' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Thursday 10 December' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Last week' }))
-    expect(screen.getByText('1000 kcal a day')).toBeInTheDocument()
+    expect(tiles('last week')).toEqual(['1000', '49%', '1'])
+    expect(bars()).toEqual([['2026-12-10', '49%']])
+    expect(screen.queryByRole('button', { name: 'Friday 18 December' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Last week' })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(screen.getByRole('button', { name: 'This month' }))
-    expect(screen.getByText('1267 kcal a day')).toBeInTheDocument()
+    expect(tiles('this month')).toEqual(['1267', '62%', '3'])
+    expect(bars()).toHaveLength(3)
+    expect(document.querySelectorAll('.chart-day')).toHaveLength(31)
   })
 
   it('counts a meal by its local day: just after midnight in Jakarta is the next week', async () => {
@@ -111,8 +127,9 @@ describe('History', () => {
     render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} />)
     expect(await screen.findByRole('heading', { name: 'Saturday 19 December' })).toBeInTheDocument()
     expect(await screen.findByText('Soto')).toBeInTheDocument()
-    // all four slots, the three without meals as dashed rows
-    expect(screen.getByRole('region', { name: 'Dinner' })).toHaveTextContent('Nothing logged')
+    // the ring, as on Today; and no way to add a meal
+    expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('of 2040 kcal')
+    expect(screen.queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument()
   })
 
   it('shows no empty slot rows until the day has loaded', async () => {
@@ -124,28 +141,54 @@ describe('History', () => {
     render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} />)
     expect(await screen.findByRole('heading', { name: 'Saturday 19 December' })).toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'Loading meals' })).toBeInTheDocument()
-    expect(screen.queryByText('Nothing logged')).not.toBeInTheDocument()
+    expect(screen.queryByText('No meals logged')).not.toBeInTheDocument()
 
     answer(new Response(JSON.stringify(dayBody)))
     expect(await screen.findByText('Soto')).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: 'Loading meals' })).not.toBeInTheDocument()
   })
 
+  it('goes back to where the day was opened from', async () => {
+    mockApi()
+    const onBack = vi.fn()
+    const user = userEvent.setup()
+    const { unmount } = render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={onBack} />)
+    await user.click(await screen.findByRole('button', { name: 'Back to Today' }))
+    expect(onBack).toHaveBeenCalledTimes(1)
+    unmount()
+
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={onBack} />)
+    await user.click(await screen.findByRole('button', { name: 'Saturday 19 December' }))
+    await user.click(screen.getByRole('button', { name: 'Back to History' }))
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument()
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('says where the food was from, only when it is known', async () => {
+    const other = { ...meal, id: 'b', name: 'Es teh', origins: [] }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...dayBody, meals: [{ ...meal, origins: ['home_cooked', 'packaged'] }, other] }))))
+    render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} />)
+    expect(await screen.findByRole('button', { name: 'Edit Soto' })).toHaveTextContent('Home-cooked, Packaged')
+    expect(screen.getByRole('button', { name: 'Edit Es teh' })).not.toHaveTextContent(/Home-cooked|Packaged|Restaurant/)
+  })
+
   it('asks before deleting, and deletes only after the yes', async () => {
     const fetchMock = mockApi()
     const user = await openDay()
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit Soto' }))
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
 
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Keep it' }))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
     await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
     expect(fetchMock).toHaveBeenCalledWith(`/api/meals/${meal.id}`, { method: 'DELETE' })
   })
 
-  it('hides the nav while a delete is confirmed, and shows a failed delete by the buttons', async () => {
+  it('hides the nav while a meal is edited or deleted, and shows a failed delete by the buttons', async () => {
     const fetchMock = mockApi()
     const onEditing = vi.fn()
     const user = userEvent.setup()
@@ -154,7 +197,8 @@ describe('History', () => {
     await screen.findByText('Soto')
     expect(onEditing).toHaveBeenLastCalledWith(false)
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Soto' }))
+    await user.click(screen.getByRole('button', { name: 'Delete meal' }))
     expect(onEditing).toHaveBeenLastCalledWith(true)
 
     fetchMock.mockImplementationOnce(async () => {
@@ -164,6 +208,7 @@ describe('History', () => {
     expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent('The server is not reachable')
 
     await user.click(screen.getByRole('button', { name: 'Keep it' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onEditing).toHaveBeenLastCalledWith(false)
   })
 
