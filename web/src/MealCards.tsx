@@ -9,17 +9,16 @@ type Props = {
   timezone: string
   /** the first response has not arrived: quiet placeholders instead of empty slots */
   loading?: boolean
-  /**
-   * Starts adding a meal, on a slot when an empty one was tapped. Left out for a
-   * past day, whose cards also say where the food was from.
-   */
+  /** the cards also say where the food was from: on past days, not on Today */
+  withOrigins?: boolean
+  /** starts adding a meal, on a slot when an empty one was tapped; left out where none can be added */
   onAdd?: (slot?: Slot) => void
   onEdit: (id: string) => void
 }
 
 // A card per meal in the order of the day, then a dashed row for each slot that
 // is still empty, where a meal can be added.
-export function MealCards({ meals, timezone, loading, onAdd, onEdit }: Props) {
+export function MealCards({ meals, timezone, loading, withOrigins = false, onAdd, onEdit }: Props) {
   const groups = bySlot(meals)
   return (
     <section aria-labelledby="meals-title" className="meals">
@@ -40,7 +39,7 @@ export function MealCards({ meals, timezone, loading, onAdd, onEdit }: Props) {
         </div>
       ) : (
         <ul className="meal-cards">
-          {groups.flatMap((g) => g.meals.map((m) => <MealCard key={m.id} meal={m} slot={g.label} timezone={timezone} withOrigins={!onAdd} onEdit={() => onEdit(m.id)} />))}
+          {groups.flatMap((g) => g.meals.map((m) => <MealCard key={m.id} meal={m} slot={g.label} timezone={timezone} withOrigins={withOrigins} onEdit={() => onEdit(m.id)} />))}
           {onAdd &&
             groups
               .filter((g) => g.meals.length === 0)

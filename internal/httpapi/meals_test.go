@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -297,5 +298,63 @@ func TestMeals_RejectsBadOrigin(t *testing.T) {
 	delete(bad, "origins")
 	if resp, body := c.do("PUT", "/api/meals/"+mealA, bad); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("edit with the old field = %d %s, want 400", resp.StatusCode, body)
+	}
+}
+
+// The test clock is 2026-12-19 15:00 in Jakarta.
+func TestMeals_AddToAnEarlierDay(t *testing.T) {
+	_, c := loggedIn(t)
+	manual := manualMeal(mealA, "Soto", "lunch", 300, 12)
+	manual["date"] = "2026-12-18"
+	resp, body := c.do("POST", "/api/meals", manual)
+	if resp.StatusCode != http.StatusCreated || !strings.Contains(body, `"eaten_at":"2026-12-18T05:30:00Z"`) {
+		t.Fatalf("manual = %d %s, want 201 at 12:30 Jakarta time", resp.StatusCode, body)
+	}
+	scanned := scannedMeal("22222222-2222-4222-8222-222222222222", "")
+	scanned["date"] = "2026-12-18"
+	if resp, body := c.do("POST", "/api/meals", scanned); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("scanned = %d %s, want 201", resp.StatusCode, body)
+	}
+	if _, body := c.do("GET", "/api/days/2026-12-18", nil); !strings.Contains(body, `"totals":{"kcal":900,`) {
+		t.Errorf("the earlier day = %s, want 900 kcal", body)
+	}
+	if _, body := c.do("GET", "/api/today", nil); !strings.Contains(body, `"totals":{"kcal":0,`) {
+		t.Errorf("today = %s, want nothing", body)
+	}
+}
+
+func TestMeals_AddOnTodaysDateIsNow(t *testing.T) {
+	_, c := loggedIn(t)
+	m := manualMeal(mealA, "Soto", "lunch", 300, 12)
+	m["date"] = "2026-12-19"
+	if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != http.StatusCreated || !strings.Contains(body, `"eaten_at":"2026-12-19T08:00:00Z"`) {
+		t.Errorf("save = %d %s, want 201 at the clock's time", resp.StatusCode, body)
+	}
+}
+
+// Every slot's time must fall on the chosen local day, also far from UTC.
+func TestMeals_EarlierDayIsTheUsersLocalDay(t *testing.T) {
+	_, c := loggedIn(t)
+	c.do("PUT", "/api/timezone", map[string]string{"timezone": "Pacific/Auckland"})
+	for i, slot := range []string{"breakfast", "lunch", "snack", "dinner"} {
+		m := manualMeal(fmt.Sprintf("1111111%d-1111-4111-8111-111111111111", i), slot, slot, 100, 1)
+		m["date"] = "2026-12-17"
+		if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != http.StatusCreated {
+			t.Fatalf("%s = %d %s", slot, resp.StatusCode, body)
+		}
+	}
+	if _, body := c.do("GET", "/api/days/2026-12-17", nil); !strings.Contains(body, `"totals":{"kcal":400,`) {
+		t.Errorf("day = %s, want all four meals", body)
+	}
+}
+
+func TestMeals_RefusesADayThatCannotBe(t *testing.T) {
+	_, c := loggedIn(t)
+	for _, date := range []string{"2026-12-20", "2025-12-18", "2026-02-30", "yesterday"} {
+		m := manualMeal(mealA, "Soto", "lunch", 300, 12)
+		m["date"] = date
+		if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_meal") {
+			t.Errorf("%s = %d %s, want 400 invalid_meal", date, resp.StatusCode, body)
+		}
 	}
 }

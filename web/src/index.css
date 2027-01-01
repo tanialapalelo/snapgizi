@@ -304,6 +304,11 @@ input[type='number'] {
   appearance: textfield;
 }
 
+/* Beside Slot on a 360 phone the whole year must fit. */
+input[type='date'] {
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
   margin: 0;

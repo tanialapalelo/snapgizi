@@ -1,9 +1,10 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { getDay, getHistory, type DayTotals, type Targets, type Today } from './api'
+import { AddMeal } from './AddMeal'
+import { getDay, getHistory, type DayTotals, type Slot, type Targets, type Today } from './api'
 import { DaySummary } from './DaySummary'
 import { dayNumber, formatDate, localDate, weekdayName } from './day'
-import { EditMeal } from './EditMeal'
+import { DayForm, EditMeal } from './EditMeal'
 import { HistoryChart } from './HistoryChart'
 import { filters, rangeFor, summarize, type HistoryFilter } from './historyView'
 import { MealCards } from './MealCards'
@@ -18,17 +19,24 @@ type Props = {
   /** a day (YYYY-MM-DD) to open straight away, from Today's week strip */
   openDate?: string
   onBack: () => void
-  /** called with true while a meal is being edited (the nav hides then) */
+  /** called with true while a meal is being added or edited (the nav hides then) */
   onEditing?: (editing: boolean) => void
+  /** called with the day that is open, or null: Scan and Manual then add to that day */
+  onOpenDay?: (date: string | null) => void
 }
 
 // History: the period, three figures and a chart for it, then a row per day.
-// A day opens to a page like Today, where meals can be edited or deleted.
-export function History({ timezone, targets, openDate, onBack, onEditing }: Props) {
+// A day opens to a page like Today, where meals can be added, edited or deleted.
+export function History({ timezone, targets, openDate, onBack, onEditing, onOpenDay }: Props) {
   const [days, setDays] = useState<DayTotals[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<string | null>(openDate ?? null)
   const [filter, setFilter] = useState<HistoryFilter>('this-week')
+
+  useEffect(() => {
+    onOpenDay?.(open)
+    return () => onOpenDay?.(null)
+  }, [open, onOpenDay])
 
   useEffect(() => {
     if (open !== null) return
@@ -132,19 +140,21 @@ export function History({ timezone, targets, openDate, onBack, onEditing }: Prop
 
 type DayProps = { date: string; timezone: string; targets: Targets; back: string; onBack: () => void; onEditing?: (editing: boolean) => void }
 
-// A past day looks like Today: the ring, then a card per meal. Deleting is in the edit form.
+// A past day looks like Today: the ring, a card per meal and a row per empty slot,
+// for a meal that was forgotten. Deleting is in the edit form.
 function DayView({ date, timezone, targets, back, onBack, onEditing }: DayProps) {
   const [day, setDay] = useState<Today | null>(null)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState<{ slot?: Slot } | null>(null)
   const [workoutBusy, setWorkoutBusy] = useState(false)
   const [version, setVersion] = useState(0)
   const reload = () => setVersion((v) => v + 1)
 
   useEffect(() => {
-    onEditing?.(editing !== null || workoutBusy)
+    onEditing?.(editing !== null || adding !== null || workoutBusy)
     return () => onEditing?.(false)
-  }, [editing, workoutBusy, onEditing])
+  }, [editing, adding, workoutBusy, onEditing])
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -157,6 +167,8 @@ function DayView({ date, timezone, targets, back, onBack, onEditing }: DayProps)
     return () => ctrl.abort()
   }, [date, version])
 
+  // This week's strip also opens days to come.
+  const canAdd = date <= localDate(new Date(), timezone)
   const meal = day?.meals.find((m) => m.id === editing)
   return (
     <main className="shell day-page">
@@ -180,8 +192,20 @@ function DayView({ date, timezone, targets, back, onBack, onEditing }: DayProps)
             }}
             onCancel={() => setEditing(null)}
           />
+        ) : adding ? (
+          <DayForm title="Add meal">
+            <AddMeal
+              slot={adding.slot}
+              date={date}
+              onSaved={() => {
+                setAdding(null)
+                reload()
+              }}
+              onCancel={() => setAdding(null)}
+            />
+          </DayForm>
         ) : (
-          !failed && <MealCards meals={day?.meals ?? []} timezone={timezone} loading={day === null} onEdit={setEditing} />
+          !failed && <MealCards withOrigins meals={day?.meals ?? []} timezone={timezone} loading={day === null} onAdd={canAdd ? (slot) => setAdding({ slot }) : undefined} onEdit={setEditing} />
         )}
       </div>
       {day && (

@@ -2,6 +2,7 @@ import { Pencil, X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { addScannedMeal, ApiError, type Origin, type Slot } from './api'
+import { addableDays, weekdayName } from './day'
 import { OriginTags } from './OriginChips'
 import { slots, slotForHour } from './meals'
 import { formatAmount, leftOrOver, parseAmount } from './nutrients'
@@ -17,7 +18,12 @@ type Props = {
   today?: { eaten: number; target: number }
   /** What the user said on the Scan screen, saved with the meal. */
   origins?: Origin[]
-  onSaved: () => void
+  /** today's local date, for the Day field */
+  todayDate: string
+  /** the day (YYYY-MM-DD) the meal starts on (default: today) */
+  date?: string
+  /** called with the day the meal was added to, when that is not today */
+  onSaved: (date?: string) => void
   onBack: () => void
 }
 
@@ -31,10 +37,12 @@ type Edit = { name: string; kcal: string }
 
 // Check meal: the photo fills the top, the result is a sheet over the lower part.
 // Answers and ticks change the numbers here, with no second AI call.
-export function CheckMeal({ reply, photoUrl, today, origins = [], onSaved, onBack }: Props) {
+export function CheckMeal({ reply, photoUrl, today, origins = [], todayDate, date: startDate, onSaved, onBack }: Props) {
   // The id is made once, so a retry after a failed save cannot create a second meal.
   const [id] = useState(() => crypto.randomUUID())
   const [slot, setSlot] = useState<Slot>(() => slotForHour(new Date().getHours()))
+  const [date, setDate] = useState(startDate ?? todayDate)
+  const otherDay = date === todayDate ? undefined : date
   // The first option of every question is the AI's best guess.
   const [answers, setAnswers] = useState<number[]>(() => reply.questions.map(() => 0))
   const [ticked, setTicked] = useState<boolean[]>(() => reply.items.map(() => true))
@@ -78,8 +86,8 @@ export function CheckMeal({ reply, photoUrl, today, origins = [], onSaved, onBac
     try {
       // Untouched, the thumbnail the scan made is kept; moved or zoomed, it is cut again from the photo in memory.
       const thumbnail = photoUrl && !isDefaultCrop(crop) ? await cropThumbnail(photoUrl, crop) : reply.thumbnail
-      await addScannedMeal({ id, slot, items: chosen, thumbnail, ...(origins.length > 0 && { origins }) })
-      onSaved()
+      await addScannedMeal({ id, slot, items: chosen, thumbnail, ...(otherDay && { date: otherDay }), ...(origins.length > 0 && { origins }) })
+      onSaved(otherDay)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
       setBusy(false)
@@ -189,7 +197,11 @@ export function CheckMeal({ reply, photoUrl, today, origins = [], onSaved, onBac
                 ))}
               </div>
             </fieldset>
-            {today && (
+            <label className="field check-day">
+              Day
+              <input type="date" {...addableDays(todayDate)} value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            {today && !otherDay && (
               <p className="check-today">
                 Today after this: {today.eaten + total.kcal} of {today.target} kcal, {leftOrOver(today.eaten + total.kcal, today.target, 'kcal')}
               </p>
@@ -201,8 +213,8 @@ export function CheckMeal({ reply, photoUrl, today, origins = [], onSaved, onBac
             </p>
           )}
           <div className="check-actions">
-            <button type="button" className="button-primary" disabled={busy || chosen.length === 0} onClick={() => void save()}>
-              Add to {slotLabel} · {total.kcal} kcal
+            <button type="button" className="button-primary" disabled={busy || chosen.length === 0 || date === ''} onClick={() => void save()}>
+              Add to {slotLabel}{otherDay && ` on ${weekdayName(otherDay)}`} · {total.kcal} kcal
             </button>
           </div>
         </section>,

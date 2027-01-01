@@ -37,7 +37,7 @@ describe('Scan', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('offers the camera and the gallery, and the gallery input has no capture', () => {
-    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
     expect(screen.getByRole('button', { name: 'Take photo' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Choose from gallery' })).toBeInTheDocument()
     expect(screen.getByLabelText('Meal photo from camera')).toHaveAttribute('capture', 'environment')
@@ -46,7 +46,7 @@ describe('Scan', () => {
 
   it('takes up to three photos and refuses a fourth', async () => {
     mockFetch(() => new Response(null, { status: 500 }))
-    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
     const input = screen.getByLabelText('Meal photo from camera')
 
     await userEvent.upload(input, jpeg('front.jpg'))
@@ -66,7 +66,7 @@ describe('Scan', () => {
       path === '/api/scan' ? Response.json(reply) : Response.json({ id: 'x' }, { status: 201 }),
     )
     const onSaved = vi.fn()
-    render(<Scan onSaved={onSaved} onCancel={() => undefined} />)
+    render(<Scan todayDate="2026-12-19" onSaved={onSaved} onCancel={() => undefined} />)
     const input = screen.getByLabelText('Meal photo from camera')
     await userEvent.upload(input, jpeg('front.jpg'))
     await userEvent.upload(input, jpeg('label.jpg'))
@@ -95,7 +95,7 @@ describe('Scan', () => {
   it('announces "Reading your plate" over the photo while the AI reads', async () => {
     let answer: (r: Response) => void = () => undefined
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
-    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
     await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(screen.getByRole('status')).toHaveTextContent('Reading your plate')
@@ -107,7 +107,7 @@ describe('Scan', () => {
 
   it('closing Check meal returns to Scan with the photos, the origins and the note still there', async () => {
     mockFetch(() => Response.json(reply))
-    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
     const input = screen.getByLabelText('Meal photo from camera')
     await userEvent.upload(input, jpeg('a.jpg'))
     await userEvent.upload(input, jpeg('b.jpg'))
@@ -123,7 +123,7 @@ describe('Scan', () => {
 
   it('every icon-only button has a name', async () => {
     const onCancel = vi.fn()
-    render(<Scan onSaved={() => undefined} onCancel={onCancel} />)
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={onCancel} />)
     await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
     for (const b of screen.getAllByRole('button')) expect(b).toHaveAccessibleName()
     expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument()
@@ -133,7 +133,7 @@ describe('Scan', () => {
 
   it('shows the manual entry card when the scan fails', async () => {
     mockFetch(() => Response.json({ error: 'scan_failed', message: 'The photos could not be read. Add the meal manually.' }, { status: 502 }))
-    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
     await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
@@ -143,7 +143,7 @@ describe('Scan', () => {
 
   it('marks uncertain items as estimates', async () => {
     mockFetch(() => Response.json({ ...reply, items: [{ ...reply.items[0], uncertain: true }] }))
-    render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
     await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
     await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
     expect(await screen.findByText('estimate')).toBeInTheDocument()
@@ -178,7 +178,7 @@ describe('Scan', () => {
     it('shows a live view on a mouse device, and capturing adds a photo and stops the camera', async () => {
       setPointer(false)
       fakeCamera(() => Promise.resolve(stream))
-      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
       expect(await screen.findByLabelText('Live camera view')).toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Capture' }))
@@ -191,7 +191,7 @@ describe('Scan', () => {
       setPointer(false)
       fakeCamera(() => Promise.resolve(stream))
       vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockReturnValue(136)
-      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       await userEvent.upload(screen.getByLabelText('Meal photo from gallery'), new File(['a'], 'a.jpg', { type: 'image/jpeg' }))
       await userEvent.type(await screen.findByRole('textbox'), 'half the rice')
       await userEvent.click(screen.getByRole('button', { name: /^(Take|Add).*photo/i }))
@@ -202,7 +202,7 @@ describe('Scan', () => {
     it('Cancel closes the live view, stops the camera and adds no photo', async () => {
       setPointer(false)
       fakeCamera(() => Promise.resolve(stream))
-      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
       await screen.findByLabelText('Live camera view')
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -215,7 +215,7 @@ describe('Scan', () => {
     it('stops the camera when leaving Scan', async () => {
       setPointer(false)
       fakeCamera(() => Promise.resolve(stream))
-      const { unmount } = render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      const { unmount } = render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
       await screen.findByLabelText('Live camera view')
       unmount()
@@ -225,7 +225,7 @@ describe('Scan', () => {
     it('shows a plain message when the camera is refused, and the gallery still works', async () => {
       setPointer(false)
       fakeCamera(() => Promise.reject(new Error('denied')))
-      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('Camera not available')
       await userEvent.upload(screen.getByLabelText('Meal photo from gallery'), jpeg('a.jpg'))
@@ -235,7 +235,7 @@ describe('Scan', () => {
     it('leaves touch devices on the file input', async () => {
       setPointer(true)
       fakeCamera(() => Promise.resolve(stream))
-      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       await userEvent.click(screen.getByRole('button', { name: 'Take photo' }))
       expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
       expect(screen.queryByLabelText('Live camera view')).not.toBeInTheDocument()
@@ -245,7 +245,7 @@ describe('Scan', () => {
   describe('the "Where is it from?" step', () => {
     async function withPhoto() {
       const fetchMock = mockFetch((path) => (path === '/api/scan' ? Response.json(reply) : Response.json({ id: 'x' }, { status: 201 })))
-      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
       return fetchMock
     }
@@ -253,7 +253,7 @@ describe('Scan', () => {
       fetchMock.mock.calls.find(([p]) => p === '/api/scan')?.[1]?.body as FormData
 
     it('shows only once a photo is chosen', async () => {
-      render(<Scan onSaved={() => undefined} onCancel={() => undefined} />)
+      render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
       expect(screen.queryByText('Where is it from?')).not.toBeInTheDocument()
       await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
       expect(screen.getByText('Where is it from?')).toBeInTheDocument()

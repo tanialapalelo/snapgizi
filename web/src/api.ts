@@ -122,10 +122,11 @@ export type Workout = { id: string; name: string; minutes: number; kcal: number;
 /** `workouts` and `workouts_kcal` sit beside the meals and are never part of `totals`. */
 export type Today = { date: string; totals: Nutrition; meals: Meal[]; workouts?: Workout[]; workouts_kcal?: number }
 
-export type NewMeal = { id: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number; origins?: Origin[] }
+/** `date` (YYYY-MM-DD) adds to an earlier local day; left out, the meal is eaten now. */
+export type NewMeal = { id: string; date?: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number; origins?: Origin[] }
 
 /** A checked scan: its items with the answers applied, and the thumbnail the scan returned. */
-export type ScannedMeal = { id: string; slot: Slot; items: ScanItem[]; thumbnail: string; origins?: Origin[] }
+export type ScannedMeal = { id: string; date?: string; slot: Slot; items: ScanItem[]; thumbnail: string; origins?: Origin[] }
 
 /** Today's meals and totals, counted by the user's local day. */
 export async function getToday(signal?: AbortSignal): Promise<Today> {

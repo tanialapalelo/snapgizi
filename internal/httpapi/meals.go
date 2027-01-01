@@ -27,6 +27,9 @@ type addMealRequest struct {
 	ProteinG float64  `json:"protein_g"`
 	CarbsG   *float64 `json:"carbs_g"`
 	FatG     *float64 `json:"fat_g"`
+	// Date (YYYY-MM-DD, the user's local day) adds to an earlier day; without it
+	// the meal is eaten now.
+	Date string `json:"date"`
 	// Items and Thumbnail come from a checked scan; leave them out for a manual meal.
 	Items   []scannedItem `json:"items"`
 	Origins originsField  `json:"origins"`
@@ -206,12 +209,12 @@ func handleAddMeal(d Deps) http.HandlerFunc {
 				CarbsTenths: optionalTenths(req.CarbsG), FatTenths: optionalTenths(req.FatG),
 			},
 		}
-		userID := userFrom(r.Context()).ID
+		u := userFrom(r.Context())
 		var saved meals.Meal
 		var created bool
 		var err error
 		if len(req.Items) == 0 {
-			saved, created, err = d.Meals.AddManual(r.Context(), userID, meal)
+			saved, created, err = d.Meals.AddManual(r.Context(), u.ID, u.Timezone, req.Date, meal)
 		} else {
 			if meal.Thumbnail, err = cleanThumbnail(req.Thumbnail); err != nil {
 				writeError(w, http.StatusBadRequest, "invalid_thumbnail", "the thumbnail must be a JPEG")
@@ -227,7 +230,7 @@ func handleAddMeal(d Deps) http.HandlerFunc {
 					},
 				})
 			}
-			saved, created, err = d.Meals.AddScanned(r.Context(), userID, meal)
+			saved, created, err = d.Meals.AddScanned(r.Context(), u.ID, u.Timezone, req.Date, meal)
 		}
 		var invalid *meals.InvalidError
 		switch {

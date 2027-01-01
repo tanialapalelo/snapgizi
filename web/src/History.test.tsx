@@ -66,7 +66,7 @@ describe('History', () => {
     await user.click(row)
     expect(await screen.findByText('Swimming · 30 min')).toBeInTheDocument()
     expect(screen.getByText('about 210 kcal burned')).toBeInTheDocument()
-    expect(screen.getByText('No meals logged')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Add to / })).toHaveLength(4)
     expect(screen.queryByRole('button', { name: 'Add workout' })).not.toBeInTheDocument()
   })
 
@@ -127,8 +127,37 @@ describe('History', () => {
     render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} />)
     expect(await screen.findByRole('heading', { name: 'Saturday 19 December' })).toBeInTheDocument()
     expect(await screen.findByText('Soto')).toBeInTheDocument()
-    // the ring, as on Today; and no way to add a meal
+    // the ring, as on Today
     expect(screen.getByRole('group', { name: 'Calories' })).toHaveTextContent('of 2040 kcal')
+  })
+
+  it('adds a forgotten meal to the open day, and loads that day again', async () => {
+    const fetchMock = mockApi()
+    fetchMock.mockImplementation(async (_path: string, init?: RequestInit) =>
+      init?.method === 'POST' ? Response.json(meal, { status: 201 }) : Response.json(dayBody),
+    )
+    const onEditing = vi.fn()
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} onEditing={onEditing} />)
+    await user.click(await screen.findByRole('button', { name: 'Add to Dinner' }))
+    expect(onEditing).toHaveBeenLastCalledWith(true)
+    // the page already says which day it is
+    expect(screen.queryByLabelText('Day')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Meal'), 'Sate')
+    await user.type(screen.getByLabelText('Energy (kcal)'), '400')
+    await user.type(screen.getByLabelText('Protein (g)'), '25')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(await screen.findByText('Soto')).toBeInTheDocument()
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ slot: 'dinner', date: '2026-12-19' })
+    expect(fetchMock.mock.calls.filter(([path]) => path === '/api/days/2026-12-19')).toHaveLength(2)
+  })
+
+  it('offers no adding on a day to come', async () => {
+    const empty = { ...dayBody, date: '2026-12-21', meals: [] }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(empty)))
+    render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-21" onBack={() => undefined} />)
+    expect(await screen.findByText('No meals logged')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument()
   })
 
