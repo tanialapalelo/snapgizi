@@ -101,7 +101,7 @@ Reduced motion turns all of it off and shows the final state.
 - **Place head:** the title at 24 on the left (History, Settings).
 - **Primary button:** `className="button-primary"`, one per screen, full width on phones, lime pill, `--tap-primary` tall.
 - **Quiet action:** `className="button-text"`, no underline.
-- **Dashed row:** a pill with a dashed edge, name on the left, icon on the right: Log weight, an empty slot, Add workout.
+- **Dashed row:** a pill with a dashed edge, name on the left, icon on the right: Log weight, an empty slot, Add workout, Estimate with AI.
 - **Chip:** a pill with a `--color-dash` edge; chosen = lime.
 - **Segmented control:** a `--color-surface` pill; the chosen part `--color-selected`. For History's period only.
 - **Tile:** `--color-surface`, a figure over its label. Three in a row.
@@ -122,7 +122,7 @@ Reduced motion turns all of it off and shows the final state.
 - **Today:** centred head (yesterday, title and date, all days), the week as day circles, the ring and meters, Log weight, Meals with "Add by hand", a card per meal in the order of the day, a dashed row per empty slot, Workouts. Wide: head to Log weight and Workouts in the left column, meals as a grid of cards beside it.
 - **History:** place head with the segmented control (on its own line under 380px), three tiles (kcal a day, percent of target, days logged), the chart, then a row per day: day circle, weekday, "N meals", kcal "of 1500". Wide: the rows sit beside the chart.
 - **A past day:** centred head, ring and meters, a card per meal with where the food was from, "Add by hand" and a dashed row per empty slot, as on Today (not on a day to come). Back returns to where the day was opened from.
-- **Add and edit:** the form has the page to itself on phones, under "Add meal" or "Edit meal". Opened from Today, Add meal has a Day field beside Slot; on a past day the page already says which day it is. Delete is in the edit form and asks first.
+- **Add and edit:** the form has the page to itself on phones, under "Add meal" or "Edit meal". Opened from Today, Add meal has a Day field beside Slot; on a past day the page already says which day it is. Add meal starts with "Describe it (optional)" and a dashed "Estimate with AI": it fills the fields below, lists what it counted, and every field stays open to change. Delete is in the edit form and asks first.
 - **Scan:** `--color-deep`, centred head, the viewfinder: four thin lime corners round a dashed plate, or round the photos (one fills it, two or three share it). Before a photo: a round gallery button and the large lime shutter. After: "Where is it from?" as three tiles that toggle on their own, the note, then gallery, **Analyze** and camera in one row, and "Skip, just analyze". The webcam flow on computers and the three-photo limit work as before.
 - **Check meal:** the photo on top with a round close button; the result as a sheet over its lower part: kcal, item count and origins, three nutrient tiles, Items with "Edit items", questions, thumbnail, meal slot, day, "Today after this" (today only), and "Add to Dinner · 450 kcal" fixed at the bottom. Rendered with `createPortal` on `document.body`; only the list scrolls. Wide: the photo keeps the left side and the sheet becomes a 480 column on the right.
 - **Settings and Onboarding:** each form in its own card; two cards side by side on wide screens.

@@ -27,9 +27,9 @@ const (
 
 // Limits that catch typos, not medical cases.
 const (
-	maxNameLen    = 100
-	maxKcal       = 5000
-	maxTenthsGram = 10000 // 1000 g
+	MaxNameLen    = 100
+	MaxKcal       = 5000
+	MaxTenthsGram = 10000 // 1000 g
 )
 
 // InvalidError says which field was refused, in words for the user.
@@ -211,7 +211,7 @@ func (s *Service) AddScanned(ctx context.Context, userID int64, timezone, date s
 	for i, it := range m.Items {
 		it.Name = strings.TrimSpace(it.Name)
 		it.Portion = strings.TrimSpace(it.Portion)
-		if utf8.RuneCountInString(it.Portion) > maxNameLen {
+		if utf8.RuneCountInString(it.Portion) > MaxNameLen {
 			return Meal{}, false, &InvalidError{"a portion must be at most 100 characters"}
 		}
 		m.Items[i] = it
@@ -374,7 +374,7 @@ func validate(m Meal) error {
 		return &InvalidError{"the meal id must be a UUID"}
 	}
 	name := strings.TrimSpace(m.Name)
-	if name == "" || utf8.RuneCountInString(name) > maxNameLen {
+	if name == "" || utf8.RuneCountInString(name) > MaxNameLen {
 		return &InvalidError{"the meal name must be 1 to 100 characters"}
 	}
 	switch m.Slot {
@@ -386,11 +386,11 @@ func validate(m Meal) error {
 		return errOrigin
 	}
 	n := m.Nutrition
-	if n.Kcal < 0 || n.Kcal > maxKcal {
+	if n.Kcal < 0 || n.Kcal > MaxKcal {
 		return &InvalidError{"calories must be between 0 and 5000"}
 	}
 	for label, v := range map[string]int{"protein": n.ProteinTenths, "carbs": n.CarbsTenths, "fat": n.FatTenths} {
-		if v < 0 || v > maxTenthsGram {
+		if v < 0 || v > MaxTenthsGram {
 			return &InvalidError{label + " must be between 0 and 1000 g"}
 		}
 	}

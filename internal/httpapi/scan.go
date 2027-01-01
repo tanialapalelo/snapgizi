@@ -61,6 +61,70 @@ func handleScan(d Deps) http.HandlerFunc {
 	}
 }
 
+type estimateMealRequest struct {
+	Text    string   `json:"text"`
+	Origins []string `json:"origins"`
+}
+
+type estimatedItem struct {
+	Name    string `json:"name"`
+	Portion string `json:"portion"`
+	Kcal    int    `json:"kcal"`
+}
+
+type estimateMealResponse struct {
+	Name     string  `json:"name"`
+	Kcal     int     `json:"kcal"`
+	ProteinG float64 `json:"protein_g"`
+	CarbsG   float64 `json:"carbs_g"`
+	FatG     float64 `json:"fat_g"`
+	// Items are what the AI assumed, for the user to check.
+	Items []estimatedItem `json:"items"`
+}
+
+// handleEstimateMeal reads a meal described in words. It saves nothing: the
+// numbers fill the form, where the user can change them.
+func handleEstimateMeal(d Deps) http.HandlerFunc {
+	unavailable := func(w http.ResponseWriter) {
+		writeError(w, http.StatusServiceUnavailable, "estimate_unavailable", "Estimates are not set up here. Type the numbers yourself.")
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		if d.Scan == nil {
+			unavailable(w)
+			return
+		}
+		var req estimateMealRequest
+		if !decodeWorkoutBody(w, r, &req) {
+			return
+		}
+		u := userFrom(r.Context())
+		est, err := d.Scan.EstimateText(r.Context(), u.ID, u.Timezone, req.Text, req.Origins)
+		switch {
+		case errors.Is(err, scan.ErrInvalidText):
+			writeError(w, http.StatusBadRequest, "invalid_text", "Describe the meal in 1 to 300 characters")
+		case errors.Is(err, scan.ErrInvalidOrigin):
+			writeError(w, http.StatusBadRequest, "invalid_origin", "origins must be home_cooked, restaurant or packaged")
+		case errors.Is(err, scan.ErrCapReached):
+			writeError(w, http.StatusTooManyRequests, "estimate_limit", "You have used today's scans and estimates. Type the numbers yourself.")
+		case errors.Is(err, scan.ErrUnavailable):
+			unavailable(w)
+		case errors.Is(err, scan.ErrNotFood):
+			writeError(w, http.StatusUnprocessableEntity, "not_food", "No food found in that. Name the food and how much, or type the numbers yourself.")
+		case errors.Is(err, scan.ErrAnalysis):
+			d.Logger.Error("meal estimate failed", "err", err) // never the typed text
+			writeError(w, http.StatusBadGateway, "estimate_failed", "The estimate did not work. Try again, or type the numbers yourself.")
+		case err != nil:
+			writeMealsInternal(d, w, "estimate meal", err)
+		default:
+			resp := estimateMealResponse{Name: est.Name, Kcal: est.Kcal, ProteinG: est.ProteinG, CarbsG: est.CarbsG, FatG: est.FatG}
+			for _, it := range est.Items {
+				resp.Items = append(resp.Items, estimatedItem{Name: it.Name, Portion: it.Portion, Kcal: it.Kcal})
+			}
+			writeJSON(w, http.StatusOK, resp)
+		}
+	}
+}
+
 func nonNil[T any](s []T) []T {
 	if s == nil {
 		return []T{}

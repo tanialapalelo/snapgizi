@@ -71,6 +71,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/weight", handleGetWeight(d))
 	mux.HandleFunc("PUT /api/weight", handleLogWeight(d))
 	mux.HandleFunc("POST /api/meals", handleAddMeal(d))
+	mux.HandleFunc("POST /api/meals/estimate", handleEstimateMeal(d))
 	mux.HandleFunc("POST /api/scan", handleScan(d))
 	mux.HandleFunc("GET /api/meals/{id}/thumbnail", handleThumbnail(d))
 	mux.HandleFunc("PUT /api/meals/{id}", handleEditMeal(d))

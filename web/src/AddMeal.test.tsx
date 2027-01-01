@@ -124,3 +124,72 @@ describe('AddMeal delete', () => {
     expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent('The server is not reachable')
   })
 })
+
+describe('AddMeal estimate', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const estimate = { name: 'Nasi goreng', kcal: 555, protein_g: 17.4, carbs_g: 63.1, fat_g: 24.2, items: [{ name: 'Nasi goreng', portion: '1 plate', kcal: 555 }] }
+  function mockEstimate(reply: () => Response = () => Response.json(estimate)) {
+    const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>((path) => Promise.resolve(path === '/api/meals/estimate' ? reply() : Response.json({ id: 'x' }, { status: 201 })))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+  const bodyOf = (f: ReturnType<typeof mockEstimate>, path: string) =>
+    JSON.parse(String(f.mock.calls.find(([p]) => p === path)?.[1]?.body)) as Record<string, unknown>
+
+  it('fills every field from a description, and saves what I changed', async () => {
+    const fetchMock = mockEstimate()
+    const onSaved = vi.fn()
+    render(<AddMeal onSaved={onSaved} onCancel={() => undefined} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Restaurant' }))
+    await userEvent.type(screen.getByLabelText('Describe it (optional)'), 'nasi goreng, one plate')
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate with AI' }))
+    await waitFor(() => expect(screen.getByLabelText('Energy (kcal)')).toHaveValue('555'))
+    expect(bodyOf(fetchMock, '/api/meals/estimate')).toEqual({ text: 'nasi goreng, one plate', origins: ['restaurant'] })
+    expect(screen.getByLabelText('Meal')).toHaveValue('Nasi goreng')
+    expect(screen.getByLabelText('Carbs (g, optional)')).toHaveValue('63.1')
+    expect(screen.getByLabelText('Fat (g, optional)')).toHaveValue('24.2')
+    expect(screen.getByRole('list', { name: 'What the estimate counted' })).toHaveTextContent('Nasi goreng 1 plate555 kcal')
+    // nothing is saved by estimating
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const protein = screen.getByLabelText('Protein (g)')
+    expect(protein).toHaveValue('17.4')
+    await userEvent.clear(protein)
+    await userEvent.type(protein, '20')
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    const saved = bodyOf(fetchMock, '/api/meals')
+    expect(saved).toMatchObject({ name: 'Nasi goreng', kcal: 555, protein_g: 20, carbs_g: 63.1, fat_g: 24.2 })
+    expect(saved).not.toHaveProperty('text')
+  })
+
+  it('keeps a name I typed myself', async () => {
+    mockEstimate()
+    render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    await userEvent.type(screen.getByLabelText('Meal'), 'Makan di Bu Tini')
+    await userEvent.type(screen.getByLabelText('Describe it (optional)'), 'nasi goreng')
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate with AI' }))
+    await waitFor(() => expect(screen.getByLabelText('Energy (kcal)')).toHaveValue('555'))
+    expect(screen.getByLabelText('Meal')).toHaveValue('Makan di Bu Tini')
+  })
+
+  it('says why an estimate failed, and leaves the form usable', async () => {
+    mockEstimate(() => Response.json({ error: 'estimate_limit', message: 'Type the numbers yourself.' }, { status: 429 }))
+    render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate with AI' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Say what you ate first')
+    await userEvent.type(screen.getByLabelText('Energy (kcal)'), '100')
+    await userEvent.type(screen.getByLabelText('Describe it (optional)'), 'soto')
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate with AI' }))
+    expect(await screen.findByText('Type the numbers yourself.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Energy (kcal)')).toHaveValue('100')
+    expect(screen.getByRole('button', { name: 'Save meal' })).toBeEnabled()
+  })
+
+  it('is only there for a new meal', () => {
+    render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
+    expect(screen.queryByRole('button', { name: 'Estimate with AI' })).not.toBeInTheDocument()
+  })
+})

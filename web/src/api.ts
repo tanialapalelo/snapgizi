@@ -234,6 +234,21 @@ function putJSON(path: string, body: unknown): Promise<Response> {
   })
 }
 
+/** A meal described in words, as the AI reads it; nothing is saved yet. `items` are what it assumed. */
+export type MealEstimate = {
+  name: string
+  kcal: number
+  protein_g: number
+  carbs_g: number
+  fat_g: number
+  items: { name: string; portion: string; kcal: number }[]
+}
+
+/** One AI call; counts toward the same daily limit as scans. */
+export async function estimateMeal(text: string, origins: Origin[]): Promise<MealEstimate> {
+  return (await (await postJSON('/api/meals/estimate', { text, ...(origins.length > 0 && { origins }) })).json()) as MealEstimate
+}
+
 /** What an estimate returns; nothing is saved yet. Kcal follow minutes in the app: see `kcalBurned`. */
 export type WorkoutEstimate = {
   name: string

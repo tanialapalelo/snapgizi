@@ -84,16 +84,8 @@ func (s *Service) Scan(ctx context.Context, userID int64, timezone string, photo
 	if err != nil {
 		return Outcome{}, err
 	}
-	loc, err := time.LoadLocation(timezone)
-	if err != nil {
-		return Outcome{}, fmt.Errorf("load timezone %q: %w", timezone, err)
-	}
-	ok, err := s.repo.useScan(ctx, userID, s.now().In(loc).Format(time.DateOnly), DailyCap)
-	if err != nil {
-		return Outcome{}, fmt.Errorf("count scan: %w", err)
-	}
-	if !ok {
-		return Outcome{}, ErrCapReached
+	if err := s.count(ctx, userID, timezone); err != nil {
+		return Outcome{}, err
 	}
 	res, err := s.ai.Analyze(ctx, photos, buildPrompt(hints))
 	if err != nil {
