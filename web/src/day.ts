@@ -10,6 +10,14 @@ export function localDate(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(at)
 }
 
+/** How far back a forgotten meal can be added; the server has the same limit. */
+const maxDaysBack = 365
+
+/** The first and last day a meal can be added to, for a date field. */
+export function addableDays(today: string): { min: string; max: string } {
+  return { min: new Date(Date.parse(today) - maxDaysBack * 86_400_000).toISOString().slice(0, 10), max: today }
+}
+
 // A YYYY-MM-DD string is already a local day: read it as that calendar date in UTC so no zone shifts it.
 function calendarDate(date: string): Date {
   return new Date(`${date}T12:00:00Z`)

@@ -1,18 +1,32 @@
 import { useState, type FormEvent } from 'react'
 import { addMeal, ApiError, deleteMeal, updateMeal, type Meal, type Origin, type Slot } from './api'
+import { addableDays } from './day'
 import { DeleteConfirm } from './DeleteConfirm'
 import { OriginChips } from './OriginChips'
 import { slots, slotForHour } from './meals'
 import { parseAmount } from './nutrients'
 
-type Props = { onSaved: () => void; onCancel: () => void; /** a meal to edit; leave out to add a new one */ meal?: Meal; /** the slot a new meal starts on (default: by the hour) */ slot?: Slot }
+type Props = {
+  /** called with the day the new meal was added to, when that is not today */
+  onSaved: (date?: string) => void
+  onCancel: () => void
+  /** a meal to edit; leave out to add a new one */
+  meal?: Meal
+  /** the slot a new meal starts on (default: by the hour) */
+  slot?: Slot
+  /** the day (YYYY-MM-DD) a new meal starts on (default: today) */
+  date?: string
+  /** today's local date: with it the form asks for the day */
+  today?: string
+}
 
 // Typing a meal in by hand: name, calories, protein, and carbs and fat if you
 // know them. The id is made once per form, so a retry after a failed save
 // cannot create a second meal.
-export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
+export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startDate, today }: Props) {
   const [id] = useState(() => meal?.id ?? crypto.randomUUID())
   const [slot, setSlot] = useState<Slot>(() => meal?.slot ?? startSlot ?? slotForHour(new Date().getHours()))
+  const [date, setDate] = useState(startDate ?? today)
   const [name, setName] = useState(meal?.name ?? '')
   const [kcal, setKcal] = useState(meal ? String(meal.kcal) : '')
   const [protein, setProtein] = useState(meal ? String(meal.protein_g) : '')
@@ -49,10 +63,12 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
     }
     setBusy(true)
     setError('')
+    // Today is left out: then the server notes the time as well.
+    const otherDay = date === today ? undefined : date
     try {
-      const body = { id, name, slot, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f, ...(meal ? { origins: origin } : origin.length > 0 && { origins: origin }) }
+      const body = { id, name, slot, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f, ...(otherDay && { date: otherDay }), ...(meal ? { origins: origin } : origin.length > 0 && { origins: origin }) }
       await (meal ? updateMeal(body) : addMeal(body))
-      onSaved()
+      onSaved(otherDay)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
       setBusy(false)
@@ -65,16 +81,24 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot }: Props) {
         Meal
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
       </label>
-      <label className="field">
-        Slot
-        <select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-          {slots.map((s) => (
-            <option key={s.slot} value={s.slot}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field-row">
+        <label className="field">
+          Slot
+          <select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
+            {slots.map((s) => (
+              <option key={s.slot} value={s.slot}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {today && (
+          <label className="field">
+            Day
+            <input type="date" {...addableDays(today)} value={date} onChange={(e) => setDate(e.target.value)} required />
+          </label>
+        )}
+      </div>
       <OriginChips value={origin} onChange={setOrigin} />
       <div className="field-row">
         <label className="field">

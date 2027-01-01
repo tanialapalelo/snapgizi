@@ -80,8 +80,10 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const [day, setDay] = useState<TodayData | null>(null)
   const [failed, setFailed] = useState(false)
   // adding a meal by hand; `slot` is the slot row that was tapped, if any
-  const [adding, setAdding] = useState<{ slot?: Slot } | null>(null)
-  const [scanning, setScanning] = useState(false)
+  const [adding, setAdding] = useState<{ slot?: Slot; date?: string } | null>(null)
+  const [scanning, setScanning] = useState<{ date?: string } | null>(null)
+  // the past day that is open: Scan and Manual in the nav then add to it
+  const [viewing, setViewing] = useState<string | null>(null)
   const [history, setHistory] = useState(false)
   // a day the week strip opened straight into History
   const [openDate, setOpenDate] = useState<string | undefined>(undefined)
@@ -103,6 +105,9 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   const editing = day?.meals.find((m) => m.id === editingId)
   const formOpen = adding !== null || editing !== undefined
 
+  const now = new Date()
+  const todayDate = localDate(now, user.timezone)
+
   // Meals or the timezone may have changed on another screen, so every move
   // through the nav asks the server for Today again.
   function reload() {
@@ -111,10 +116,11 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
 
   function go(place: Place) {
     if (history && place !== 'history') setPastVersion((v) => v + 1) // meals may have been edited there
-    setScanning(place === 'scan')
+    const date = viewing !== null && viewing < todayDate ? viewing : undefined
+    setScanning(place === 'scan' ? { date } : null)
     setHistory(place === 'history')
     setSettings(place === 'settings')
-    setAdding(place === 'manual' ? {} : null)
+    setAdding(place === 'manual' ? { date } : null)
     setOpenDate(undefined)
     setEditingId(null)
     setWorkoutBusy(false)
@@ -144,11 +150,17 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     return () => ctrl.abort()
   }, [loaded, pastVersion])
 
-  // The saved meal is already counted by the server, so reload the day.
-  function saved() {
+  // The saved meal is already counted by the server, so reload the day. One
+  // added to an earlier day opens that day, or it would seem to be gone.
+  function saved(date?: string) {
     setAdding(null)
-    setScanning(false)
+    setScanning(null)
     reload()
+    if (date) openDay(date)
+  }
+  function openDay(date: string) {
+    setOpenDate(date)
+    setHistory(true)
   }
 
   // When the server cannot be reached the session still works, so say that
@@ -166,7 +178,9 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     return (
       <Scan
         onSaved={saved}
-        onCancel={() => setScanning(false)}
+        onCancel={() => setScanning(null)}
+        todayDate={todayDate}
+        date={scanning.date}
         today={day ? { eaten: day.totals.kcal, target: targets.kcal } : undefined}
       />
     )
@@ -198,6 +212,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           openDate={openDate}
           onBack={() => { setHistory(false); setPastVersion((v) => v + 1); saved() }}
           onEditing={setEditingMeal}
+          onOpenDay={setViewing}
         />
         {(wide || !editingMeal) && <Nav current={current} onGo={go} />}
       </>
@@ -205,13 +220,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
   }
   const totals = day?.totals ?? noMeals
   const meals = day?.meals ?? []
-  const now = new Date()
-  const todayDate = localDate(now, user.timezone)
   const yesterday = new Date(Date.parse(todayDate) - 86_400_000).toISOString().slice(0, 10)
-  function openDay(date: string) {
-    setOpenDate(date)
-    setHistory(true)
-  }
   return (
     <>
       <main className="shell day-page">
@@ -238,7 +247,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
             />
           ) : adding ? (
             <DayForm title="Add meal">
-              <AddMeal key={adding.slot ?? 'any'} slot={adding.slot} onSaved={saved} onCancel={() => setAdding(null)} />
+              <AddMeal key={adding.slot ?? 'any'} slot={adding.slot} date={adding.date} today={todayDate} onSaved={saved} onCancel={() => setAdding(null)} />
             </DayForm>
           ) : (
             (day || !failed) && <MealCards meals={meals} timezone={user.timezone} loading={day === null} onAdd={(slot) => setAdding({ slot })} onEdit={setEditingId} />

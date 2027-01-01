@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
@@ -283,6 +283,34 @@ describe('App', () => {
 
     await user.click(within(strip).getByRole('button', { name: 'Thursday 17 December' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Thursday 17 December' })).toBeInTheDocument()
+  })
+
+  it('adds by hand to an earlier day, then opens that day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T08:00:00Z') })
+    const fetchMock = mockApi({
+      'GET /api/auth/session': { status: 200, body: { user: me } },
+      'GET /api/today': { status: 200, body: emptyDay },
+      'GET /api/history': { status: 200, body: { days: [] } },
+      'GET /api/days/2026-12-18': { status: 200, body: { ...lunchDay, date: '2026-12-18' } },
+      'POST /api/meals': { status: 201, body: lunchDay.meals[0] },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Today' })
+    await user.click(screen.getByRole('button', { name: 'Manual' }))
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-12-19')
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-18' } })
+    await user.type(screen.getByLabelText('Meal'), 'Soto')
+    await user.type(screen.getByLabelText('Energy (kcal)'), '300')
+    await user.type(screen.getByLabelText('Protein (g)'), '12')
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(await screen.findByRole('heading', { name: 'Friday 18 December' })).toBeInTheDocument()
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ date: '2026-12-18' })
+
+    // Manual in the nav, from that day, stays on that day
+    await user.click(screen.getByRole('button', { name: 'Manual' }))
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-12-18')
   })
 
   it('has no nav on the Scan screen', async () => {

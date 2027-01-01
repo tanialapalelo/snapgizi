@@ -92,6 +92,7 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
 - The full photos are **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
 - **Thumbnail:** the server makes it from the **first** photo in memory: at most 480 px on the long side, JPEG, about 35 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
 - **Failure path:** if the AI call fails or the photos aren't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user.
+- **A forgotten meal** can be added to an earlier day, by hand or from a photo: "Day" on Add meal and Check meal (today unless changed), or the add rows on a past day's page. Scan and Manual, opened from a past day, start on that day. At most 365 days back, never a day to come, always the user's local day. Such a meal gets the usual time of its slot (07:30, 12:30, 16:00, 19:00); nobody is asked when they ate. After saving, that day opens.
 - **Daily scan cap:** 15 AI scans per user per local day (a scan is one meal, however many photos it has); the 16th returns a friendly "limit reached, add it manually".
 - The Claude API key lives only in the server's environment.
 - **Model:** chosen by ticket 1 (see section 7). Configurable by env var.
@@ -130,7 +131,7 @@ Workouts                      about 340 kcal burned
 2. **Onboarding** (stats → suggested targets → edit → done)
 3. **Today:** calories, protein, carbs and fat against target (bars), meals grouped by slot, big "Snap meal" button, small "+ manual", weight chip ("Log weight").
 4. **Check meal:** items with numbers, one small chip per origin when set, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
-5. **History:** list of past days with totals; tap a day to see its meals; edit or delete a meal or item.
+5. **History:** list of past days with totals; tap a day to see its meals; add a forgotten one; edit or delete a meal or item.
 6. **Settings:** targets (edit, or re-run the suggestion), timezone, log out.
 One chart, on History (7g). Visual style: dark and lime, mobile-first, as `docs/design.md` describes; from 960px a side bar and two columns on Today, centred. Over-target is shown neutrally, never in red.
 

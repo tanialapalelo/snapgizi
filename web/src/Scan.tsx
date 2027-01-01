@@ -8,7 +8,16 @@ import { BackHead } from './PageHead'
 import { resizePhoto } from './photo'
 import type { ScanReply } from './scanReply'
 
-type Props = { onSaved: () => void; onCancel: () => void; today?: { eaten: number; target: number } }
+type Props = {
+  /** called with the day the meal was added to, when that is not today */
+  onSaved: (date?: string) => void
+  onCancel: () => void
+  today?: { eaten: number; target: number }
+  /** today's local date */
+  todayDate: string
+  /** the day (YYYY-MM-DD) the meal starts on (default: today) */
+  date?: string
+}
 
 const MAX_PHOTOS = 3
 const NOTE_MAX = 200
@@ -30,7 +39,7 @@ type Stage =
 
 // Scan: snap up to three photos (a pack's front and its label, say), then
 // Analyze sends them in one call. Photos live in this component's memory only.
-export function Scan({ onSaved, onCancel, today }: Props) {
+export function Scan({ onSaved, onCancel, today, todayDate, date }: Props) {
   const [photos, setPhotos] = useState<Photo[]>([])
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const [error, setError] = useState('')
@@ -147,7 +156,7 @@ export function Scan({ onSaved, onCancel, today }: Props) {
   }
 
   if (stage.kind === 'check') {
-    return <CheckMeal reply={stage.reply} photoUrl={photos[0]?.url} today={today} origins={stage.origins} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
+    return <CheckMeal todayDate={todayDate} date={date} reply={stage.reply} photoUrl={photos[0]?.url} today={today} origins={stage.origins} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
   }
   if (stage.kind === 'manual') {
     return (
@@ -158,7 +167,7 @@ export function Scan({ onSaved, onCancel, today }: Props) {
         <p role="alert" className="alert">
           {stage.why}
         </p>
-        <AddMeal onSaved={onSaved} onCancel={onCancel} />
+        <AddMeal today={todayDate} date={date} onSaved={onSaved} onCancel={onCancel} />
       </main>
     )
   }

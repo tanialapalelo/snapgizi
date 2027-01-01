@@ -131,15 +131,60 @@ func New(db *pgxpool.Pool, now func() time.Time) *Service {
 	return &Service{repo: repository{db: db}, now: now}
 }
 
-// AddManual saves a hand-entered meal as eaten now. It reports whether the
-// meal was new: saving the same id again returns the stored meal unchanged.
-func (s *Service) AddManual(ctx context.Context, userID int64, m Meal) (Meal, bool, error) {
+// maxDaysBack is how far back a forgotten meal can be added.
+const maxDaysBack = 365
+
+// slotTime is the usual time of a slot. A meal added to an earlier day gets it:
+// nobody is asked when they ate, and the day's meals keep their order.
+var slotTime = map[Slot]time.Duration{
+	Breakfast: 7*time.Hour + 30*time.Minute,
+	Lunch:     12*time.Hour + 30*time.Minute,
+	Snack:     16 * time.Hour,
+	Dinner:    19 * time.Hour,
+}
+
+// eatenAt is when a new meal counts as eaten: now, or for an earlier local date
+// (YYYY-MM-DD) the usual time of its slot. An empty date means today.
+func (s *Service) eatenAt(timezone, date string, slot Slot) (time.Time, error) {
+	now := s.now()
+	if date == "" {
+		return now, nil
+	}
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("load timezone %q: %w", timezone, err)
+	}
+	d, err := time.ParseInLocation(time.DateOnly, date, loc)
+	if err != nil {
+		return time.Time{}, &InvalidError{"the date must look like 2026-12-19"}
+	}
+	today := now.In(loc)
+	// YYYY-MM-DD sorts like the dates do.
+	switch {
+	case date == today.Format(time.DateOnly):
+		return now, nil
+	case date > today.Format(time.DateOnly):
+		return time.Time{}, &InvalidError{"that day has not come yet"}
+	case date < today.AddDate(0, 0, -maxDaysBack).Format(time.DateOnly):
+		return time.Time{}, &InvalidError{"meals can be added up to a year back"}
+	}
+	at := slotTime[slot]
+	return time.Date(d.Year(), d.Month(), d.Day(), int(at.Hours()), int(at.Minutes())%60, 0, 0, loc), nil
+}
+
+// AddManual saves a hand-entered meal as eaten now, or on an earlier local date
+// of timezone. It reports whether the meal was new: saving the same id again
+// returns the stored meal unchanged.
+func (s *Service) AddManual(ctx context.Context, userID int64, timezone, date string, m Meal) (Meal, bool, error) {
 	if err := validate(m); err != nil {
+		return Meal{}, false, err
+	}
+	var err error
+	if m.EatenAt, err = s.eatenAt(timezone, date, m.Slot); err != nil {
 		return Meal{}, false, err
 	}
 	m.Name = strings.TrimSpace(m.Name)
 	m.Origins, _ = NormalizeOrigins(m.Origins) // validate accepted them
-	m.EatenAt = s.now()
 	m.Items = []Item{{Name: m.Name, Nutrition: m.Nutrition}}
 	saved, created, err := s.repo.add(ctx, userID, m, "manual")
 	if err != nil {
@@ -154,7 +199,7 @@ const maxItems = 20
 // AddScanned saves a checked scan: its items (already adjusted by the user's
 // answers) and the thumbnail. The meal name is the item names joined. Like
 // AddManual, saving the same id again returns the stored meal.
-func (s *Service) AddScanned(ctx context.Context, userID int64, m Meal) (Meal, bool, error) {
+func (s *Service) AddScanned(ctx context.Context, userID int64, timezone, date string, m Meal) (Meal, bool, error) {
 	if len(m.Items) == 0 || len(m.Items) > maxItems {
 		return Meal{}, false, &InvalidError{"a meal needs 1 to 20 items"}
 	}
@@ -180,7 +225,10 @@ func (s *Service) AddScanned(ctx context.Context, userID int64, m Meal) (Meal, b
 		}
 	}
 	m.Name = strings.Join(names, ", ")
-	m.EatenAt = s.now()
+	var err error
+	if m.EatenAt, err = s.eatenAt(timezone, date, m.Slot); err != nil {
+		return Meal{}, false, err
+	}
 	saved, created, err := s.repo.add(ctx, userID, m, "scan")
 	if err != nil {
 		return Meal{}, false, fmt.Errorf("save scanned meal: %w", err)

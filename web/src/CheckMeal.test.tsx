@@ -19,7 +19,7 @@ function mockSave() {
   return fetchMock
 }
 
-const props = { reply, photoUrl: 'blob:photo-1', today: { eaten: 1000, target: 1410 }, onSaved: () => undefined, onBack: () => undefined }
+const props = { reply, photoUrl: 'blob:photo-1', today: { eaten: 1000, target: 1410 }, todayDate: '2026-12-19', onSaved: () => undefined, onBack: () => undefined }
 
 describe('CheckMeal', () => {
   afterEach(() => {
@@ -50,6 +50,18 @@ describe('CheckMeal', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     expect(sent()).toBe('Y3V0')
     expect(cut).toHaveBeenCalledWith('blob:photo-1', { zoom: 2, cx: 0.5, cy: 0.5 })
+  })
+
+  it('adds to an earlier day, and says so on the button', async () => {
+    const fetchMock = mockSave()
+    const onSaved = vi.fn()
+    render(<CheckMeal {...props} onSaved={onSaved} />)
+    expect(screen.getByText(/^Today after this/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-18' } })
+    expect(screen.queryByText(/^Today after this/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Add to .* on Friday · 550 kcal$/ }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('2026-12-18'))
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toMatchObject({ date: '2026-12-18' })
   })
 
   it('Reset puts the default crop back', async () => {
