@@ -254,6 +254,48 @@ fieldset.field {
   border: 0;
 }
 
+.describe {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.describe textarea {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  line-height: 1.4;
+  resize: none;
+}
+
+.describe-items {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.describe-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.describe-items span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.describe-items span:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.describe-items small {
+  color: var(--color-muted);
+  font-size: inherit;
+}
+
 .field-row {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);

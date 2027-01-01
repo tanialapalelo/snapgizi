@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { addMeal, ApiError, deleteMeal, updateMeal, type Meal, type Origin, type Slot } from './api'
+import { Calculator } from 'lucide-react'
+import { addMeal, ApiError, deleteMeal, estimateMeal, updateMeal, type MealEstimate, type Meal, type Origin, type Slot } from './api'
 import { addableDays } from './day'
 import { DeleteConfirm } from './DeleteConfirm'
 import { OriginChips } from './OriginChips'
 import { slots, slotForHour } from './meals'
 import { parseAmount } from './nutrients'
+
+const TEXT_MAX = 300
 
 type Props = {
   /** called with the day the new meal was added to, when that is not today */
@@ -21,7 +24,8 @@ type Props = {
 }
 
 // Typing a meal in by hand: name, calories, protein, and carbs and fat if you
-// know them. The id is made once per form, so a retry after a failed save
+// know them. Or describe it: the AI fills the same fields, and every one can
+// still be changed. Nothing is saved until Save meal. The id is made once per form, so a retry after a failed save
 // cannot create a second meal.
 export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startDate, today }: Props) {
   const [id] = useState(() => meal?.id ?? crypto.randomUUID())
@@ -37,6 +41,36 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startD
   const [busy, setBusy] = useState(false)
   const [askDelete, setAskDelete] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+
+  // the description, for a new meal only
+  const [text, setText] = useState('')
+  const [estimating, setEstimating] = useState(false)
+  const [estimated, setEstimated] = useState<MealEstimate | null>(null)
+  const [estimateError, setEstimateError] = useState('')
+
+  async function estimate() {
+    setEstimateError('')
+    if (text.trim() === '') {
+      setEstimateError('Say what you ate first')
+      return
+    }
+    setEstimating(true)
+    try {
+      const est = await estimateMeal(text.trim(), origin)
+      // a name typed by hand stays; one from an earlier estimate follows the new one
+      setName((n) => (n.trim() === '' || n === estimated?.name ? est.name : n))
+      setKcal(String(est.kcal))
+      setProtein(String(est.protein_g))
+      setCarbs(String(est.carbs_g))
+      setFat(String(est.fat_g))
+      setEstimated(est)
+      setError('')
+    } catch (err) {
+      setEstimateError(err instanceof ApiError ? err.message : 'The server is not reachable')
+    } finally {
+      setEstimating(false)
+    }
+  }
 
   async function remove() {
     if (!meal) return
@@ -77,6 +111,46 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startD
 
   return (
     <form className="form card" onSubmit={(e) => void submit(e)}>
+      {!meal && (
+        <div className="describe">
+          <label className="field">
+            Describe it (optional)
+            <textarea
+              rows={2}
+              value={text}
+              maxLength={TEXT_MAX}
+              placeholder="e.g. a plate of nasi goreng with a fried egg"
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+          <button type="button" className="dashed" disabled={estimating || busy} onClick={() => void estimate()}>
+            {estimating ? 'Estimating…' : 'Estimate with AI'}
+            <Calculator size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+          {estimateError && (
+            <p role="alert" className="alert">
+              {estimateError}
+            </p>
+          )}
+          <div role="status">
+            {estimated && !estimating && !estimateError && (
+              <>
+                <p className="note">An estimate. Change any number below before you save.</p>
+                <ul className="describe-items" aria-label="What the estimate counted">
+                  {estimated.items.map((it, i) => (
+                    <li key={i}>
+                      <span>
+                        {it.name} <small>{it.portion}</small>
+                      </span>
+                      <span>{it.kcal} kcal</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <label className="field">
         Meal
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
@@ -128,7 +202,7 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startD
           {error}
         </p>
       )}
-      <button type="submit" className="button-primary" disabled={busy}>
+      <button type="submit" className="button-primary" disabled={busy || estimating}>
         Save meal
       </button>
       <button type="button" className="button-text" onClick={onCancel}>

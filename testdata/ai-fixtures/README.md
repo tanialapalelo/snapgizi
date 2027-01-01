@@ -14,6 +14,14 @@ Recorded 2026-12-20 with `claude-sonnet-5-5` by `scripts/model-test` (T1, the mo
 
 To add one: run the script on the photo, read `scripts/model-test/results/raw/<model>/<meal>-runN.json`, check it holds no personal data, copy it here with a descriptive name and add a row above.
 
+## A meal described in words
+
+| File | Input | What it covers |
+|---|---|---|
+| `text-meal-handwritten.json` | a plate of nasi goreng with a fried egg, iced orange | three items that add up to one meal |
+
+**Not a recording:** this one was written by hand in the shape of a real reply. Replace it with a real reply when one has been recorded and checked.
+
 ## Workout estimates
 
 Recorded 2026-12-22 with `claude-sonnet-5-5` by `scripts/workout-test` (each reply's tool call is `report_workout`).

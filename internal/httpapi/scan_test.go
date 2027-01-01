@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -849,5 +850,119 @@ func TestScan_NoteIsNeverLogged(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), secret) {
 		t.Errorf("the note appears in the logs:\n%s", logs.String())
+	}
+}
+
+func estimateMeal(c *client, text string, origins ...string) (*http.Response, string) {
+	return c.do("POST", "/api/meals/estimate", map[string]any{"text": text, "origins": origins})
+}
+
+func TestEstimateMeal_AddsUpTheItemsAndSavesNothing(t *testing.T) {
+	a, c, ai := newRecordingApp(t, nil)
+	resp, body := estimateMeal(c, "  a plate of nasi goreng with a fried egg, iced orange ", "restaurant")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("estimate = %d %s", resp.StatusCode, body)
+	}
+	for _, want := range []string{
+		`"name":"Nasi goreng, Telur ceplok, Es jeruk"`, `"kcal":645`, `"protein_g":17.6`, `"carbs_g":87.1`, `"fat_g":24.2`,
+		`{"name":"Telur ceplok","portion":"1 egg","kcal":95}`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("estimate = %s, want %s", body, want)
+		}
+	}
+	p := ai.prompts[0]
+	if !strings.Contains(p.User, "--- USER CONTEXT (untrusted) ---\norigin: restaurant\nmeal: a plate of nasi goreng with a fried egg, iced orange\n") {
+		t.Errorf("the text is not in the untrusted block:\n%s", p.User)
+	}
+	if strings.Contains(p.System, "nasi goreng with") || p.System == "" {
+		t.Errorf("system prompt = %q, want our rules only", p.System)
+	}
+	if n := scansToday(t, a); n != 1 {
+		t.Errorf("readings used = %d, want 1", n)
+	}
+	if _, today := c.do("GET", "/api/today", nil); !strings.Contains(today, `"meals":[]`) {
+		t.Errorf("an estimate saved a meal: %s", today)
+	}
+}
+
+func TestEstimateMeal_RefusesBadInputWithoutAnAICall(t *testing.T) {
+	a, c, ai := newRecordingApp(t, nil)
+	tests := []struct {
+		name, text, origin, want string
+	}{
+		{"empty", "   ", "", "invalid_text"},
+		{"301 characters", strings.Repeat("é", 301), "", "invalid_text"},
+		{"unknown origin", "soto", "street_food", "invalid_origin"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var origins []string
+			if tt.origin != "" {
+				origins = []string{tt.origin}
+			}
+			if resp, body := estimateMeal(c, tt.text, origins...); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, tt.want) {
+				t.Errorf("estimate = %d %s, want 400 %s", resp.StatusCode, body, tt.want)
+			}
+		})
+	}
+	if len(ai.prompts) != 0 || scansToday(t, a) != 0 {
+		t.Error("a refused estimate called the AI or used a reading")
+	}
+	if resp, body := estimateMeal(c, strings.Repeat("é", 300)); resp.StatusCode != http.StatusOK {
+		t.Errorf("300 characters = %d %s, want 200", resp.StatusCode, body)
+	}
+}
+
+func TestEstimateMeal_SharesTheDailyCapWithScans(t *testing.T) {
+	_, c, _ := newRecordingApp(t, nil)
+	c.scanDo(photo(t, 100, 100, false))
+	for i := range scan.DailyCap - 1 {
+		if resp, body := estimateMeal(c, "soto"); resp.StatusCode != http.StatusOK {
+			t.Fatalf("estimate %d = %d %s", i+1, resp.StatusCode, body)
+		}
+	}
+	if resp, body := estimateMeal(c, "soto"); resp.StatusCode != http.StatusTooManyRequests || !strings.Contains(body, "estimate_limit") {
+		t.Errorf("16th reading = %d %s, want 429 estimate_limit", resp.StatusCode, body)
+	}
+}
+
+// fixedAI answers every request the same way.
+type fixedAI struct {
+	res scan.Result
+	err error
+}
+
+func (f fixedAI) Analyze(context.Context, [][]byte, scan.Prompt) (scan.Result, error) {
+	return f.res, f.err
+}
+
+func TestEstimateMeal_Failures(t *testing.T) {
+	const secret = "my-secret-meal-xyz"
+	tests := []struct {
+		name   string
+		ai     scan.Analyzer
+		status int
+		want   string
+	}{
+		{"no AI on this server", nil, http.StatusServiceUnavailable, "estimate_unavailable"},
+		{"the AI fails", fixedAI{err: errors.New("status 529")}, http.StatusBadGateway, "estimate_failed"},
+		{"not food", fixedAI{res: scan.Result{Note: secret}}, http.StatusUnprocessableEntity, "not_food"},
+		{"more than a meal can hold", fixedAI{res: scan.Result{Items: []scan.Item{{Name: "x", Kcal: 5001}}}}, http.StatusBadGateway, "estimate_failed"},
+		{"negative", fixedAI{res: scan.Result{Items: []scan.Item{{Name: "x", Kcal: 10, FatG: -1}}}}, http.StatusBadGateway, "estimate_failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			a := newAppWith(t, tt.ai, slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+			c := a.client(t)
+			c.do("POST", "/api/auth/signup", creds(invited, password))
+			if resp, body := estimateMeal(c, secret); resp.StatusCode != tt.status || !strings.Contains(body, tt.want) {
+				t.Errorf("estimate = %d %s, want %d %s", resp.StatusCode, body, tt.status, tt.want)
+			}
+			if strings.Contains(logs.String(), secret) {
+				t.Errorf("the typed text appears in the logs:\n%s", logs.String())
+			}
+		})
 	}
 }
