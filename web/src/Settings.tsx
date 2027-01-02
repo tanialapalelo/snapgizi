@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError, saveTargets, setTimezone, type Targets } from './api'
+import { ApiError, changePassword, saveTargets, setTimezone, type Targets } from './api'
 import { parseAmount } from './nutrients'
 import { Onboarding } from './Onboarding'
 import { timezoneNames } from './timezones'
+import { useBack } from './useBack'
 
 type Props = {
   timezone: string
@@ -32,6 +33,8 @@ export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onL
   const [carbs, setCarbs] = useState(String(targets.carbs_g))
   const [fat, setFat] = useState(String(targets.fat_g))
   const [zone, setZone] = useState(timezone)
+  const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -66,6 +69,17 @@ export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onL
       onTimezone(zone)
     }, 'Timezone saved')
   }
+
+  function submitPassword(e: FormEvent) {
+    e.preventDefault()
+    void run(async () => {
+      await changePassword(password, newPassword)
+      setPassword('')
+      setNewPassword('')
+    }, 'Password changed. Other devices are logged out')
+  }
+
+  useBack(rerun, () => setRerun(false))
 
   if (rerun) {
     return (
@@ -124,6 +138,20 @@ export function Settings({ timezone, targets, onTargets, onTimezone, onBack, onL
         </label>
         <button type="submit" className="button-primary">
           Save timezone
+        </button>
+      </form>
+      <form onSubmit={submitPassword} className="form card">
+        <h2>Password</h2>
+        <label className="field">
+          Current password
+          <input type="password" autoComplete="current-password" value={password} required onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <label className="field">
+          New password (8 characters or more)
+          <input type="password" autoComplete="new-password" minLength={8} maxLength={128} value={newPassword} required onChange={(e) => setNewPassword(e.target.value)} />
+        </label>
+        <button type="submit" className="button-primary">
+          Change password
         </button>
       </form>
       {message && (

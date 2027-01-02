@@ -381,6 +381,16 @@ describe('App', () => {
     })
   })
 
+  it('goes back to the login form, with the reason, when the login has ended', async () => {
+    mockApi({
+      'GET /api/auth/session': { status: 200, body: { user: me } },
+      'GET /api/today': { status: 401, body: { error: 'unauthorized', message: 'log in first' } },
+    })
+    render(<App />)
+    expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Your login has ended')
+  })
+
   it('stays logged in and says so when logging out fails', async () => {
     mockApi({
       'GET /api/auth/session': { status: 200, body: { user: me } },

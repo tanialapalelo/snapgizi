@@ -59,7 +59,7 @@
 
 ### Accounts
 - Email + password. Sign-up only works for emails listed in the env var `ALLOWED_EMAILS` (inviting someone = adding their email and restarting).
-- Passwords are hashed (argon2id or scrypt). Sessions are random tokens stored hashed in Postgres, in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie that lasts 30 days.
+- Passwords are hashed (argon2id or scrypt). Sessions are random tokens stored hashed in Postgres, in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie that lasts 30 days after the app was last used. The password can be changed in Settings with the current one; that logs out every other device. When a login has ended, the login form says so.
 - Login is rate-limited per IP and per email.
 
 ### Onboarding → targets
@@ -91,7 +91,7 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
 - **Printed label wins:** when a nutrition facts label is readable in any photo, the AI uses its printed numbers (per serving or per 100 g) instead of estimating, and marks those items not uncertain. Its question is then about the amount eaten (for example 1 serving / half pack / whole pack), with options that scale the numbers.
 - The full photos are **never stored** (memory only, discarded after the call). Only the resulting numbers, item names and a **thumbnail** are saved.
 - **Thumbnail:** the server makes it from the **first** photo in memory: at most 480 px on the long side, JPEG, about 35 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
-- **Failure path:** if the AI call fails or the photos aren't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user.
+- **Failure path:** if the AI call fails or the photos aren't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user. The photos and note are kept, so "Back to the photos" allows another try.
 - **A forgotten meal** can be added to an earlier day, by hand or from a photo: "Day" on Add meal and Check meal (today unless changed), or the add rows on a past day's page. Scan and Manual, opened from a past day, start on that day. At most 365 days back, never a day to come, always the user's local day. Such a meal gets the usual time of its slot (07:30, 12:30, 16:00, 19:00); nobody is asked when they ate. After saving, that day opens. The same field on Edit meal moves a saved meal to another day.
 - **Described in words:** on Add meal the user may describe the food (at most 300 characters) and tap "Estimate with AI". One text-only AI call, with the origins if chosen, fills the name, kcal, protein, carbs and fat, and lists the items and portions it counted. Nothing is saved until "Save meal", and every field can be changed first. A name already typed stays. The text goes to the AI in the same marked block of **untrusted user text** as a note; it is **never logged and never stored**. If the estimate fails, the form still works by hand. Saved as a manual meal with one item.
 - **Daily scan cap:** 15 AI readings per user per local day, scans and described meals together (one meal is one reading, however many photos it has); the 16th returns a friendly "limit reached, add it manually".
@@ -133,7 +133,9 @@ Workouts                      about 340 kcal burned
 3. **Today:** calories, protein, carbs and fat against target (bars), meals grouped by slot, big "Snap meal" button, small "+ manual", weight chip ("Log weight").
 4. **Check meal:** items with numbers, one small chip per origin when set, ≤2 question chips, slot picker (defaults by time of day), Save / Edit.
 5. **History:** list of past days with totals for this week, last week or any month; tap a day to see its meals; add a forgotten one; edit or delete a meal or item.
-6. **Settings:** targets (edit, or re-run the suggestion), timezone, log out.
+6. **Settings:** targets (edit, or re-run the suggestion), timezone, password, log out.
+
+The phone's Back button closes what is open (a form, a photo, a day, a screen) and only leaves the app from Today.
 One chart, on History (7g). Visual style: dark and lime, mobile-first, as `docs/design.md` describes; from 960px a side bar and two columns on Today, centred. Over-target is shown neutrally, never in red.
 
 ### Testing (seams)

@@ -15,8 +15,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// SessionLifetime is how long a login lasts.
+// SessionLifetime is how long a login lasts after it was last used.
 const SessionLifetime = 30 * 24 * time.Hour
+
+// renewAfter keeps a session in use from being written on every request.
+const renewAfter = 24 * time.Hour
 
 const (
 	minPasswordLen = 8
@@ -114,7 +117,7 @@ func (s *Service) SignUp(ctx context.Context, email, password, ip string) (Sessi
 	if _, err := mail.ParseAddress(email); err != nil || strings.ContainsAny(email, " <>") || !storable(email) {
 		return Session{}, ErrInvalidEmail
 	}
-	if n := utf8.RuneCountInString(password); n < minPasswordLen || n > maxPasswordLen {
+	if !validPassword(password) {
 		return Session{}, ErrWeakPassword
 	}
 	if !s.allowed[email] {
@@ -182,8 +185,55 @@ func (s *Service) SetTimezone(ctx context.Context, userID int64, timezone string
 }
 
 // UserForToken returns the user a session cookie belongs to, or ErrNoSession.
-func (s *Service) UserForToken(ctx context.Context, token string) (User, error) {
-	return s.repo.userBySession(ctx, hashToken(token), s.now())
+// A login in use does not end: about once a day its 30 days start again, and
+// renewed tells the caller to send the cookie again.
+func (s *Service) UserForToken(ctx context.Context, token string) (user User, renewed bool, err error) {
+	now := s.now()
+	user, expires, err := s.repo.userBySession(ctx, hashToken(token), now)
+	if err != nil {
+		return User{}, false, err
+	}
+	if expires.Sub(now) > SessionLifetime-renewAfter {
+		return user, false, nil
+	}
+	if err := s.repo.renewSession(ctx, hashToken(token), now.Add(SessionLifetime)); err != nil {
+		return User{}, false, err
+	}
+	return user, true, nil
+}
+
+// ChangePassword replaces the user's password after checking the current one,
+// and ends every session but the one behind token. ip is used only for rate
+// limiting, shared with login: a stolen session is no way to guess faster.
+func (s *Service) ChangePassword(ctx context.Context, user User, token, current, next, ip string) error {
+	now := s.now()
+	if !s.byIP.allow(ip, now) || !s.byIPEmail.allow(ip+" "+user.Email, now) || !s.byEmail.allow(user.Email, now) {
+		return ErrRateLimited
+	}
+	if !validPassword(next) {
+		return ErrWeakPassword
+	}
+	row, err := s.repo.userByEmail(ctx, user.Email)
+	if err != nil {
+		return err
+	}
+	ok, err := verifyPassword(current, row.passwordHash)
+	if err != nil {
+		return fmt.Errorf("verify password: %w", err)
+	}
+	if !ok {
+		return ErrInvalidCredentials
+	}
+	hash, err := hashPassword(next)
+	if err != nil {
+		return err
+	}
+	return s.repo.changePassword(ctx, user.ID, hash, hashToken(token))
+}
+
+func validPassword(password string) bool {
+	n := utf8.RuneCountInString(password)
+	return n >= minPasswordLen && n <= maxPasswordLen
 }
 
 func (s *Service) startSession(ctx context.Context, user User) (Session, error) {

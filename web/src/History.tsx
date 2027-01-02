@@ -10,6 +10,7 @@ import { filters, monthName, rangeFor, shiftMonth, summarize, type HistoryFilter
 import { MealCards } from './MealCards'
 import { formatAmount, progress } from './nutrients'
 import { BackHead } from './PageHead'
+import { useBack } from './useBack'
 import { DayCircle } from './WeekStrip'
 import { Workouts } from './Workouts'
 
@@ -56,6 +57,8 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
       })
     return () => ctrl.abort()
   }, [open, asked])
+
+  useBack(open !== null && open !== openDate, () => setOpen(null))
 
   if (open !== null) {
     // back to where the day was opened from: Today's week, or this list
@@ -178,6 +181,11 @@ function DayView({ date, timezone, targets, back, onBack, onEditing, onMoved }: 
   const [workoutBusy, setWorkoutBusy] = useState(false)
   const [version, setVersion] = useState(0)
   const reload = () => setVersion((v) => v + 1)
+
+  useBack(editing !== null || adding !== null, () => {
+    setEditing(null)
+    setAdding(null)
+  })
 
   useEffect(() => {
     onEditing?.(editing !== null || adding !== null || workoutBusy)

@@ -139,6 +139,20 @@ describe('Scan', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Add the meal manually')
     expect(within(document.body).getByLabelText('Meal')).toBeInTheDocument()
+
+    // the photo is not lost: back to it, ready to analyze again
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the photos' }))
+    expect(screen.getByRole('img', { name: 'Photo 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Analyze' })).toBeInTheDocument()
+  })
+
+  it('offers no second try when the day is used up', async () => {
+    mockFetch(() => Response.json({ error: 'scan_limit', message: 'Used up' }, { status: 429 }))
+    render(<Scan todayDate="2026-12-19" onSaved={() => undefined} onCancel={() => undefined} />)
+    await userEvent.upload(screen.getByLabelText('Meal photo from camera'), jpeg('a.jpg'))
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Used up')
+    expect(screen.queryByRole('button', { name: 'Back to the photos' })).not.toBeInTheDocument()
   })
 
   it('marks uncertain items as estimates', async () => {

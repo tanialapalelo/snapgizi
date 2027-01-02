@@ -4,6 +4,7 @@ import {
   type Workout, type WorkoutEstimate,
 } from './api'
 import { Plus } from 'lucide-react'
+import { useBack } from './useBack'
 import { DeleteConfirm } from './DeleteConfirm'
 import { parseAmount } from './nutrients'
 import { kcalBurned, parseMinutes } from './workoutMath'
@@ -49,6 +50,7 @@ export function Workouts({ workouts, totalKcal, canAdd, onChanged, onBusy }: Pro
     onChanged()
   }
   const cancel = () => setMode({ kind: 'none' })
+  useBack(busy, cancel)
 
   if (workouts.length === 0 && !canAdd && !busy) return null
   return (

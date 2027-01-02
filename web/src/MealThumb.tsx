@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { thumbnailUrl, type Meal } from './api'
+import { useBack } from './useBack'
 
 // The photo on a meal card: the scan's thumbnail. A tap opens it large.
 export function MealThumb({ meal }: { meal: Meal }) {
@@ -14,6 +15,7 @@ export function MealThumb({ meal }: { meal: Meal }) {
     setOpen(false)
     opener.current?.focus()
   }
+  useBack(open, close)
   // While the photo is open the page behind stays put: fixed at its scroll
   // position, and put back exactly there on close.
   useEffect(() => {

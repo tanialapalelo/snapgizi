@@ -254,6 +254,10 @@ fieldset.field {
   border: 0;
 }
 
+.scan-again {
+  margin: var(--space-3) 0 var(--space-4);
+}
+
 .describe {
   display: grid;
   gap: var(--space-3);
@@ -769,7 +773,7 @@ select:focus-visible {
   isolation: isolate;
   display: flex;
   min-height: var(--card-height);
-  overflow: hidden;
+  overflow: clip; /* not hidden: focus could scroll the text out of a hidden box */
   background: var(--color-surface);
   border-radius: var(--radius-lg);
 }

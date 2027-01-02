@@ -7,6 +7,7 @@ import { OriginTiles } from './OriginChips'
 import { BackHead } from './PageHead'
 import { resizePhoto } from './photo'
 import type { ScanReply } from './scanReply'
+import { useBack } from './useBack'
 
 type Props = {
   /** called with the day the meal was added to, when that is not today */
@@ -35,7 +36,7 @@ type Stage =
   | { kind: 'reading' }
   | { kind: 'check'; reply: ScanReply; origins: Origin[] }
   // The scan failed or found no food: a manual entry card never blocks the user.
-  | { kind: 'manual'; why: string }
+  | { kind: 'manual'; why: string; /** trying the same photos again can help */ again: boolean }
 
 // Scan: snap up to three photos (a pack's front and its label, say), then
 // Analyze sends them in one call. Photos live in this component's memory only.
@@ -146,17 +147,22 @@ export function Scan({ onSaved, onCancel, today, todayDate, date }: Props) {
         { origins: sent.origins, note: sent.note },
       )
       if (reply.items.length === 0) {
-        setStage({ kind: 'manual', why: reply.note || 'No food found in the photos. Add the meal by hand' })
+        setStage({ kind: 'manual', why: reply.note || 'No food found in the photos. Add the meal by hand', again: true })
         return
       }
       setStage({ kind: 'check', reply, origins: sent.origins })
     } catch (err) {
-      setStage({ kind: 'manual', why: err instanceof ApiError ? err.message : 'The server is not reachable. Add the meal by hand' })
+      setStage({ kind: 'manual', why: err instanceof ApiError ? err.message : 'The server is not reachable. Add the meal by hand', again: !(err instanceof ApiError && ['scan_limit', 'scan_unavailable'].includes(err.code)) })
     }
   }
 
+  // The photos, origins and note are still here, so nothing has to be taken again.
+  const toPhotos = () => setStage({ kind: 'pick' })
+  useBack(stage.kind === 'check' || stage.kind === 'manual', toPhotos)
+  useBack(live !== null, () => setLive(null))
+
   if (stage.kind === 'check') {
-    return <CheckMeal todayDate={todayDate} date={date} reply={stage.reply} photoUrl={photos[0]?.url} today={today} origins={stage.origins} onSaved={onSaved} onBack={() => setStage({ kind: 'pick' })} />
+    return <CheckMeal todayDate={todayDate} date={date} reply={stage.reply} photoUrl={photos[0]?.url} today={today} origins={stage.origins} onSaved={onSaved} onBack={toPhotos} />
   }
   if (stage.kind === 'manual') {
     return (
@@ -167,6 +173,12 @@ export function Scan({ onSaved, onCancel, today, todayDate, date }: Props) {
         <p role="alert" className="alert">
           {stage.why}
         </p>
+        {stage.again && (
+          <button type="button" className="dashed scan-again" onClick={toPhotos}>
+            Back to the photos
+            <Images size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        )}
         <AddMeal today={todayDate} date={date} onSaved={onSaved} onCancel={onCancel} />
       </main>
     )

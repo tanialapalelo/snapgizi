@@ -70,20 +70,43 @@ func (r repository) createSession(ctx context.Context, tokenHash []byte, userID 
 	return nil
 }
 
-func (r repository) userBySession(ctx context.Context, tokenHash []byte, now time.Time) (User, error) {
+func (r repository) userBySession(ctx context.Context, tokenHash []byte, now time.Time) (User, time.Time, error) {
 	var u User
+	var expires time.Time
 	err := r.db.QueryRow(ctx,
-		`SELECT u.id, u.email, u.timezone
+		`SELECT u.id, u.email, u.timezone, s.expires_at
 		   FROM sessions s JOIN users u ON u.id = s.user_id
 		  WHERE s.token_hash = $1 AND s.expires_at > $2`, tokenHash, now).
-		Scan(&u.ID, &u.Email, &u.Timezone)
+		Scan(&u.ID, &u.Email, &u.Timezone, &expires)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return User{}, ErrNoSession
+		return User{}, time.Time{}, ErrNoSession
 	}
 	if err != nil {
-		return User{}, fmt.Errorf("select session: %w", err)
+		return User{}, time.Time{}, fmt.Errorf("select session: %w", err)
 	}
-	return u, nil
+	return u, expires, nil
+}
+
+func (r repository) renewSession(ctx context.Context, tokenHash []byte, expires time.Time) error {
+	if _, err := r.db.Exec(ctx, `UPDATE sessions SET expires_at = $2 WHERE token_hash = $1`, tokenHash, expires); err != nil {
+		return fmt.Errorf("renew session: %w", err)
+	}
+	return nil
+}
+
+// changePassword stores the new hash and ends the user's other sessions, both or neither.
+func (r repository) changePassword(ctx context.Context, userID int64, hash string, keepToken []byte) error {
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, userID, hash); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, keepToken)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("change password: %w", err)
+	}
+	return nil
 }
 
 func (r repository) deleteSession(ctx context.Context, tokenHash []byte) error {

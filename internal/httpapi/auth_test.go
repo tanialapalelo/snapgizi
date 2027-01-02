@@ -274,13 +274,74 @@ func TestSession_ExpiresAfter30Days(t *testing.T) {
 	c := a.client(t)
 	c.do("POST", "/api/auth/signup", creds(invited, password))
 
-	a.clk.advance(30*24*time.Hour - time.Minute)
-	if resp, _ := c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusOK {
-		t.Errorf("day 29 status = %d, want 200", resp.StatusCode)
-	}
-	a.clk.advance(2 * time.Minute)
+	a.clk.advance(30*24*time.Hour + time.Minute)
 	if resp, _ := c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusUnauthorized {
-		t.Errorf("day 30 status = %d, want 401", resp.StatusCode)
+		t.Errorf("unused for 30 days = %d, want 401", resp.StatusCode)
+	}
+}
+
+func TestSession_InUseDoesNotEnd(t *testing.T) {
+	a := newApp(t)
+	c := a.client(t)
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+
+	if resp, _ := c.do("GET", "/api/me", nil); len(resp.Cookies()) != 0 {
+		t.Error("a fresh session was renewed, want that at most once a day")
+	}
+	for _, path := range []string{"/api/me", "/api/auth/session", "/api/me"} {
+		a.clk.advance(29 * 24 * time.Hour)
+		resp, body := c.do("GET", path, nil)
+		if resp.StatusCode != http.StatusOK || strings.Contains(body, `"user":null`) {
+			t.Fatalf("%s after 29 more days = %d %s, want still logged in", path, resp.StatusCode, body)
+		}
+		if cs := resp.Cookies(); len(cs) != 1 || cs[0].MaxAge != 30*24*60*60 || !cs[0].HttpOnly || !cs[0].Secure {
+			t.Errorf("%s cookies = %v, want the session cookie for 30 days again", path, cs)
+		}
+	}
+}
+
+func TestChangePassword(t *testing.T) {
+	a := newApp(t)
+	c, other := a.client(t), a.client(t)
+	change := func(current, next string) (*http.Response, string) {
+		return c.do("PUT", "/api/password", map[string]string{"current_password": current, "new_password": next})
+	}
+	if resp, _ := change(password, "a-new-password"); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("without a session = %d, want 401", resp.StatusCode)
+	}
+	c.do("POST", "/api/auth/signup", creds(invited, password))
+	other.do("POST", "/api/auth/login", creds(invited, password))
+
+	if resp, body := change("not-my-password", "a-new-password"); resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "wrong_password") {
+		t.Errorf("wrong current = %d %s, want 403 wrong_password", resp.StatusCode, body)
+	}
+	if resp, body := change(password, "short"); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "weak_password") {
+		t.Errorf("short = %d %s, want 400 weak_password", resp.StatusCode, body)
+	}
+	if resp, body := change(password, "a-new-password"); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("change = %d %s, want 204", resp.StatusCode, body)
+	}
+	if resp, _ := c.do("GET", "/api/me", nil); resp.StatusCode != http.StatusOK {
+		t.Errorf("this device = %d, want still logged in", resp.StatusCode)
+	}
+	if resp, _ := other.do("GET", "/api/me", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("the other device = %d, want logged out", resp.StatusCode)
+	}
+	if resp, _ := other.do("POST", "/api/auth/login", creds(invited, password)); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("old password = %d, want 401", resp.StatusCode)
+	}
+	if resp, _ := other.do("POST", "/api/auth/login", creds(invited, "a-new-password")); resp.StatusCode != http.StatusOK {
+		t.Errorf("new password = %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestChangePassword_GuessesAreLimited(t *testing.T) {
+	_, c := loggedIn(t)
+	for range 8 {
+		c.do("PUT", "/api/password", map[string]string{"current_password": "guess-guess", "new_password": "a-new-password"})
+	}
+	if resp, body := c.do("PUT", "/api/password", map[string]string{"current_password": password, "new_password": "a-new-password"}); resp.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("9th try = %d %s, want 429", resp.StatusCode, body)
 	}
 }
 
