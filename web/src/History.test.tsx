@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { History } from './History'
@@ -105,10 +105,43 @@ describe('History', () => {
     expect(screen.queryByRole('button', { name: 'Friday 18 December' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Last week' })).toHaveAttribute('aria-pressed', 'true')
 
-    await user.click(screen.getByRole('button', { name: 'This month' }))
-    expect(tiles('this month')).toEqual(['1267', '62%', '3'])
+    await user.click(screen.getByRole('button', { name: 'Month' }))
+    expect(tiles('in December 2026')).toEqual(['1267', '62%', '3'])
     expect(bars()).toHaveLength(3)
     expect(document.querySelectorAll('.chart-day')).toHaveLength(31)
+  })
+
+  it('steps to an earlier month, where every day can be opened', async () => {
+    const days: Record<string, unknown[]> = { '2026-11': [{ date: '2026-11-03', meals: 1, totals: dayBody.totals }] }
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path.startsWith('/api/history') ? { days: days[path.split('month=')[1] ?? ''] ?? [] } : { ...dayBody, date: '2026-11-03' })))
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
+    expect(await screen.findByText('No meals this week')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Earlier month' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Month' }))
+    expect(await screen.findByText('No meals in December 2026')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Later month' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Earlier month' }))
+    await user.click(await screen.findByRole('button', { name: 'Tuesday 3 November' }))
+    await user.click(await screen.findByRole('button', { name: 'Back to History' }))
+    // still on the month it was opened from
+    expect(await screen.findByText('November 2026')).toBeInTheDocument()
+  })
+
+  it('moves a meal to another day and opens that day', async () => {
+    const fetchMock = mockApi()
+    fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') return Response.json(meal)
+      return Response.json(path.endsWith('2026-12-17') ? { ...dayBody, date: '2026-12-17' } : path === '/api/history' ? { days: [{ date: '2026-12-19', meals: 1, totals: dayBody.totals }] } : dayBody)
+    })
+    const user = await openDay()
+    await user.click(screen.getByRole('button', { name: 'Edit Soto' }))
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-12-19')
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-17' } })
+    await user.click(screen.getByRole('button', { name: 'Save meal' }))
+    expect(await screen.findByRole('heading', { name: 'Thursday 17 December' })).toBeInTheDocument()
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ date: '2026-12-17' })
   })
 
   it('counts a meal by its local day: just after midnight in Jakarta is the next week', async () => {

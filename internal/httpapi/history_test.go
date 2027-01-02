@@ -147,3 +147,57 @@ func TestHistory_CountsMealsAndSplitsDaysAtLocalMidnight(t *testing.T) {
 		t.Errorf("history = %s, want 19 December with 1 meal (100 kcal) and 20 December with 2 meals (250 kcal)", body)
 	}
 }
+
+func TestHistory_AMonthReachesAnyDay(t *testing.T) {
+	a, c := loggedIn(t)
+	// More than the latest 90 days, and days on both edges of a month in Jakarta.
+	if _, err := a.pool.Exec(context.Background(),
+		`WITH m AS (INSERT INTO meals (id, user_id, eaten_at, slot, source)
+		   SELECT gen_random_uuid(), (SELECT id FROM users), at, 'lunch', 'manual'
+		     FROM (SELECT '2026-12-18 05:00Z'::timestamptz - n * interval '1 day' AS at FROM generate_series(0, 99) n
+		           UNION ALL VALUES ('2025-02-28 16:59Z'::timestamptz), ('2025-02-28 17:00Z')) d RETURNING id)
+		 INSERT INTO meal_items (meal_id, name, kcal, protein_g) SELECT id, 'x', 100, 1 FROM m`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.pool.Exec(context.Background(),
+		`INSERT INTO workouts (id, user_id, done_at, name, minutes, kcal) SELECT gen_random_uuid(), id, '2025-02-10 05:00Z', 'Run', 10, 100 FROM users`); err != nil {
+		t.Fatal(err)
+	}
+	if _, body := c.do("GET", "/api/history", nil); strings.Contains(body, "2025-02") {
+		t.Errorf("latest days = %s, want none of February 2025", body)
+	}
+	_, body := c.do("GET", "/api/history?month=2025-02", nil)
+	if strings.Count(body, `"date"`) != 2 || !strings.Contains(body, `"date":"2025-02-28"`) || !strings.Contains(body, `"date":"2025-02-10"`) {
+		t.Errorf("February 2025 = %s, want the 28th and the workout on the 10th", body)
+	}
+	for _, month := range []string{"2025", "2025-13", "x"} {
+		if resp, body := c.do("GET", "/api/history?month="+month, nil); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_month") {
+			t.Errorf("month %s = %d %s, want 400 invalid_month", month, resp.StatusCode, body)
+		}
+	}
+}
+
+func TestMeals_EditMovesAMealToAnotherDay(t *testing.T) {
+	_, c := loggedIn(t) // 2026-12-19 15:00 in Jakarta
+	c.do("POST", "/api/meals", manualMeal(mealA, "Soto", "lunch", 300, 12))
+	edit := manualMeal(mealA, "Soto", "lunch", 300, 12)
+
+	// Its own day, or none: the time it was eaten stays.
+	for _, date := range []string{"", "2026-12-19"} {
+		edit["date"] = date
+		if resp, body := c.do("PUT", "/api/meals/"+mealA, edit); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"eaten_at":"2026-12-19T08:00:00Z"`) {
+			t.Errorf("edit with date %q = %d %s, want the time unchanged", date, resp.StatusCode, body)
+		}
+	}
+	edit["date"] = "2026-12-17"
+	if resp, body := c.do("PUT", "/api/meals/"+mealA, edit); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"eaten_at":"2026-12-17T05:30:00Z"`) {
+		t.Errorf("move = %d %s, want 17 December at 12:30 in Jakarta", resp.StatusCode, body)
+	}
+	if _, body := c.do("GET", "/api/today", nil); !strings.Contains(body, `"meals":[]`) {
+		t.Errorf("today = %s, want the meal gone", body)
+	}
+	edit["date"] = "2026-12-20"
+	if resp, body := c.do("PUT", "/api/meals/"+mealA, edit); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_meal") {
+		t.Errorf("move to tomorrow = %d %s, want 400", resp.StatusCode, body)
+	}
+}

@@ -1,11 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, deleteMeal, updateMealItems, type Meal, type MealItem, type Origin, type Slot } from './api'
 import { DeleteConfirm } from './DeleteConfirm'
+import { SlotAndDay } from './SlotAndDay'
 import { OriginChips } from './OriginChips'
-import { slots } from './meals'
 import { parseAmount } from './nutrients'
 
-type Props = { meal: Meal; onSaved: () => void; onCancel: () => void }
+type Props = {
+  meal: Meal
+  /** the local day (YYYY-MM-DD) the meal is on, and today's: with both the meal can move */
+  date?: string
+  today?: string
+  /** called with the meal's new day when it was moved */
+  onSaved: (moved?: string) => void
+  onCancel: () => void
+}
 
 type Draft = { id: number; name: string; kcal: string; protein: string; carbs: string; fat: string }
 
@@ -17,7 +25,8 @@ function draftOf(it: MealItem): Draft {
 // only the changed ones are sent, and items can be removed (nothing is deleted until Save meal, which sends
 // the removals and the changes in one request). Removing the
 // last one asks to delete the whole meal, never leaves an empty meal.
-export function EditItems({ meal, onSaved, onCancel }: Props) {
+export function EditItems({ meal, date: startDate, today, onSaved, onCancel }: Props) {
+  const [date, setDate] = useState(startDate)
   const [slot, setSlot] = useState<Slot>(meal.slot)
   const [origin, setOrigin] = useState<Origin[]>(meal.origins)
   const [drafts, setDrafts] = useState<Draft[]>(() => meal.items.map(draftOf))
@@ -51,10 +60,11 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
     }
     setBusy(true)
     setError('')
+    const moved = date === startDate ? undefined : date
     try {
       // One request: removals and changes are applied together or not at all.
-      await updateMealItems(meal.id, slot, items, removed, JSON.stringify(origin) === JSON.stringify(meal.origins) ? undefined : origin)
-      onSaved()
+      await updateMealItems(meal.id, slot, items, removed, JSON.stringify(origin) === JSON.stringify(meal.origins) ? undefined : origin, moved)
+      onSaved(moved)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server is not reachable')
       setBusy(false)
@@ -80,16 +90,7 @@ export function EditItems({ meal, onSaved, onCancel }: Props) {
 
   return (
     <form className="form card" onSubmit={(e) => void submit(e)}>
-      <label className="field">
-        Slot
-        <select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-          {slots.map((s) => (
-            <option key={s.slot} value={s.slot}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SlotAndDay slot={slot} onSlot={setSlot} date={date} today={today} onDate={setDate} />
       <OriginChips value={origin} onChange={setOrigin} />
       {drafts.map((d, i) => (
         <fieldset key={d.id} className="field">

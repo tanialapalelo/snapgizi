@@ -28,7 +28,7 @@ type addMealRequest struct {
 	CarbsG   *float64 `json:"carbs_g"`
 	FatG     *float64 `json:"fat_g"`
 	// Date (YYYY-MM-DD, the user's local day) adds to an earlier day; without it
-	// the meal is eaten now.
+	// the meal is eaten now. On an edit it moves the meal to that day.
 	Date string `json:"date"`
 	// Items and Thumbnail come from a checked scan; leave them out for a manual meal.
 	Items   []scannedItem `json:"items"`
@@ -299,15 +299,22 @@ func mergeHistory(mealDays []meals.Day, workoutDays []string) []dayTotalsRespons
 	return resp
 }
 
+// handleHistory lists the latest days, or with ?month=2026-12 that month's.
 func handleHistory(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u := userFrom(r.Context())
-		days, err := d.Meals.History(r.Context(), u.ID, u.Timezone)
+		month := r.URL.Query().Get("month")
+		days, err := d.Meals.History(r.Context(), u.ID, u.Timezone, month)
+		var invalid *meals.InvalidError
+		if errors.As(err, &invalid) {
+			writeError(w, http.StatusBadRequest, "invalid_month", invalid.Message)
+			return
+		}
 		if err != nil {
 			writeMealsInternal(d, w, "load history", err)
 			return
 		}
-		workoutDays, err := d.Workouts.Days(r.Context(), u.ID, u.Timezone)
+		workoutDays, err := d.Workouts.Days(r.Context(), u.ID, u.Timezone, month)
 		if err != nil {
 			writeMealsInternal(d, w, "load workout days", err)
 			return
@@ -365,7 +372,8 @@ func handleEditMeal(d Deps) http.HandlerFunc {
 				KeepCarbs: it.CarbsG == nil, KeepFat: it.FatG == nil,
 			}})
 		}
-		saved, err := d.Meals.Edit(r.Context(), userFrom(r.Context()).ID, meal)
+		u := userFrom(r.Context())
+		saved, err := d.Meals.Edit(r.Context(), u.ID, u.Timezone, req.Date, meal)
 		var invalid *meals.InvalidError
 		switch {
 		case errors.As(err, &invalid):

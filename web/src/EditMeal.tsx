@@ -4,11 +4,21 @@ import type { Meal } from './api'
 import { EditItems } from './EditItems'
 
 /** The form for a saved meal: item by item when it has several, one form otherwise. Both can delete it. */
-export function EditMeal({ meal, onSaved, onCancel }: { meal: Meal; onSaved: () => void; onCancel: () => void }) {
+type Props = {
+  meal: Meal
+  /** the local day (YYYY-MM-DD) the meal is on, and today's */
+  day: string
+  today: string
+  /** called with the meal's new day when it was moved */
+  onSaved: (moved?: string) => void
+  onCancel: () => void
+}
+
+export function EditMeal({ meal, day, today, onSaved, onCancel }: Props) {
   const Form = meal.items.length > 1 ? EditItems : AddMeal
   return (
     <DayForm title="Edit meal">
-      <Form meal={meal} onSaved={onSaved} onCancel={onCancel} />
+      <Form meal={meal} date={day} today={today} onSaved={onSaved} onCancel={onCancel} />
     </DayForm>
   )
 }

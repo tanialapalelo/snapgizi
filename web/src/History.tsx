@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
 import { getDay, getHistory, type DayTotals, type Slot, type Targets, type Today } from './api'
@@ -6,7 +6,7 @@ import { DaySummary } from './DaySummary'
 import { dayNumber, formatDate, localDate, weekdayName } from './day'
 import { DayForm, EditMeal } from './EditMeal'
 import { HistoryChart } from './HistoryChart'
-import { filters, rangeFor, summarize, type HistoryFilter } from './historyView'
+import { filters, monthName, rangeFor, shiftMonth, summarize, type HistoryFilter } from './historyView'
 import { MealCards } from './MealCards'
 import { formatAmount, progress } from './nutrients'
 import { BackHead } from './PageHead'
@@ -32,6 +32,10 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<string | null>(openDate ?? null)
   const [filter, setFilter] = useState<HistoryFilter>('this-week')
+  const today = localDate(new Date(), timezone)
+  const [month, setMonth] = useState(today.slice(0, 7))
+  // the weeks are always among the latest days; a month is asked for by name
+  const asked = filter === 'month' ? month : undefined
 
   useEffect(() => {
     onOpenDay?.(open)
@@ -41,14 +45,17 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
   useEffect(() => {
     if (open !== null) return
     const ctrl = new AbortController()
-    getHistory(ctrl.signal)
-      .then(setDays)
+    getHistory(ctrl.signal, asked)
+      .then((d) => {
+        setDays(d)
+        setFailed(false)
+      })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setFailed(true)
       })
     return () => ctrl.abort()
-  }, [open])
+  }, [open, asked])
 
   if (open !== null) {
     // back to where the day was opened from: Today's week, or this list
@@ -60,14 +67,24 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
         targets={targets}
         back={fromToday ? 'Today' : 'History'}
         onBack={() => (fromToday ? onBack() : setOpen(null))}
+        onMoved={setOpen}
         onEditing={onEditing}
       />
     )
   }
 
-  const range = rangeFor(filter, new Date(), timezone)
+  // The old month's days leave at once, so they never stand under the new name.
+  function show(next: HistoryFilter, nextMonth: string) {
+    if (next === filter && nextMonth === month) return
+    if (next === 'month' || filter === 'month') setDays(null)
+    setFilter(next)
+    setMonth(nextMonth)
+  }
+  const step = (by: number) => show('month', shiftMonth(month, by))
+
+  const range = rangeFor(filter, new Date(), timezone, month)
   const summary = summarize(days ?? [], range, targets.kcal)
-  const period = filters.find((f) => f.filter === filter)?.label.toLowerCase() ?? ''
+  const period = filter === 'month' ? `in ${monthName(month)}` : (filters.find((f) => f.filter === filter)?.label.toLowerCase() ?? '')
   const logged = summary.days.filter((d) => d.meals > 0).length
   return (
     <main className="shell day-page history">
@@ -76,12 +93,23 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
           <h1>History</h1>
           <div role="group" aria-label="Period" className="segments">
             {filters.map((f) => (
-              <button key={f.filter} type="button" aria-pressed={filter === f.filter} onClick={() => setFilter(f.filter)}>
+              <button key={f.filter} type="button" aria-pressed={filter === f.filter} onClick={() => show(f.filter, today.slice(0, 7))}>
                 {f.label}
               </button>
             ))}
           </div>
         </header>
+        {filter === 'month' && (
+          <div className="month-step">
+            <button type="button" className="button-round" aria-label="Earlier month" onClick={() => step(-1)}>
+              <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <p aria-live="polite">{monthName(month)}</p>
+            <button type="button" className="button-round" aria-label="Later month" disabled={month >= today.slice(0, 7)} onClick={() => step(1)}>
+              <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {failed && (
           <p role="alert" className="alert">
             History could not be loaded. Reload to try again.
@@ -103,7 +131,7 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
             </div>
           </dl>
         )}
-        {days && <HistoryChart days={summary.days} range={range} target={targets.kcal} today={localDate(new Date(), timezone)} />}
+        {days && <HistoryChart days={summary.days} range={range} target={targets.kcal} today={today} />}
       </div>
       <section className="day-main" aria-label="Days">
         {days && summary.average === null && <p className="history-empty">No meals {period}</p>}
@@ -138,11 +166,11 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
   )
 }
 
-type DayProps = { date: string; timezone: string; targets: Targets; back: string; onBack: () => void; onEditing?: (editing: boolean) => void }
+type DayProps = { date: string; timezone: string; targets: Targets; back: string; onBack: () => void; onEditing?: (editing: boolean) => void; /** a meal was moved to another day: open that one */ onMoved: (date: string) => void }
 
 // A past day looks like Today: the ring, a card per meal and a row per empty slot,
 // for a meal that was forgotten. Deleting is in the edit form.
-function DayView({ date, timezone, targets, back, onBack, onEditing }: DayProps) {
+function DayView({ date, timezone, targets, back, onBack, onEditing, onMoved }: DayProps) {
   const [day, setDay] = useState<Today | null>(null)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -186,9 +214,12 @@ function DayView({ date, timezone, targets, back, onBack, onEditing }: DayProps)
           <EditMeal
             key={meal.id}
             meal={meal}
-            onSaved={() => {
+            day={date}
+            today={localDate(new Date(), timezone)}
+            onSaved={(moved) => {
               setEditing(null)
-              reload()
+              if (moved) onMoved(moved)
+              else reload()
             }}
             onCancel={() => setEditing(null)}
           />

@@ -337,12 +337,13 @@ func (s *Service) OnDay(ctx context.Context, userID int64, timezone, date string
 	return day, nil
 }
 
-// Days lists the local dates that have workouts, newest first, at most HistoryDays.
-func (s *Service) Days(ctx context.Context, userID int64, timezone string) ([]string, error) {
+// Days lists the local dates that have workouts, newest first, at most
+// HistoryDays: those of a month (YYYY-MM), or the latest ones when it is empty.
+func (s *Service) Days(ctx context.Context, userID int64, timezone, month string) ([]string, error) {
 	if _, err := time.LoadLocation(timezone); err != nil {
 		return nil, fmt.Errorf("load timezone %q: %w", timezone, err)
 	}
-	dates, err := s.repo.days(ctx, userID, timezone, HistoryDays)
+	dates, err := s.repo.days(ctx, userID, timezone, month, HistoryDays)
 	if err != nil {
 		return nil, fmt.Errorf("load workout days: %w", err)
 	}

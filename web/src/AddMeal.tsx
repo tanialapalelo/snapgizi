@@ -1,23 +1,23 @@
 import { useState, type FormEvent } from 'react'
 import { Calculator } from 'lucide-react'
 import { addMeal, ApiError, deleteMeal, estimateMeal, updateMeal, type MealEstimate, type Meal, type Origin, type Slot } from './api'
-import { addableDays } from './day'
 import { DeleteConfirm } from './DeleteConfirm'
 import { OriginChips } from './OriginChips'
-import { slots, slotForHour } from './meals'
+import { slotForHour } from './meals'
 import { parseAmount } from './nutrients'
+import { SlotAndDay } from './SlotAndDay'
 
 const TEXT_MAX = 300
 
 type Props = {
-  /** called with the day the new meal was added to, when that is not today */
+  /** called with the day when it is not the one expected: today for a new meal, its own day for an edited one */
   onSaved: (date?: string) => void
   onCancel: () => void
   /** a meal to edit; leave out to add a new one */
   meal?: Meal
   /** the slot a new meal starts on (default: by the hour) */
   slot?: Slot
-  /** the day (YYYY-MM-DD) a new meal starts on (default: today) */
+  /** the day (YYYY-MM-DD) the meal is on (default: today) */
   date?: string
   /** today's local date: with it the form asks for the day */
   today?: string
@@ -97,8 +97,8 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startD
     }
     setBusy(true)
     setError('')
-    // Today is left out: then the server notes the time as well.
-    const otherDay = date === today ? undefined : date
+    // A new meal on today leaves the day out: then the server notes the time as well.
+    const otherDay = date === (meal ? startDate : today) ? undefined : date
     try {
       const body = { id, name, slot, kcal: Math.round(k), protein_g: p, carbs_g: c, fat_g: f, ...(otherDay && { date: otherDay }), ...(meal ? { origins: origin } : origin.length > 0 && { origins: origin }) }
       await (meal ? updateMeal(body) : addMeal(body))
@@ -155,24 +155,7 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startD
         Meal
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
       </label>
-      <div className="field-row">
-        <label className="field">
-          Slot
-          <select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-            {slots.map((s) => (
-              <option key={s.slot} value={s.slot}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {today && (
-          <label className="field">
-            Day
-            <input type="date" {...addableDays(today)} value={date} onChange={(e) => setDate(e.target.value)} required />
-          </label>
-        )}
-      </div>
+      <SlotAndDay slot={slot} onSlot={setSlot} date={date} today={today} onDate={setDate} />
       <OriginChips value={origin} onChange={setOrigin} />
       <div className="field-row">
         <label className="field">

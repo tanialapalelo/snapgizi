@@ -293,16 +293,36 @@ func (s *Service) day(ctx context.Context, userID int64, loc *time.Location, at 
 	return day, nil
 }
 
-// History returns the user's days that have meals, newest first, with totals only.
-func (s *Service) History(ctx context.Context, userID int64, timezone string) ([]Day, error) {
-	if _, err := time.LoadLocation(timezone); err != nil {
+// History returns the user's days that have meals, newest first, with totals
+// only: those of a month (YYYY-MM), or the latest ones when month is empty.
+func (s *Service) History(ctx context.Context, userID int64, timezone, month string) ([]Day, error) {
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
 		return nil, fmt.Errorf("load timezone %q: %w", timezone, err)
 	}
-	days, err := s.repo.history(ctx, userID, timezone, historyDays)
+	from, to, err := monthRange(month, loc)
+	if err != nil {
+		return nil, err
+	}
+	days, err := s.repo.history(ctx, userID, timezone, from, to, historyDays)
 	if err != nil {
 		return nil, fmt.Errorf("load history: %w", err)
 	}
 	return days, nil
+}
+
+// monthRange is the start of a local month (YYYY-MM) and of the next one. An
+// empty month gives nil times: no limit.
+func monthRange(month string, loc *time.Location) (from, to *time.Time, err error) {
+	if month == "" {
+		return nil, nil, nil
+	}
+	start, err := time.ParseInLocation("2006-01", month, loc)
+	if err != nil {
+		return nil, nil, &InvalidError{"the month must look like 2026-12"}
+	}
+	end := start.AddDate(0, 1, 0)
+	return &start, &end, nil
 }
 
 // ErrLastItem means the item is the meal's only one: delete the meal instead.
@@ -311,8 +331,10 @@ var ErrLastItem = errors.New("last item of the meal")
 // Edit changes a meal's slot and the items listed in m.Items (by id); other
 // items stay as they are. Items in m.RemoveItems are deleted in the same
 // transaction (ErrLastItem if none would be left). With neither it edits the meal's only item
-// from m's name and numbers. The id, eaten time and thumbnail never change; the origins change only when m.SetOrigins.
-func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
+// from m's name and numbers. The id and thumbnail never change; the origins change only when m.SetOrigins.
+// A date (YYYY-MM-DD) other than the meal's own day moves it there; an empty one
+// leaves it where it is.
+func (s *Service) Edit(ctx context.Context, userID int64, timezone, date string, m Meal) (Meal, error) {
 	if len(m.Items) > maxItems {
 		return Meal{}, &InvalidError{"a meal needs 1 to 20 items"}
 	}
@@ -338,7 +360,15 @@ func (s *Service) Edit(ctx context.Context, userID int64, m Meal) (Meal, error) 
 			return Meal{}, err
 		}
 	}
-	saved, err := s.repo.edit(ctx, userID, m)
+	var moved *time.Time
+	if date != "" {
+		at, err := s.eatenAt(timezone, date, m.Slot)
+		if err != nil {
+			return Meal{}, err
+		}
+		moved = &at
+	}
+	saved, err := s.repo.edit(ctx, userID, m, timezone, date, moved)
 	if err != nil {
 		return Meal{}, fmt.Errorf("edit meal: %w", err)
 	}

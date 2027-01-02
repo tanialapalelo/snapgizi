@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rangeFor, summarize } from './historyView'
+import { monthName, rangeFor, shiftMonth, summarize } from './historyView'
 
 const day = (date: string, kcal: number, meals = 1) => ({ date, meals, totals: { kcal, protein_g: 0, carbs_g: 0, fat_g: 0 } })
 
@@ -13,8 +13,8 @@ describe('rangeFor', () => {
   })
 
   it('runs this month from the 1st to its last day', () => {
-    expect(rangeFor('this-month', sunday, 'Asia/Jakarta')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
-    expect(rangeFor('this-month', new Date('2026-02-10T00:00:00Z'), 'Asia/Jakarta')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(rangeFor('month', sunday, 'Asia/Jakarta')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(rangeFor('month', new Date('2026-02-10T00:00:00Z'), 'Asia/Jakarta')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
   })
 
   it('uses the local day just after midnight, not the UTC day', () => {
@@ -23,7 +23,16 @@ describe('rangeFor', () => {
     expect(rangeFor('this-week', justAfterMidnight, 'Asia/Jakarta')).toEqual({ from: '2026-12-21', to: '2026-12-27' })
     expect(rangeFor('this-week', justAfterMidnight, 'UTC')).toEqual({ from: '2026-12-14', to: '2026-12-20' })
     // 17:30 UTC on 31 Dec is already January in Jakarta.
-    expect(rangeFor('this-month', new Date('2026-12-31T17:30:00Z'), 'Asia/Jakarta')).toEqual({ from: '2027-01-01', to: '2027-01-31' })
+    expect(rangeFor('month', new Date('2026-12-31T17:30:00Z'), 'Asia/Jakarta')).toEqual({ from: '2027-01-01', to: '2027-01-31' })
+  })
+})
+
+describe('months', () => {
+  it('steps over a year and covers the chosen month, leap days too', () => {
+    expect(shiftMonth('2027-01', -1)).toBe('2026-12')
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(monthName('2026-12')).toBe('December 2026')
+    expect(rangeFor('month', new Date('2026-12-20T05:00:00Z'), 'Asia/Jakarta', '2024-02')).toEqual({ from: '2024-02-01', to: '2024-02-29' })
   })
 })
 
