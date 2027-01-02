@@ -9,9 +9,14 @@ const meal: Meal = {
   eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, origins: ['restaurant'], items: [],
 }
 
+/** `answer` gets every request but the one for the meals eaten before. */
+function stubApi(answer: (path: string, init?: RequestInit) => Promise<Response>, recent: unknown[] = []) {
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => (path === '/api/meals/recent' ? Promise.resolve(Response.json({ meals: recent })) : answer(path, init)))
+}
+
 function mockApi() {
   const fetchMock = vi.fn(() => Promise.resolve(Response.json({ id: 'x' }, { status: 201 })))
-  vi.stubGlobal('fetch', fetchMock)
+  stubApi(fetchMock)
   return fetchMock
 }
 const sent = (f: ReturnType<typeof mockApi>) => JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as Record<string, unknown>
@@ -100,7 +105,7 @@ describe('AddMeal delete', () => {
 
   it('offers Delete meal only when editing, and asks first', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })))
-    vi.stubGlobal('fetch', fetchMock)
+    stubApi(fetchMock)
     const onSaved = vi.fn()
     const user = userEvent.setup()
     const { unmount } = render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
@@ -116,7 +121,7 @@ describe('AddMeal delete', () => {
   })
 
   it('shows a failed delete next to the confirm buttons', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('network'))))
+    stubApi(vi.fn(() => Promise.reject(new TypeError('network'))))
     const user = userEvent.setup()
     render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
     await user.click(screen.getByRole('button', { name: 'Delete meal' }))
@@ -131,7 +136,7 @@ describe('AddMeal estimate', () => {
   const estimate = { name: 'Nasi goreng', kcal: 555, protein_g: 17.4, carbs_g: 63.1, fat_g: 24.2, items: [{ name: 'Nasi goreng', portion: '1 plate', kcal: 555 }] }
   function mockEstimate(reply: () => Response = () => Response.json(estimate)) {
     const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>((path) => Promise.resolve(path === '/api/meals/estimate' ? reply() : Response.json({ id: 'x' }, { status: 201 })))
-    vi.stubGlobal('fetch', fetchMock)
+    stubApi(fetchMock)
     return fetchMock
   }
   const bodyOf = (f: ReturnType<typeof mockEstimate>, path: string) =>
@@ -188,8 +193,61 @@ describe('AddMeal estimate', () => {
     expect(screen.getByRole('button', { name: 'Save meal' })).toBeEnabled()
   })
 
-  it('is only there for a new meal', () => {
-    render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
-    expect(screen.queryByRole('button', { name: 'Estimate with AI' })).not.toBeInTheDocument()
+  it('re-estimates a saved meal, keeping its name, and saves it only on Save meal', async () => {
+    const fetchMock = mockEstimate()
+    const onSaved = vi.fn()
+    render(<AddMeal meal={meal} onSaved={onSaved} onCancel={() => undefined} />)
+    await userEvent.type(screen.getByLabelText('Describe it (optional)'), 'two bowls')
+    await userEvent.click(screen.getByRole('button', { name: 'Estimate with AI' }))
+    await waitFor(() => expect(screen.getByLabelText('Energy (kcal)')).toHaveValue('555'))
+    expect(screen.getByLabelText('Meal')).toHaveValue('Soto')
+    expect(onSaved).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(bodyOf(fetchMock, `/api/meals/${meal.id}`)).toMatchObject({ name: 'Soto', kcal: 555 })
+  })
+})
+
+describe('AddMeal eaten before', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const before = (name: string, kcal: number, origins: string[] = []) => ({ name, kcal, protein_g: 12.5, carbs_g: 40, fat_g: 8, origins })
+  const list = [before('Soto ayam', 312, ['restaurant']), before('Bubur ayam', 320), before('Kopi', 5), before('Roti', 150), before('Mie', 400), before('Gado-gado', 380)]
+
+  it('fills the form from a tapped meal, without the AI, and saves what I changed', async () => {
+    const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(() => Promise.resolve(Response.json({ id: 'x' }, { status: 201 })))
+    stubApi(fetchMock, list)
+    const onSaved = vi.fn()
+    render(<AddMeal onSaved={onSaved} onCancel={() => undefined} />)
+    const group = await screen.findByRole('group', { name: 'Eaten before' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Soto ayam 312 kcal', 'Bubur ayam 320 kcal', 'Kopi 5 kcal', 'Roti 150 kcal', 'Mie 400 kcal'])
+
+    // typing narrows the whole list, not only the five shown
+    await userEvent.type(screen.getByLabelText('Meal'), 'gado')
+    expect(within(group).getAllByRole('button')).toHaveLength(1)
+    await userEvent.clear(screen.getByLabelText('Meal'))
+    await userEvent.click(screen.getByRole('button', { name: 'Soto ayam 312 kcal' }))
+    expect(screen.getByLabelText('Meal')).toHaveValue('Soto ayam')
+    expect(screen.getByRole('button', { name: 'Restaurant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await userEvent.clear(screen.getByLabelText('Energy (kcal)'))
+    await userEvent.type(screen.getByLabelText('Energy (kcal)'), '350')
+    await userEvent.click(screen.getByRole('button', { name: 'Save meal' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ name: 'Soto ayam', kcal: 350, protein_g: 12.5, carbs_g: 40, fat_g: 8, origins: ['restaurant'] })
+  })
+
+  it('is not there when editing, nor when the list cannot be loaded', async () => {
+    stubApi(() => Promise.reject(new TypeError('network')), list)
+    const { unmount } = render(<AddMeal meal={meal} onSaved={() => undefined} onCancel={() => undefined} />)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('group', { name: 'Eaten before' })).not.toBeInTheDocument()
+    unmount()
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('network')))
+    render(<AddMeal onSaved={() => undefined} onCancel={() => undefined} />)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('group', { name: 'Eaten before' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

@@ -10,7 +10,7 @@ import (
 
 func TestSettings_RequireSession(t *testing.T) {
 	c := newApp(t).client(t)
-	for _, p := range [][2]string{{"GET", "/api/weight"}, {"PUT", "/api/weight"}, {"PUT", "/api/targets"}, {"PUT", "/api/timezone"}} {
+	for _, p := range [][2]string{{"GET", "/api/weight"}, {"GET", "/api/weight/history"}, {"PUT", "/api/weight"}, {"PUT", "/api/targets"}, {"PUT", "/api/timezone"}} {
 		if resp, _ := c.do(p[0], p[1], map[string]any{}); resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("%s %s = %d, want 401", p[0], p[1], resp.StatusCode)
 		}
@@ -123,5 +123,32 @@ func TestTargets_EditKeepsStats(t *testing.T) {
 	bad := map[string]any{"kcal": 100, "protein_g": 130, "carbs_g": 200, "fat_g": 60}
 	if resp, body := c.do("PUT", "/api/targets", bad); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"invalid_profile"`) {
 		t.Errorf("bad targets = %d %s, want 400 invalid_profile", resp.StatusCode, body)
+	}
+}
+
+func TestWeightHistory_ListsThePeriodOldestFirst(t *testing.T) {
+	a, c := loggedIn(t) // 2026-12-19
+	for _, kg := range []float64{70.5, 70.1, 69.8} {
+		c.do("PUT", "/api/weight", map[string]any{"weight_kg": kg})
+		a.clk.advance(24 * time.Hour)
+	}
+	other := a.client(t)
+	other.do("POST", "/api/auth/signup", creds(otherInvited, password))
+	for _, tc := range []struct {
+		name string
+		c    *client
+		want string
+	}{
+		{"mine", c, `{"weights":[{"date":"2026-12-20","weight_kg":70.1},{"date":"2026-12-21","weight_kg":69.8}]}`},
+		{"someone else", other, `{"weights":[]}`},
+	} {
+		if _, body := tc.c.do("GET", "/api/weight/history?from=2026-12-20&to=2026-12-31", nil); strings.TrimSpace(body) != tc.want {
+			t.Errorf("%s = %s, want %s", tc.name, body, tc.want)
+		}
+	}
+	for _, q := range []string{"", "?from=2026-12-20", "?from=x&to=y", "?from=2026-12-20&to=2026-12-19", "?from=2020-01-01&to=2026-12-19"} {
+		if resp, body := c.do("GET", "/api/weight/history"+q, nil); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "invalid_range") {
+			t.Errorf("%q = %d %s, want 400 invalid_range", q, resp.StatusCode, body)
+		}
 	}
 }

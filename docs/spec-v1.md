@@ -22,7 +22,7 @@
 - Self-hosted at `snapgizi.madebytl.com`.
 - The factory builds the tickets; every merge is a human's.
 
-**Non-goals (v1)**: dashboards and charts (except the day's ring on Today and one bar chart of kcal a day on History, see 7g), calibrating targets from the weight trend, data export, storing full meal photos (only a small thumbnail is kept, see section 5), streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
+**Non-goals (v1)**: dashboards and charts (except the day's ring on Today and a bar chart of kcal a day and a line of logged weights on History, see 7g), calibrating targets from the weight trend, data export, storing full meal photos (only a small thumbnail is kept, see section 5), streaks or social features, open sign-up, email sending, iOS-specific work (the PWA may work on iPhone, but nobody tests it), automatic deploys.
 
 **Anti-goals: failure even if it technically works**
 - Logging feels like a chore (more than 2 questions, or typing needed in the normal case). The optional context step must never be required: Analyze works with it empty, and "Skip" is always one tap.
@@ -93,7 +93,8 @@ Today ─► [Snap] ─► camera/file ─► [Add photo] (up to 3)
 - **Thumbnail:** the server makes it from the **first** photo in memory: at most 480 px on the long side, JPEG, about 35 KB, **re-encoded from the pixels so no EXIF or GPS metadata survives**. It is saved with the meal, shown in meal rows on Today and History, served only to the meal's owner, and deleted with the meal. Manual entries have none.
 - **Failure path:** if the AI call fails or the photos aren't food, show a manual entry card (name + kcal + protein, carbs/fat optional). It never blocks the user. The photos and note are kept, so "Back to the photos" allows another try.
 - **A forgotten meal** can be added to an earlier day, by hand or from a photo: "Day" on Add meal and Check meal (today unless changed), or the add rows on a past day's page. Scan and Manual, opened from a past day, start on that day. At most 365 days back, never a day to come, always the user's local day. Such a meal gets the usual time of its slot (07:30, 12:30, 16:00, 19:00); nobody is asked when they ate. After saving, that day opens. The same field on Edit meal moves a saved meal to another day.
-- **Described in words:** on Add meal the user may describe the food (at most 300 characters) and tap "Estimate with AI". One text-only AI call, with the origins if chosen, fills the name, kcal, protein, carbs and fat, and lists the items and portions it counted. Nothing is saved until "Save meal", and every field can be changed first. A name already typed stays. The text goes to the AI in the same marked block of **untrusted user text** as a note; it is **never logged and never stored**. If the estimate fails, the form still works by hand. Saved as a manual meal with one item.
+- **Described in words:** on Add meal, and on Edit meal for a meal with one item, the user may describe the food (at most 300 characters) and tap "Estimate with AI". One text-only AI call, with the origins if chosen, fills the name, kcal, protein, carbs and fat, and lists the items and portions it counted. Nothing is saved until "Save meal", and every field can be changed first. A name already there stays. The text goes to the AI in the same marked block of **untrusted user text** as a note; it is **never logged and never stored**. If the estimate fails, the form still works by hand. Saved as a manual meal with one item.
+- **Eaten before:** a new meal by hand offers up to five meals of the last half year as chips, the most often eaten first, narrowed by what is typed in the name. A tap fills the form with the numbers and origins of the last time; it costs no AI call, and nothing is saved until "Save meal".
 - **Daily scan cap:** 15 AI readings per user per local day, scans and described meals together (one meal is one reading, however many photos it has); the 16th returns a friendly "limit reached, add it manually".
 - The Claude API key lives only in the server's environment.
 - **Model:** chosen by ticket 1 (see section 7). Configurable by env var.
@@ -136,7 +137,7 @@ Workouts                      about 340 kcal burned
 6. **Settings:** targets (edit, or re-run the suggestion), timezone, password, log out.
 
 The phone's Back button closes what is open (a form, a photo, a day, a screen) and only leaves the app from Today.
-One chart, on History (7g). Visual style: dark and lime, mobile-first, as `docs/design.md` describes; from 960px a side bar and two columns on Today, centred. Over-target is shown neutrally, never in red.
+Two charts, both on History (7g). Visual style: dark and lime, mobile-first, as `docs/design.md` describes; from 960px a side bar and two columns on Today, centred. Over-target is shown neutrally, never in red.
 
 ### Testing (seams)
 - **Backend:** tests through the HTTP API (handler level) against **real Postgres** in Docker. Only the Claude client and the YouTube title lookup are faked, using **recorded real responses** as fixtures; the maintainer records and approves the Claude ones. Table-driven tests for the target calculation and the adjustment math.
@@ -222,7 +223,7 @@ One chart, on History (7g). Visual style: dark and lime, mobile-first, as `docs/
 ## 7g. Decisions on "Night and lime" (2026-12-27)
 - The maintainer chose a dark look after three trials in a throwaway copy of the app. `docs/design.md` describes it and replaces "Calm and exact". There is one theme: no light version and no switch.
 - **Bigger thumbnail:** food photos are now a large part of Today, and 200 px looked soft there. New thumbnails are at most 480 px on the long side (JPEG quality 78, about 35 KB). Everything else about them stays: made from the first photo, re-encoded so no EXIF or GPS survives, owner only, deleted with the meal. Thumbnails saved before this stay at 200 px, because the full photos were never kept.
-- **One chart:** History shows kcal a day against the target as bars, from the same days its rows list. No other charts, trends or streaks.
+- **Two charts:** History shows kcal a day against the target as bars, from the same days its rows list, and under it the weights logged in the same period as one line (only when there are any, with no target and no judgement). No other charts, trends or streaks.
 - **Past days look like Today:** the ring, then a card per meal. Deleting a meal is in its edit form, still with a confirm step; the separate Delete on each row goes away.
 - **Adding to a slot that already has a meal** is done with "Add by hand" (the slot can be chosen in the form) or Scan. Empty slots keep their own add row.
 - Home-cooked, Restaurant and Packaged show on past days and Check meal, not on Today.

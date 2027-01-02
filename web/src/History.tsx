@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AddMeal } from './AddMeal'
-import { getDay, getHistory, type DayTotals, type Slot, type Targets, type Today } from './api'
+import { getDay, getHistory, getWeights, type DayTotals, type DayWeight, type Slot, type Targets, type Today } from './api'
 import { DaySummary } from './DaySummary'
 import { dayNumber, formatDate, localDate, weekdayName } from './day'
 import { DayForm, EditMeal } from './EditMeal'
@@ -12,6 +12,7 @@ import { formatAmount, progress } from './nutrients'
 import { BackHead } from './PageHead'
 import { useBack } from './useBack'
 import { DayCircle } from './WeekStrip'
+import { WeightChart } from './WeightChart'
 import { Workouts } from './Workouts'
 
 type Props = {
@@ -37,6 +38,9 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
   const [month, setMonth] = useState(today.slice(0, 7))
   // the weeks are always among the latest days; a month is asked for by name
   const asked = filter === 'month' ? month : undefined
+  const range = rangeFor(filter, new Date(), timezone, month)
+  const { from, to } = range
+  const [weights, setWeights] = useState<{ from: string; list: DayWeight[] } | null>(null)
 
   useEffect(() => {
     onOpenDay?.(open)
@@ -57,6 +61,15 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
       })
     return () => ctrl.abort()
   }, [open, asked])
+
+  useEffect(() => {
+    if (open !== null) return
+    const ctrl = new AbortController()
+    getWeights(from, to, ctrl.signal)
+      .then((list) => setWeights({ from, list }))
+      .catch(() => undefined) // the days are what matters here; the line just stays out
+    return () => ctrl.abort()
+  }, [open, from, to])
 
   useBack(open !== null && open !== openDate, () => setOpen(null))
 
@@ -85,7 +98,6 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
   }
   const step = (by: number) => show('month', shiftMonth(month, by))
 
-  const range = rangeFor(filter, new Date(), timezone, month)
   const summary = summarize(days ?? [], range, targets.kcal)
   const period = filter === 'month' ? `in ${monthName(month)}` : (filters.find((f) => f.filter === filter)?.label.toLowerCase() ?? '')
   const logged = summary.days.filter((d) => d.meals > 0).length
@@ -135,6 +147,7 @@ export function History({ timezone, targets, openDate, onBack, onEditing, onOpen
           </dl>
         )}
         {days && <HistoryChart days={summary.days} range={range} target={targets.kcal} today={today} />}
+        {days && weights?.from === from && <WeightChart weights={weights.list} range={range} today={today} />}
       </div>
       <section className="day-main" aria-label="Days">
         {days && summary.average === null && <p className="history-empty">No meals {period}</p>}

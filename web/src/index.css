@@ -254,6 +254,41 @@ fieldset.field {
   border: 0;
 }
 
+/* Meals eaten before, to add again: a long name is cut, its kcal stays. */
+.before {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* or a long name widens the form */
+  min-width: 0;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.before p {
+  margin: 0;
+}
+
+.before-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.before-chips .chip {
+  max-width: 100%;
+}
+
+.before-chips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.before-chips small {
+  flex: none;
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+}
+
 .scan-again {
   margin: var(--space-3) 0 var(--space-4);
 }
@@ -1135,6 +1170,49 @@ select:focus-visible {
 [data-size='month'] .chart-bar {
   width: calc(100% - 2px);
   border-radius: 2px 2px 0 0;
+}
+
+/* Weight: one line, a dot per day. Every line is equal: there is no target. */
+.chart + .chart {
+  margin-top: var(--space-3);
+}
+
+[data-kind='weight'] .chart-day {
+  z-index: 1;
+}
+
+.weight-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.weight-line polyline {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.weight-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--color-primary);
+  border-radius: var(--radius-round);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  transform: translateY(50%);
+}
+
+.weight-dot[data-quiet] {
+  visibility: hidden;
+}
+
+.chart-day:hover .weight-dot {
+  visibility: visible;
 }
 
 .chart-label {

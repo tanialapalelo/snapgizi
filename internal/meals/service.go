@@ -255,6 +255,9 @@ var ErrNotFound = errors.New("meal not found")
 // historyDays is how many past days History lists at most.
 const historyDays = 90
 
+// What the add form offers again: this far back, at most this many.
+const recentDays, recentMeals = 180, 50
+
 // Today returns the meals eaten on the user's current local day.
 func (s *Service) Today(ctx context.Context, userID int64, timezone string) (Day, error) {
 	loc, err := time.LoadLocation(timezone)
@@ -309,6 +312,22 @@ func (s *Service) History(ctx context.Context, userID int64, timezone, month str
 		return nil, fmt.Errorf("load history: %w", err)
 	}
 	return days, nil
+}
+
+// Recent is a meal eaten before, to add again.
+type Recent struct {
+	Name      string
+	Nutrition Nutrition
+	Origins   []string
+}
+
+// Recent lists what the user ate in the last half year, one entry per name.
+func (s *Service) Recent(ctx context.Context, userID int64) ([]Recent, error) {
+	list, err := s.repo.recent(ctx, userID, s.now().AddDate(0, 0, -recentDays), recentMeals)
+	if err != nil {
+		return nil, fmt.Errorf("load recent meals: %w", err)
+	}
+	return list, nil
 }
 
 // monthRange is the start of a local month (YYYY-MM) and of the next one. An

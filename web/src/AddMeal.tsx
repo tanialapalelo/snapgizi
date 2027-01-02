@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Calculator } from 'lucide-react'
-import { addMeal, ApiError, deleteMeal, estimateMeal, updateMeal, type MealEstimate, type Meal, type Origin, type Slot } from './api'
+import { addMeal, ApiError, deleteMeal, estimateMeal, getRecentMeals, updateMeal, type MealEstimate, type RecentMeal, type Meal, type Origin, type Slot } from './api'
 import { DeleteConfirm } from './DeleteConfirm'
 import { OriginChips } from './OriginChips'
 import { slotForHour } from './meals'
@@ -8,6 +8,7 @@ import { parseAmount } from './nutrients'
 import { SlotAndDay } from './SlotAndDay'
 
 const TEXT_MAX = 300
+const CHIPS_MAX = 5
 
 type Props = {
   /** called with the day when it is not the one expected: today for a new meal, its own day for an edited one */
@@ -24,9 +25,10 @@ type Props = {
 }
 
 // Typing a meal in by hand: name, calories, protein, and carbs and fat if you
-// know them. Or describe it: the AI fills the same fields, and every one can
-// still be changed. Nothing is saved until Save meal. The id is made once per form, so a retry after a failed save
-// cannot create a second meal.
+// know them. Or describe it, or (for a new meal) tap one eaten before: both fill
+// the same fields, and every one can still be changed. Nothing is saved until
+// Save meal. The id is made once per form, so a retry after a failed save cannot
+// create a second meal.
 export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startDate, today }: Props) {
   const [id] = useState(() => meal?.id ?? crypto.randomUUID())
   const [slot, setSlot] = useState<Slot>(() => meal?.slot ?? startSlot ?? slotForHour(new Date().getHours()))
@@ -42,7 +44,32 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startD
   const [askDelete, setAskDelete] = useState(false)
   const [deleteError, setDeleteError] = useState('')
 
-  // the description, for a new meal only
+  // meals eaten before, for a new meal only
+  const [recent, setRecent] = useState<RecentMeal[]>([])
+  const isNew = !meal
+  useEffect(() => {
+    if (!isNew) return
+    const ctrl = new AbortController()
+    getRecentMeals(ctrl.signal)
+      .then(setRecent)
+      .catch(() => undefined) // a shortcut only: the form works without it
+    return () => ctrl.abort()
+  }, [isNew])
+  const typed = name.trim().toLowerCase()
+  const before = recent.filter((m) => m.name.toLowerCase().includes(typed) && m.name.toLowerCase() !== typed).slice(0, CHIPS_MAX)
+
+  function eatAgain(m: RecentMeal) {
+    setName(m.name)
+    setKcal(String(m.kcal))
+    setProtein(String(m.protein_g))
+    setCarbs(String(m.carbs_g))
+    setFat(String(m.fat_g))
+    setOrigin(m.origins)
+    setEstimated(null)
+    setError('')
+  }
+
+  // the description
   const [text, setText] = useState('')
   const [estimating, setEstimating] = useState(false)
   const [estimated, setEstimated] = useState<MealEstimate | null>(null)
@@ -111,50 +138,60 @@ export function AddMeal({ onSaved, onCancel, meal, slot: startSlot, date: startD
 
   return (
     <form className="form card" onSubmit={(e) => void submit(e)}>
-      {!meal && (
-        <div className="describe">
-          <label className="field">
-            Describe it (optional)
-            <textarea
-              rows={2}
-              value={text}
-              maxLength={TEXT_MAX}
-              placeholder="e.g. a plate of nasi goreng with a fried egg"
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-          <button type="button" className="dashed" disabled={estimating || busy} onClick={() => void estimate()}>
-            {estimating ? 'Estimating…' : 'Estimate with AI'}
-            <Calculator size={20} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-          {estimateError && (
-            <p role="alert" className="alert">
-              {estimateError}
-            </p>
+      <div className="describe">
+        <label className="field">
+          Describe it (optional)
+          <textarea
+            rows={2}
+            value={text}
+            maxLength={TEXT_MAX}
+            placeholder="e.g. a plate of nasi goreng with a fried egg"
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <button type="button" className="dashed" disabled={estimating || busy} onClick={() => void estimate()}>
+          {estimating ? 'Estimating…' : 'Estimate with AI'}
+          <Calculator size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        {estimateError && (
+          <p role="alert" className="alert">
+            {estimateError}
+          </p>
+        )}
+        <div role="status">
+          {estimated && !estimating && !estimateError && (
+            <>
+              <p className="note">An estimate. Change any number below before you save.</p>
+              <ul className="describe-items" aria-label="What the estimate counted">
+                {estimated.items.map((it, i) => (
+                  <li key={i}>
+                    <span>
+                      {it.name} <small>{it.portion}</small>
+                    </span>
+                    <span>{it.kcal} kcal</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          <div role="status">
-            {estimated && !estimating && !estimateError && (
-              <>
-                <p className="note">An estimate. Change any number below before you save.</p>
-                <ul className="describe-items" aria-label="What the estimate counted">
-                  {estimated.items.map((it, i) => (
-                    <li key={i}>
-                      <span>
-                        {it.name} <small>{it.portion}</small>
-                      </span>
-                      <span>{it.kcal} kcal</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
         </div>
-      )}
+      </div>
       <label className="field">
         Meal
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
       </label>
+      {before.length > 0 && (
+        <div className="before">
+          <p id="eaten-before">Eaten before</p>
+          <div role="group" aria-labelledby="eaten-before" className="before-chips">
+            {before.map((m) => (
+              <button key={m.name} type="button" className="chip" disabled={busy || estimating} onClick={() => eatAgain(m)}>
+                <span>{m.name}</span> <small>{m.kcal} kcal</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <SlotAndDay slot={slot} onSlot={setSlot} date={date} today={today} onDate={setDate} />
       <OriginChips value={origin} onChange={setOrigin} />
       <div className="field-row">

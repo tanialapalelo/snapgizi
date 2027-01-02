@@ -182,6 +182,14 @@ export async function getDay(date: string, signal?: AbortSignal): Promise<Today>
   return (await (await request(`/api/days/${date}`, { signal })).json()) as Today
 }
 
+/** A meal eaten before, with the numbers it had the last time. */
+export type RecentMeal = Nutrition & { name: string; origins: Origin[] }
+
+/** What was eaten in the last half year, one entry per name: the most often eaten first. */
+export async function getRecentMeals(signal?: AbortSignal): Promise<RecentMeal[]> {
+  return ((await (await request('/api/meals/recent', { signal })).json()) as { meals: RecentMeal[] }).meals
+}
+
 /** Edits a meal; the id stays the same. */
 export async function updateMeal(meal: NewMeal): Promise<Meal> {
   const res = await request(`/api/meals/${meal.id}`, {
@@ -223,6 +231,14 @@ export type TodayWeight = { date: string; weight_kg: number | null }
 
 export async function getWeight(signal?: AbortSignal): Promise<TodayWeight> {
   return (await (await request('/api/weight', { signal })).json()) as TodayWeight
+}
+
+/** A weight logged on a local day (YYYY-MM-DD). */
+export type DayWeight = { date: string; weight_kg: number }
+
+/** The weights logged from one local day to another (both included), oldest first. */
+export async function getWeights(from: string, to: string, signal?: AbortSignal): Promise<DayWeight[]> {
+  return ((await (await request(`/api/weight/history?from=${from}&to=${to}`, { signal })).json()) as { weights: DayWeight[] }).weights
 }
 
 /** One weight per day: logging again the same day overwrites it. */

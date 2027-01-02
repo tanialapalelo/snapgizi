@@ -7,6 +7,15 @@ const targets = { kcal: 2040, protein_g: 126, carbs_g: 243.8, fat_g: 62.3 }
 const meal = { id: '11111111-1111-4111-8111-111111111111', slot: 'lunch', name: 'Soto', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, eaten_at: '2026-12-19T08:00:00Z', has_thumbnail: false, origins: [], items: [{ id: 1, name: 'Soto', portion: '', kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0, uncertain: false }] }
 const dayBody = { date: '2026-12-19', totals: { kcal: 300, protein_g: 12, carbs_g: 0, fat_g: 0 }, meals: [meal] }
 
+/** `answer` gets every request but the one for the weights, which has its own list. */
+function stubApi(answer: (path: string, init?: RequestInit) => Promise<Response>, weights: { date: string; weight_kg: number }[] = []) {
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+    if (!path.startsWith('/api/weight/history')) return answer(path, init)
+    const q = new URLSearchParams(path.split('?')[1])
+    return Promise.resolve(Response.json({ weights: weights.filter((w) => w.date >= (q.get('from') ?? '') && w.date <= (q.get('to') ?? '')) }))
+  })
+}
+
 function mockApi() {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${path}`
@@ -16,7 +25,7 @@ function mockApi() {
     if (key === `DELETE /api/meals/${meal.id}`) return new Response(null, { status: 204 })
     throw new TypeError('network')
   })
-  vi.stubGlobal('fetch', fetchMock)
+  stubApi(fetchMock)
   return fetchMock
 }
 
@@ -52,7 +61,7 @@ describe('History', () => {
 
   it('lists a workouts-only day as "no meals logged", and opens it to its workouts', async () => {
     const workout = { id: 'w1', name: 'Swimming', minutes: 30, kcal: 210, done_at: '2026-12-19T01:00:00Z', video_id: null, hand_typed: false }
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    stubApi(vi.fn(async (path: string) => {
       if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', meals: 0, totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 } }] }))
       return new Response(JSON.stringify({ date: '2026-12-19', totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }, meals: [], workouts: [workout], workouts_kcal: 210 }))
     }))
@@ -78,7 +87,7 @@ describe('History', () => {
     ]
     // a workouts-only day, listed but outside the average and the count
     days.push({ date: '2026-12-16', meals: 0, totals: { ...dayBody.totals, kcal: 0 } })
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ days }))))
+    stubApi(vi.fn(async () => new Response(JSON.stringify({ days }))))
     const tiles = (period: string) => within(screen.getByLabelText(`Average ${period}`)).getAllByRole('definition').map((d) => d.textContent)
     const bars = () => Array.from(document.querySelectorAll<HTMLElement>('.chart-bar')).map((b) => [b.parentElement?.dataset.date, b.style.height])
     const user = userEvent.setup()
@@ -113,7 +122,7 @@ describe('History', () => {
 
   it('steps to an earlier month, where every day can be opened', async () => {
     const days: Record<string, unknown[]> = { '2026-11': [{ date: '2026-11-03', meals: 1, totals: dayBody.totals }] }
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path.startsWith('/api/history') ? { days: days[path.split('month=')[1] ?? ''] ?? [] } : { ...dayBody, date: '2026-11-03' })))
+    stubApi(vi.fn(async (path: string) => Response.json(path.startsWith('/api/history') ? { days: days[path.split('month=')[1] ?? ''] ?? [] } : { ...dayBody, date: '2026-11-03' })))
     const user = userEvent.setup()
     render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
     expect(await screen.findByText('No meals this week')).toBeInTheDocument()
@@ -126,6 +135,34 @@ describe('History', () => {
     await user.click(await screen.findByRole('button', { name: 'Back to History' }))
     // still on the month it was opened from
     expect(await screen.findByText('November 2026')).toBeInTheDocument()
+  })
+
+  it('draws the weights of the period as one line, and nothing when there are none', async () => {
+    const weights = [{ date: '2026-12-08', weight_kg: 71 }, { date: '2026-12-15', weight_kg: 70.5 }, { date: '2026-12-19', weight_kg: 69.8 }]
+    stubApi(async () => Response.json({ days: [] }), weights)
+    const user = userEvent.setup()
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
+    const chart = await screen.findByRole('img', { name: 'Weight: 69.8 kg on Saturday 19 December, from 70.5 kg on Tuesday 15 December' })
+    expect(chart.querySelectorAll('.weight-dot')).toHaveLength(2)
+    expect(chart).toHaveTextContent('Sat 19: 69.8 kg')
+    // 69 to 71 kg: the scale holds both weights
+    expect(chart.querySelector('polyline')).toHaveAttribute('points', '21.4,25 78.6,60')
+    await user.click(screen.getByRole('button', { name: 'Last week' }))
+    expect(await screen.findByRole('img', { name: 'Weight: 71 kg on Tuesday 8 December' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Month' }))
+    await user.click(screen.getByRole('button', { name: 'Earlier month' }))
+    await screen.findByText('No meals in November 2026')
+    expect(screen.queryByRole('img', { name: /^Weight/ })).not.toBeInTheDocument()
+  })
+
+  it('shows the days even when the weights cannot be loaded', async () => {
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.startsWith('/api/weight')) throw new TypeError('network')
+      return Response.json({ days: [{ date: '2026-12-19', meals: 1, totals: dayBody.totals }] })
+    })
+    render(<History timezone="Asia/Jakarta" targets={targets} onBack={() => undefined} />)
+    expect(await screen.findByRole('button', { name: 'Saturday 19 December' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('moves a meal to another day and opens that day', async () => {
@@ -188,7 +225,7 @@ describe('History', () => {
 
   it('offers no adding on a day to come', async () => {
     const empty = { ...dayBody, date: '2026-12-21', meals: [] }
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(empty)))
+    stubApi(vi.fn(async () => Response.json(empty)))
     render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-21" onBack={() => undefined} />)
     expect(await screen.findByText('No meals logged')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument()
@@ -228,7 +265,7 @@ describe('History', () => {
 
   it('says where the food was from, only when it is known', async () => {
     const other = { ...meal, id: 'b', name: 'Es teh', origins: [] }
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...dayBody, meals: [{ ...meal, origins: ['home_cooked', 'packaged'] }, other] }))))
+    stubApi(vi.fn(async () => new Response(JSON.stringify({ ...dayBody, meals: [{ ...meal, origins: ['home_cooked', 'packaged'] }, other] }))))
     render(<History timezone="Asia/Jakarta" targets={targets} openDate="2026-12-19" onBack={() => undefined} />)
     expect(await screen.findByRole('button', { name: 'Edit Soto' })).toHaveTextContent('Home-cooked, Packaged')
     expect(screen.getByRole('button', { name: 'Edit Es teh' })).not.toHaveTextContent(/Home-cooked|Packaged|Restaurant/)
@@ -305,7 +342,7 @@ describe('History', () => {
   it('opens a meal thumbnail larger and closes it again', async () => {
     mockApi()
     const withThumb = { ...meal, has_thumbnail: true }
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    stubApi(vi.fn(async (path: string) => {
       if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', meals: 1, totals: dayBody.totals }] }))
       return new Response(JSON.stringify({ ...dayBody, meals: [withThumb] }))
     }))
@@ -326,7 +363,7 @@ describe('History', () => {
   it('closes the photo on a tap outside and on Escape, and locks the page meanwhile', async () => {
     mockApi()
     const withThumb = { ...meal, has_thumbnail: true }
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    stubApi(vi.fn(async (path: string) => {
       if (path === '/api/history') return new Response(JSON.stringify({ days: [{ date: '2026-12-19', meals: 1, totals: dayBody.totals }] }))
       return new Response(JSON.stringify({ ...dayBody, meals: [withThumb] }))
     }))

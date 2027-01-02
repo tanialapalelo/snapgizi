@@ -70,6 +70,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("PUT /api/password", handleChangePassword(d))
 	mux.HandleFunc("PUT /api/timezone", handleSetTimezone(d))
 	mux.HandleFunc("GET /api/weight", handleGetWeight(d))
+	mux.HandleFunc("GET /api/weight/history", handleWeightHistory(d))
+	mux.HandleFunc("GET /api/meals/recent", handleRecentMeals(d))
 	mux.HandleFunc("PUT /api/weight", handleLogWeight(d))
 	mux.HandleFunc("POST /api/meals", handleAddMeal(d))
 	mux.HandleFunc("POST /api/meals/estimate", handleEstimateMeal(d))

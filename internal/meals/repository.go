@@ -114,6 +114,36 @@ func (r repository) history(ctx context.Context, userID int64, timezone string, 
 	return days, nil
 }
 
+// recent lists the meals eaten since a time, one per name (any case) with its
+// latest numbers and origins: the most often eaten first, then the newest.
+func (r repository) recent(ctx context.Context, userID int64, since time.Time, limit int) ([]Recent, error) {
+	rows, err := r.db.Query(ctx,
+		`WITH eaten AS (
+		   SELECT m.id, m.eaten_at, m.origins, trim(left(string_agg(i.name, ', ' ORDER BY i.id), $3)) AS name,
+		          sum(i.kcal)::int AS kcal, (sum(i.protein_g) * 10)::int AS protein, (sum(i.carbs_g) * 10)::int AS carbs, (sum(i.fat_g) * 10)::int AS fat
+		     FROM meals m JOIN meal_items i ON i.meal_id = m.id
+		    WHERE m.user_id = $1 AND m.eaten_at >= $2 GROUP BY m.id
+		 ), latest AS (
+		   SELECT DISTINCT ON (lower(name)) *, count(*) OVER (PARTITION BY lower(name)) AS times
+		     FROM eaten ORDER BY lower(name), eaten_at DESC, id
+		 )
+		 SELECT name, kcal, protein, carbs, fat, origins FROM latest ORDER BY times DESC, eaten_at DESC, id LIMIT $4`,
+		userID, since, MaxNameLen, limit)
+	if err != nil {
+		return nil, fmt.Errorf("select recent meals: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Recent, error) {
+		var m Recent
+		n := &m.Nutrition
+		err := row.Scan(&m.Name, &n.Kcal, &n.ProteinTenths, &n.CarbsTenths, &n.FatTenths, &m.Origins)
+		return m, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read recent meals: %w", err)
+	}
+	return list, nil
+}
+
 // edit updates the meal's slot and the items listed in m.Items, matched by
 // id; the meal's other items, its id and thumbnail are untouched.
 // moved is the meal's new time when date is not the local day it is on now.
