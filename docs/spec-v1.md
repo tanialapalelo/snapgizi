@@ -147,7 +147,8 @@ Two charts, both on History (7g). Visual style: dark and lime, mobile-first, as 
 ### Deploy
 - CI builds and pushes the image to GHCR on merge to `main`.
 - The maintainer deploys by hand following a runbook (pull image, `docker compose up -d`, health check, baseline check). The nginx server block (→ loopback port) and the DNS record are set up from the runbook.
-- Nightly `pg_dump` → Cloudflare R2. A restore drill is part of the deploy ticket.
+- Nightly `pg_dump` → Cloudflare R2, with `scripts/backup.sh`; `docs/backup.md` has the schedule and the restore drill.
+- Each AI call logs its feature, model and token counts, never the question or the answer.
 - `/api/health` endpoint.
 
 ## 6. Factory design (decided)

@@ -82,8 +82,8 @@ func run(logger *slog.Logger) error {
 		workoutAI = workouts.FixtureAnalyzer{Dir: cfg.AIFixturesDir}
 		titles = workouts.FixtureLookup{Dir: cfg.AIFixturesDir}
 	case cfg.AnthropicKey != "":
-		ai = scan.NewClaude(cfg.AnthropicKey, cfg.AIModel, &http.Client{Timeout: 45 * time.Second})
-		workoutAI = workouts.NewClaude(cfg.AnthropicKey, cfg.AIModel, &http.Client{Timeout: 45 * time.Second})
+		ai = scan.NewClaude(cfg.AnthropicKey, cfg.AIModel, &http.Client{Timeout: 45 * time.Second}, logger)
+		workoutAI = workouts.NewClaude(cfg.AnthropicKey, cfg.AIModel, &http.Client{Timeout: 45 * time.Second}, logger)
 		titles = workouts.NewOEmbed(&http.Client{Timeout: 10 * time.Second})
 	}
 
