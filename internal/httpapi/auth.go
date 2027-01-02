@@ -81,7 +81,7 @@ func handleSignUp(d Deps) http.HandlerFunc {
 			d.Logger.Error("sign up failed", "err", err)
 			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
 		default:
-			setSessionCookie(w, sess)
+			setSessionCookie(w, sess.Token)
 			writeJSON(w, http.StatusCreated, toUserResponse(sess.User))
 		}
 	}
@@ -114,7 +114,7 @@ func handleLogin(d Deps) http.HandlerFunc {
 				writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
 				return
 			}
-			setSessionCookie(w, sess)
+			setSessionCookie(w, sess.Token)
 			writeJSON(w, http.StatusOK, resp)
 		}
 	}
@@ -159,12 +159,15 @@ func handleSession(d Deps) http.HandlerFunc {
 			writeJSON(w, http.StatusOK, map[string]any{"user": nil})
 			return
 		}
-		user, err := d.Auth.UserForToken(r.Context(), c.Value)
+		user, renewed, err := d.Auth.UserForToken(r.Context(), c.Value)
 		if errors.Is(err, auth.ErrNoSession) {
 			writeJSON(w, http.StatusOK, map[string]any{"user": nil})
 			return
 		}
 		if err == nil {
+			if renewed {
+				setSessionCookie(w, c.Value)
+			}
 			if resp, rerr := userWithTargets(r.Context(), d, user); rerr == nil {
 				writeJSON(w, http.StatusOK, map[string]any{"user": resp})
 				return
@@ -174,6 +177,40 @@ func handleSession(d Deps) http.HandlerFunc {
 		}
 		d.Logger.Error("session lookup failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+	}
+}
+
+// handleChangePassword sits outside /api/auth/, so it needs a session.
+func handleChangePassword(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Current string `json:"current_password"`
+			New     string `json:"new_password"`
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "bad_request", "send a JSON body with the current and the new password")
+			return
+		}
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "log in first")
+			return
+		}
+		err = d.Auth.ChangePassword(r.Context(), userFrom(r.Context()), c.Value, req.Current, req.New, clientIP(r, d.TrustProxy))
+		switch {
+		case errors.Is(err, auth.ErrRateLimited):
+			writeRateLimited(w)
+		case errors.Is(err, auth.ErrWeakPassword):
+			writeError(w, http.StatusBadRequest, "weak_password", "the password must be 8 to 128 characters")
+		case errors.Is(err, auth.ErrInvalidCredentials):
+			writeError(w, http.StatusForbidden, "wrong_password", "the current password is not right")
+		case err != nil:
+			d.Logger.Error("change password failed", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
 	}
 }
 
@@ -199,7 +236,7 @@ func requireSession(d Deps, next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "unauthorized", "log in first")
 			return
 		}
-		user, err := d.Auth.UserForToken(r.Context(), c.Value)
+		user, renewed, err := d.Auth.UserForToken(r.Context(), c.Value)
 		if errors.Is(err, auth.ErrNoSession) {
 			writeError(w, http.StatusUnauthorized, "unauthorized", "log in first")
 			return
@@ -209,12 +246,15 @@ func requireSession(d Deps, next http.Handler) http.Handler {
 			writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
 			return
 		}
+		if renewed {
+			setSessionCookie(w, c.Value)
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
 	})
 }
 
-func setSessionCookie(w http.ResponseWriter, s auth.Session) {
-	http.SetCookie(w, newCookie(s.Token, int(auth.SessionLifetime.Seconds())))
+func setSessionCookie(w http.ResponseWriter, token string) {
+	http.SetCookie(w, newCookie(token, int(auth.SessionLifetime.Seconds())))
 }
 
 func newCookie(value string, maxAge int) *http.Cookie {

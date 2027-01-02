@@ -3,10 +3,10 @@ import { ApiError, logIn, signUp, type User } from './api'
 import loginMeal from './login-meal.jpg'
 import { Mark } from './Nav'
 
-type Props = { onDone: (user: User) => void }
+type Props = { /** why the form is shown, when it was not asked for */ notice?: string; onDone: (user: User) => void }
 
 // One form for both: "Log in" or "Sign up" (sign-up works only for invited emails).
-export function AuthForm({ onDone }: Props) {
+export function AuthForm({ notice, onDone }: Props) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -42,6 +42,11 @@ export function AuthForm({ onDone }: Props) {
         {!isLogin && <p className="lede">Sign-up is by invite. Use the email that was invited.</p>}
       </div>
       <form onSubmit={submit} className="form">
+        {notice && !error && (
+          <p role="status" className="status">
+            {notice}
+          </p>
+        )}
         <label className="field">
           Email
           <input type="email" value={email} autoComplete="email" required onChange={(e) => setEmail(e.target.value)} />

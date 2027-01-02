@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Weight } from 'lucide-react'
 import { ApiError, getWeight, logWeight } from './api'
 import { parseAmount } from './nutrients'
+import { useBack } from './useBack'
 
 // One tap on the row opens a field; saving logs today's weight, and logging
 // again the same day overwrites it.
@@ -18,6 +19,8 @@ export function WeightChip() {
       .catch(() => undefined) // the row just stays on "Log weight"
     return () => ctrl.abort()
   }, [])
+
+  useBack(editing, () => setEditing(false))
 
   async function submit(e: FormEvent) {
     e.preventDefault()

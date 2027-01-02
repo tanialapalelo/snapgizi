@@ -11,13 +11,14 @@ import { Settings, StillLoggedIn } from './Settings'
 import { DayForm, EditMeal } from './EditMeal'
 import { MealCards } from './MealCards'
 import { TodayHead } from './PageHead'
+import { useBack } from './useBack'
 import { useWide } from './useWide'
 import { WeekStrip } from './WeekStrip'
 import { WeightChip } from './WeightChip'
 import { Workouts } from './Workouts'
-import { getHistory, getMe, getToday, logOut, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
+import { getHistory, getMe, getToday, logOut, onLoginEnded, type DayTotals, type Slot, type Targets, type Today as TodayData, type User } from './api'
 
-type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out' } | { kind: 'in'; user: User }
+type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'out'; ended?: boolean } | { kind: 'in'; user: User }
 
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -32,6 +33,9 @@ export function App() {
       })
     return () => ctrl.abort()
   }, [])
+
+  // the server no longer knows this login: say so once, not on every button
+  useEffect(() => onLoginEnded(() => setState({ kind: 'out', ended: true })), [])
 
   if (state.kind === 'loading') {
     return (
@@ -48,7 +52,7 @@ export function App() {
     )
   }
   if (state.kind === 'out') {
-    return <AuthForm onDone={(user) => setState({ kind: 'in', user })} />
+    return <AuthForm notice={state.ended ? 'Your login has ended. Log in again' : undefined} onDone={(user) => setState({ kind: 'in', user })} />
   }
   const { user } = state
   if (!user.targets) {
@@ -128,6 +132,19 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
     setHistoryKey((k) => k + 1)
     if (place === 'today') reload()
   }
+  // back from a screen: Today may have changed there
+  function home() {
+    setSettings(false)
+    if (history) setPastVersion((v) => v + 1)
+    setHistory(false)
+    saved()
+  }
+  useBack(scanning !== null, () => setScanning(null))
+  useBack(settings || history, home)
+  useBack(formOpen && !settings && !history && !scanning, () => {
+    setAdding(null)
+    setEditingId(null)
+  })
   const current: Place = settings ? 'settings' : history ? 'history' : 'today'
 
   useEffect(() => {
@@ -194,7 +211,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           onTargets={onTargets}
           // The days moved with the timezone, so Today loads again when it comes back.
           onTimezone={onTimezone}
-          onBack={() => { setSettings(false); saved() }}
+          onBack={home}
           onLogOut={() => void leave()}
           logOutFailed={stayed}
         />
@@ -210,7 +227,7 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
           targets={targets}
           key={historyKey}
           openDate={openDate}
-          onBack={() => { setHistory(false); setPastVersion((v) => v + 1); saved() }}
+          onBack={home}
           onEditing={setEditingMeal}
           onOpenDay={setViewing}
         />

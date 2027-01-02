@@ -36,10 +36,19 @@ export class ApiError extends Error {
   }
 }
 
+const loginEnded = new Set<() => void>()
+
+/** Calls `f` when the server says the login is no longer valid; returns how to stop. */
+export function onLoginEnded(f: () => void): () => void {
+  loginEnded.add(f)
+  return () => loginEnded.delete(f)
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(path, init)
   if (res.ok) return res
   const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null
+  if (res.status === 401 && body?.error === 'unauthorized') loginEnded.forEach((f) => f())
   throw new ApiError(res.status, body?.error ?? 'unknown', body?.message ?? 'Something went wrong.')
 }
 
@@ -224,6 +233,11 @@ export async function logWeight(kg: number): Promise<TodayWeight> {
 /** Replaces the targets and keeps the onboarding answers. */
 export async function saveTargets(targets: Targets): Promise<Targets> {
   return (await (await putJSON('/api/targets', targets)).json()) as Targets
+}
+
+/** Other devices are logged out; this one stays in. */
+export async function changePassword(current: string, next: string): Promise<void> {
+  await putJSON('/api/password', { current_password: current, new_password: next })
 }
 
 /** An IANA name such as Asia/Jakarta; it moves the day boundaries. */
