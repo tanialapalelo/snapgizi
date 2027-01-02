@@ -242,7 +242,9 @@ function Today({ user, targets, onTargets, onTimezone, onLogOut }: TodayProps) {
               key={editing.id}
               meal={editing}
               // saving changes the totals, so Today loads again
-              onSaved={() => { setEditingId(null); reload() }}
+              day={todayDate}
+              today={todayDate}
+              onSaved={(moved) => { setEditingId(null); saved(moved) }}
               onCancel={() => setEditingId(null)}
             />
           ) : adding ? (

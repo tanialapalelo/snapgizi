@@ -1,12 +1,12 @@
 import type { DayTotals } from './api'
 import { localDate } from './day'
 
-export type HistoryFilter = 'this-week' | 'last-week' | 'this-month'
+export type HistoryFilter = 'this-week' | 'last-week' | 'month'
 
 export const filters: { filter: HistoryFilter; label: string }[] = [
   { filter: 'this-week', label: 'This week' },
   { filter: 'last-week', label: 'Last week' },
-  { filter: 'this-month', label: 'This month' },
+  { filter: 'month', label: 'Month' },
 ]
 
 /** First and last local date (YYYY-MM-DD, both included) of a filter. */
@@ -18,12 +18,27 @@ function iso(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10)
 }
 
-/** The dates a filter covers, counted in the user's local days (never UTC days). */
-export function rangeFor(filter: HistoryFilter, at: Date, timeZone: string): DateRange {
+/** The month (YYYY-MM) `by` months after `month`. */
+export function shiftMonth(month: string, by: number): string {
+  const [y = 0, m = 1] = month.split('-').map(Number)
+  return iso(Date.UTC(y, m - 1 + by, 1)).slice(0, 7)
+}
+
+/** "December 2026" for 2026-12. */
+export function monthName(month: string): string {
+  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))
+}
+
+/**
+ * The dates a filter covers, counted in the user's local days (never UTC days).
+ * `month` (YYYY-MM) is the one the month filter shows, this month when left out.
+ */
+export function rangeFor(filter: HistoryFilter, at: Date, timeZone: string, month?: string): DateRange {
   const [y = 0, m = 1, d = 1] = localDate(at, timeZone).split('-').map(Number)
   const today = Date.UTC(y, m - 1, d)
-  if (filter === 'this-month') {
-    return { from: iso(Date.UTC(y, m - 1, 1)), to: iso(Date.UTC(y, m, 0)) }
+  if (filter === 'month') {
+    const [my = y, mm = m] = month?.split('-').map(Number) ?? []
+    return { from: iso(Date.UTC(my, mm - 1, 1)), to: iso(Date.UTC(my, mm, 0)) }
   }
   const monday = today - ((new Date(today).getUTCDay() + 6) % 7) * DAY_MS
   const start = filter === 'this-week' ? monday : monday - 7 * DAY_MS

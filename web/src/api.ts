@@ -122,7 +122,7 @@ export type Workout = { id: string; name: string; minutes: number; kcal: number;
 /** `workouts` and `workouts_kcal` sit beside the meals and are never part of `totals`. */
 export type Today = { date: string; totals: Nutrition; meals: Meal[]; workouts?: Workout[]; workouts_kcal?: number }
 
-/** `date` (YYYY-MM-DD) adds to an earlier local day; left out, the meal is eaten now. */
+/** `date` (YYYY-MM-DD) adds to an earlier local day; left out, the meal is eaten now. In an edit it moves the meal. */
 export type NewMeal = { id: string; date?: string; name: string; slot: Slot; kcal: number; protein_g: number; carbs_g?: number; fat_g?: number; origins?: Origin[] }
 
 /** A checked scan: its items with the answers applied, and the thumbnail the scan returned. */
@@ -160,9 +160,12 @@ export function thumbnailUrl(mealId: string): string {
 
 export type DayTotals = { date: string; totals: Nutrition; meals: number }
 
-/** Past days that have meals or workouts, newest first, with totals. A workouts-only day has meals: 0 and zero totals. */
-export async function getHistory(signal?: AbortSignal): Promise<DayTotals[]> {
-  return ((await (await request('/api/history', { signal })).json()) as { days: DayTotals[] }).days
+/**
+ * Days that have meals or workouts, newest first, with totals: the latest ones, or those of `month` (YYYY-MM).
+ * A workouts-only day has meals: 0 and zero totals.
+ */
+export async function getHistory(signal?: AbortSignal, month?: string): Promise<DayTotals[]> {
+  return ((await (await request(month ? `/api/history?month=${month}` : '/api/history', { signal })).json()) as { days: DayTotals[] }).days
 }
 
 /** One local day (YYYY-MM-DD) with its meals. */
@@ -195,11 +198,13 @@ export async function updateMealItems(
   removeItems: number[] = [],
   /** leave out to keep the meal's origins; [] clears them */
   origins?: Origin[],
+  /** moves the meal to this day (YYYY-MM-DD) */
+  date?: string,
 ): Promise<Meal> {
   const res = await request(`/api/meals/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ slot, items, ...(origins !== undefined && { origins }), ...(removeItems.length > 0 && { remove_items: removeItems }) }),
+    body: JSON.stringify({ slot, items, ...(date && { date }), ...(origins !== undefined && { origins }), ...(removeItems.length > 0 && { remove_items: removeItems }) }),
   })
   return (await res.json()) as Meal
 }

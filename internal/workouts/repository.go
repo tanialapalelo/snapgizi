@@ -150,10 +150,10 @@ func (r repository) between(ctx context.Context, userID int64, from, to time.Tim
 }
 
 // days lists the local dates that have workouts, newest first.
-func (r repository) days(ctx context.Context, userID int64, timezone string, limit int) ([]string, error) {
+func (r repository) days(ctx context.Context, userID int64, timezone, month string, limit int) ([]string, error) {
 	rows, err := r.db.Query(ctx,
 		`SELECT DISTINCT to_char(done_at AT TIME ZONE $2, 'YYYY-MM-DD') AS d FROM workouts
-		  WHERE user_id = $1 ORDER BY d DESC LIMIT $3`, userID, timezone, limit)
+		  WHERE user_id = $1 AND ($4 = '' OR to_char(done_at AT TIME ZONE $2, 'YYYY-MM') = $4) ORDER BY d DESC LIMIT $3`, userID, timezone, limit, month)
 	if err != nil {
 		return nil, fmt.Errorf("select days: %w", err)
 	}

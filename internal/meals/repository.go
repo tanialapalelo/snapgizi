@@ -91,13 +91,15 @@ func scanMeal(row pgx.Row) (Meal, error) {
 	return m, err
 }
 
-// history sums each local day that has meals, newest first.
-func (r repository) history(ctx context.Context, userID int64, timezone string, limit int) ([]Day, error) {
+// history sums each local day that has meals, newest first, inside [from, to)
+// when those are given.
+func (r repository) history(ctx context.Context, userID int64, timezone string, from, to *time.Time, limit int) ([]Day, error) {
 	rows, err := r.db.Query(ctx,
 		`SELECT to_char(m.eaten_at AT TIME ZONE $2, 'YYYY-MM-DD') AS d, count(DISTINCT m.id)::int,
 		        sum(i.kcal)::int, (sum(i.protein_g) * 10)::int, (sum(i.carbs_g) * 10)::int, (sum(i.fat_g) * 10)::int
 		   FROM meals m JOIN meal_items i ON i.meal_id = m.id
-		  WHERE m.user_id = $1 GROUP BY d ORDER BY d DESC LIMIT $3`, userID, timezone, limit)
+		  WHERE m.user_id = $1 AND ($4::timestamptz IS NULL OR m.eaten_at >= $4) AND ($5::timestamptz IS NULL OR m.eaten_at < $5)
+		  GROUP BY d ORDER BY d DESC LIMIT $3`, userID, timezone, limit, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("select days: %w", err)
 	}
@@ -113,18 +115,21 @@ func (r repository) history(ctx context.Context, userID int64, timezone string, 
 }
 
 // edit updates the meal's slot and the items listed in m.Items, matched by
-// id; the meal's other items, its id, eaten time and thumbnail are untouched.
+// id; the meal's other items, its id and thumbnail are untouched.
+// moved is the meal's new time when date is not the local day it is on now.
 // With no items listed, the meal must have exactly one item and m's own name
 // and numbers go to it (a manual meal).
-func (r repository) edit(ctx context.Context, userID int64, m Meal) (Meal, error) {
+func (r repository) edit(ctx context.Context, userID int64, m Meal, timezone, date string, moved *time.Time) (Meal, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return Meal{}, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	tag, err := tx.Exec(ctx, `UPDATE meals SET slot = $3, origins = CASE WHEN $4 THEN $5 ELSE origins END WHERE id = $1 AND user_id = $2`,
-		m.ID, userID, string(m.Slot), m.SetOrigins, originsOrEmpty(m.Origins))
+	tag, err := tx.Exec(ctx, `UPDATE meals SET slot = $3, origins = CASE WHEN $4 THEN $5 ELSE origins END,
+		        eaten_at = CASE WHEN $6::timestamptz IS NULL OR to_char(eaten_at AT TIME ZONE $7, 'YYYY-MM-DD') = $8 THEN eaten_at ELSE $6 END
+		  WHERE id = $1 AND user_id = $2`,
+		m.ID, userID, string(m.Slot), m.SetOrigins, originsOrEmpty(m.Origins), moved, timezone, date)
 	if err != nil {
 		return Meal{}, fmt.Errorf("update meal: %w", err)
 	}

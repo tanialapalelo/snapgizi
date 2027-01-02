@@ -13,9 +13,10 @@ export function localDate(at: Date, timeZone: string): string {
 /** How far back a forgotten meal can be added; the server has the same limit. */
 const maxDaysBack = 365
 
-/** The first and last day a meal can be added to, for a date field. */
-export function addableDays(today: string): { min: string; max: string } {
-  return { min: new Date(Date.parse(today) - maxDaysBack * 86_400_000).toISOString().slice(0, 10), max: today }
+/** The first and last day a meal can be added to, for a date field; `own` is the day it is on already, however old. */
+export function addableDays(today: string, own = today): { min: string; max: string } {
+  const min = new Date(Date.parse(today) - maxDaysBack * 86_400_000).toISOString().slice(0, 10)
+  return { min: own && own < min ? own : min, max: today }
 }
 
 // A YYYY-MM-DD string is already a local day: read it as that calendar date in UTC so no zone shifts it.
