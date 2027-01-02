@@ -1,5 +1,5 @@
-// Package weight keeps one body weight per user and local day. v1 only
-// collects it; nothing reads it back except the Today chip.
+// Package weight keeps one body weight per user and local day, for the Today
+// chip, the workout estimates and the line on History.
 package weight
 
 import (
@@ -65,6 +65,34 @@ func (s *Service) Today(ctx context.Context, userID int64, timezone string) (Ent
 	}
 	e.Set = true
 	return e, nil
+}
+
+// maxRangeDays is more than any period the app shows.
+const maxRangeDays = 366
+
+// Between lists the weights logged from one local day to another (YYYY-MM-DD,
+// both included), oldest first.
+func (s *Service) Between(ctx context.Context, userID int64, from, to string) ([]Entry, error) {
+	first, err1 := time.Parse(time.DateOnly, from)
+	last, err2 := time.Parse(time.DateOnly, to)
+	if err1 != nil || err2 != nil || last.Before(first) || last.Sub(first) > maxRangeDays*24*time.Hour {
+		return nil, &InvalidError{"give from and to as dates like 2026-12-19, at most a year apart"}
+	}
+	rows, err := s.db.Query(ctx,
+		`SELECT to_char(local_date, 'YYYY-MM-DD'), (kg * 10)::int FROM weights
+		  WHERE user_id = $1 AND local_date BETWEEN $2 AND $3 ORDER BY local_date`, userID, first, last)
+	if err != nil {
+		return nil, fmt.Errorf("select weights: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
+		e := Entry{Set: true}
+		err := row.Scan(&e.Date, &e.TenthsKg)
+		return e, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read weights: %w", err)
+	}
+	return list, nil
 }
 
 // LogToday stores the weight for the user's current local day, replacing an earlier one.

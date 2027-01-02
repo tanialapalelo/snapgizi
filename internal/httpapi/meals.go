@@ -299,6 +299,28 @@ func mergeHistory(mealDays []meals.Day, workoutDays []string) []dayTotalsRespons
 	return resp
 }
 
+// recentMealResponse is a meal eaten before: what the add form needs to fill itself.
+type recentMealResponse struct {
+	Name string `json:"name"`
+	nutritionResponse
+	Origins []string `json:"origins"`
+}
+
+func handleRecentMeals(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		list, err := d.Meals.Recent(r.Context(), userFrom(r.Context()).ID)
+		if err != nil {
+			writeMealsInternal(d, w, "load recent meals", err)
+			return
+		}
+		resp := make([]recentMealResponse, 0, len(list))
+		for _, m := range list {
+			resp = append(resp, recentMealResponse{Name: m.Name, nutritionResponse: newNutritionResponse(m.Nutrition), Origins: m.Origins})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"meals": resp})
+	}
+}
+
 // handleHistory lists the latest days, or with ?month=2026-12 that month's.
 func handleHistory(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

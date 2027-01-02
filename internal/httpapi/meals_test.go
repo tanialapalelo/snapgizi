@@ -358,3 +358,61 @@ func TestMeals_RefusesADayThatCannotBe(t *testing.T) {
 		}
 	}
 }
+
+func TestRecentMeals_OnePerNameWithItsLatestNumbers(t *testing.T) {
+	a, c := loggedIn(t)
+	if resp, _ := a.client(t).do("GET", "/api/meals/recent", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("without a session = %d, want 401", resp.StatusCode)
+	}
+	if _, body := c.do("GET", "/api/meals/recent", nil); strings.TrimSpace(body) != `{"meals":[]}` {
+		t.Errorf("with no meals = %s, want an empty list", body)
+	}
+	add := func(id, name string, kcal int, origins ...string) {
+		t.Helper()
+		m := manualMeal(id, name, "lunch", kcal, 12.5)
+		m["origins"] = origins
+		if resp, body := c.do("POST", "/api/meals", m); resp.StatusCode != http.StatusCreated {
+			t.Fatalf("add %s = %d %s", name, resp.StatusCode, body)
+		}
+		a.clk.advance(24 * time.Hour)
+	}
+	add(mealA, "Soto ayam", 300)
+	add(mealB, "soto ayam", 350, "restaurant")
+	add(mealC, "Bubur", 320)
+
+	// someone else's meals stay theirs
+	other := a.client(t)
+	other.do("POST", "/api/auth/signup", creds(otherInvited, password))
+	other.do("POST", "/api/meals", manualMeal("44444444-4444-4444-8444-444444444444", "Private", "lunch", 1, 1))
+
+	_, body := c.do("GET", "/api/meals/recent", nil)
+	want := `{"meals":[{"name":"soto ayam","kcal":350,"protein_g":12.5,"carbs_g":0,"fat_g":0,"origins":["restaurant"]},{"name":"Bubur","kcal":320,"protein_g":12.5,"carbs_g":0,"fat_g":0,"origins":[]}]}`
+	if strings.TrimSpace(body) != want {
+		t.Errorf("recent = %s\nwant %s", body, want)
+	}
+
+	a.clk.advance(200 * 24 * time.Hour)
+	c.do("POST", "/api/auth/login", creds(invited, password))
+	if _, body := c.do("GET", "/api/meals/recent", nil); strings.TrimSpace(body) != `{"meals":[]}` {
+		t.Errorf("after 200 days = %s, want an empty list", body)
+	}
+}
+
+func TestRecentMeals_ALongScanFitsTheForm(t *testing.T) {
+	_, c := loggedIn(t)
+	items := []map[string]any{}
+	for range 3 {
+		items = append(items, map[string]any{"name": strings.Repeat("é", 60), "portion": "1", "kcal": 100, "protein_g": 1, "carbs_g": 1, "fat_g": 1})
+	}
+	if resp, body := c.do("POST", "/api/meals", map[string]any{"id": mealA, "slot": "lunch", "items": items}); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("add = %d %s", resp.StatusCode, body)
+	}
+	_, body := c.do("GET", "/api/meals/recent", nil)
+	var got struct{ Meals []struct{ Name string } }
+	if err := json.Unmarshal([]byte(body), &got); err != nil || len(got.Meals) != 1 {
+		t.Fatalf("recent = %s (%v)", body, err)
+	}
+	if resp, body := c.do("POST", "/api/meals", manualMeal(mealB, got.Meals[0].Name, "lunch", 300, 3)); resp.StatusCode != http.StatusCreated {
+		t.Errorf("adding it again = %d %s, want 201", resp.StatusCode, body)
+	}
+}

@@ -37,6 +37,27 @@ func handleGetWeight(d Deps) http.HandlerFunc {
 	}
 }
 
+// handleWeightHistory lists the logged weights from ?from to ?to, oldest first.
+func handleWeightHistory(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		list, err := d.Weight.Between(r.Context(), userFrom(r.Context()).ID, q.Get("from"), q.Get("to"))
+		var invalid *weight.InvalidError
+		switch {
+		case errors.As(err, &invalid):
+			writeError(w, http.StatusBadRequest, "invalid_range", invalid.Message)
+		case err != nil:
+			writeMealsInternal(d, w, "load weights", err)
+		default:
+			resp := make([]weightResponse, 0, len(list))
+			for _, e := range list {
+				resp = append(resp, newWeightResponse(e))
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"weights": resp})
+		}
+	}
+}
+
 func handleLogWeight(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
