@@ -8,8 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/tanialapalelo/snapgizi/internal/aiusage"
 )
 
 const anthropicVersion = "2023-06-01"
@@ -26,14 +29,16 @@ type Claude struct {
 	model   string
 	baseURL string
 	http    *http.Client
+	logger  *slog.Logger
 }
 
-// NewClaude returns a client for the given key and model.
-func NewClaude(key, model string, client *http.Client) *Claude {
+// NewClaude returns a client for the given key and model. Each call's token
+// counts go to logger.
+func NewClaude(key, model string, client *http.Client, logger *slog.Logger) *Claude {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return &Claude{key: key, model: model, baseURL: "https://api.anthropic.com", http: client}
+	return &Claude{key: key, model: model, baseURL: "https://api.anthropic.com", http: client, logger: logger}
 }
 
 // Analyze sends all photos in one call and returns the parsed meal.
@@ -85,6 +90,11 @@ func (c *Claude) Analyze(ctx context.Context, photos [][]byte, prompt Prompt) (R
 		// The body is not logged: it can echo request details.
 		return Result{}, fmt.Errorf("claude returned status %d", resp.StatusCode)
 	}
+	feature := "scan"
+	if len(photos) == 0 {
+		feature = "describe"
+	}
+	aiusage.Log(c.logger, feature, c.model, raw)
 	return ParseResponse(raw)
 }
 
